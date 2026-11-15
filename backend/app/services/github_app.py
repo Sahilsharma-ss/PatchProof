@@ -5,36 +5,83 @@ import jwt
 import httpx
 
 from pathlib import Path
-from dotenv import load_dotenv
+from dotenv import find_dotenv, load_dotenv
 
-load_dotenv()
+load_dotenv(find_dotenv())
 
 GITHUB_API = "https://api.github.com"
 
 APP_ID = os.getenv("GITHUB_APP_ID")
 PRIVATE_KEY_PATH = os.getenv("GITHUB_PRIVATE_KEY_PATH")
 
-if not APP_ID:
-    raise RuntimeError("GITHUB_APP_ID is missing from .env")
 
-if not PRIVATE_KEY_PATH:
-    raise RuntimeError("GITHUB_PRIVATE_KEY_PATH is missing from .env")
+def _resolve_private_key_path(path_str: str | None) -> Path | None:
+    if not path_str:
+        return None
+    raw_path = Path(path_str)
+    if raw_path.is_file():
+        return raw_path.resolve()
 
-private_key_path = Path(PRIVATE_KEY_PATH)
+    candidates = [
+        Path(__file__).resolve().parents[2] / raw_path,  # backend / <path>
+        Path(__file__).resolve().parents[3] / raw_path,  # workspace root / <path>
+        Path.cwd() / raw_path,                           # current working dir / <path>
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate.resolve()
 
-if not private_key_path.is_absolute():
-    private_key_path = Path(__file__).resolve().parents[2] / private_key_path
+    # Fallback: check for any .pem file inside backend/secrets or secrets/
+    for folder in [
+        Path(__file__).resolve().parents[2] / "secrets",
+        Path(__file__).resolve().parents[3] / "secrets",
+        Path.cwd() / "secrets",
+    ]:
+        if folder.is_dir():
+            pem_files = list(folder.glob("*.pem"))
+            if pem_files:
+                return pem_files[0].resolve()
 
-if not private_key_path.is_file():
+    return None
+
+
+def get_private_key() -> str:
+    global PRIVATE_KEY
+    if PRIVATE_KEY:
+        return PRIVATE_KEY
+
+    resolved_path = _resolve_private_key_path(PRIVATE_KEY_PATH)
+    if resolved_path and resolved_path.is_file():
+        with open(resolved_path, "r", encoding="utf-8") as key_file:
+            PRIVATE_KEY = key_file.read()
+        return PRIVATE_KEY
+
     raise RuntimeError(
-        f"GitHub private key not found: {private_key_path}"
+        f"GitHub private key not found. Configured path: '{PRIVATE_KEY_PATH}'. "
+        "Please place your GitHub App private key (.pem) in 'backend/secrets/' or update GITHUB_PRIVATE_KEY_PATH in .env."
     )
 
-with open(private_key_path, "r", encoding="utf-8") as key_file:
-    PRIVATE_KEY = key_file.read()
+
+PRIVATE_KEY: str | None = None
+_initial_key_path = _resolve_private_key_path(PRIVATE_KEY_PATH)
+if _initial_key_path and _initial_key_path.is_file():
+    try:
+        with open(_initial_key_path, "r", encoding="utf-8") as key_file:
+            PRIVATE_KEY = key_file.read()
+    except Exception as e:
+        print(f"[WARNING] Could not read GitHub private key at {_initial_key_path}: {e}")
+else:
+    print(
+        f"[INFO] GitHub private key not found at configured path '{PRIVATE_KEY_PATH}'. "
+        "Server started. GitHub App endpoints will require a valid .pem key in 'backend/secrets/'."
+    )
 
 
 def generate_app_jwt():
+    if not APP_ID:
+        raise RuntimeError("GITHUB_APP_ID is missing from .env")
+
+    private_key = get_private_key()
     now = int(time.time())
 
     payload = {
@@ -45,7 +92,7 @@ def generate_app_jwt():
 
     return jwt.encode(
         payload,
-        PRIVATE_KEY,
+        private_key,
         algorithm="RS256"
     )
 
