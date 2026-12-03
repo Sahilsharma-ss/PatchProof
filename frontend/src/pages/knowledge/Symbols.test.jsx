@@ -160,7 +160,7 @@ describe("symbol details", () => {
     expect(screen.getByText("Name match only")).toBeInTheDocument();                // warning is visible before searching
     await userEvent.click(screen.getByRole("button", { name: "Search" }));
     expect(await screen.findByText("src/b.py")).toBeInTheDocument();
-    expect(screen.getByText("Raw · pending, not resolved")).toBeInTheDocument();
+    expect(within(screen.getByText("src/b.py").closest("tr")).getByText("Pending")).toBeInTheDocument();
     expect(screen.queryByText(/callers of/i, { selector: "h2" })).not.toBeInTheDocument();
     expect(screen.getByText("not")).toBeInTheDocument();                           // "They are not verified callers"
   });

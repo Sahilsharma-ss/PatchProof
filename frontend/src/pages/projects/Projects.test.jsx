@@ -22,11 +22,11 @@ describe("repository overview", () => {
     await screen.findByText("Extracted references");
     expect((await screen.findAllByText("14")).length).toBeGreaterThan(0);              // 10 calls + 4 imports
     expect(screen.getByText("10 raw calls · 4 imports")).toBeInTheDocument();
-    expect(screen.getByText("Reference resolution is in development")).toBeInTheDocument();
+    expect(screen.getByText("exact or inferred · 1 external · 0 unresolved · 13 pending")).toBeInTheDocument();
     expect(screen.getByText("Partially parsed")).toBeInTheDocument();
-    expect(screen.getByText(/No call or import has been resolved/)).toBeInTheDocument();
+    expect(screen.getByText(/No call or import is resolved to a symbol or file/)).toBeInTheDocument();
     expect(screen.getByText(/1 file could not be parsed completely/)).toBeInTheDocument();
-    expect(screen.getAllByText("Pending (raw)").length).toBe(2);
+    expect(screen.getAllByText("Pending").length).toBe(2);
     // features that do not exist stay unavailable
     expect(screen.getByRole("button", { name: /Review Pull Request/ })).toBeDisabled();
   });

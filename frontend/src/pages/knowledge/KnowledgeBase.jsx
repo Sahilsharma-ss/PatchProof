@@ -9,6 +9,7 @@ import { ParseBadge } from "../../components/retrieval/Badges";
 import { DirectoryNode } from "../../components/retrieval/FileTree";
 import { Pager } from "../../components/retrieval/Pager";
 import { QueryState } from "../../components/retrieval/QueryState";
+import { DependenciesPanel, StatusLegend } from "../../components/retrieval/Resolution";
 import { RawCallsTable, RawImportsTable, RawNotice } from "../../components/retrieval/RefTables";
 import { SourceViewer } from "../../components/retrieval/SourceViewer";
 import { SymbolDetail } from "../../components/retrieval/SymbolDetail";
@@ -18,7 +19,7 @@ import { useFileCalls, useFileDetail, useFileImports, useFileSource, useFileSymb
 import { nf } from "../../utils/format";
 
 const WINDOW = 300;
-const TABS = [["source", "Source"], ["symbols", "Symbols"], ["calls", "Raw calls"], ["imports", "Imports"], ["info", "File info"]];
+const TABS = [["source", "Source"], ["symbols", "Symbols"], ["calls", "Raw calls"], ["imports", "Imports"], ["dependencies", "Dependencies"], ["info", "File info"]];
 
 export default function KnowledgeBase() {
   const { project } = useProject();
@@ -37,7 +38,7 @@ export default function KnowledgeBase() {
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">Knowledge Base</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted">
-          Browse what PatchProof extracted from {project.repo.name}: files, symbols, imports and raw calls, with source read from Git at the indexed commit.
+          Browse what PatchProof extracted from {project.repo.name}: files, symbols, imports and calls, how each reference was resolved, and source read from Git at the indexed commit.
         </p>
       </header>
 
@@ -95,8 +96,9 @@ function FilePanel({ path, params, update, base }) {
             </div>
             {tab === "source" && <SourceTab path={path} line={line} />}
             {tab === "symbols" && <SymbolsTab path={path} symbolId={symbolId} update={update} base={base} />}
-            {tab === "calls" && <CallsTab path={path} />}
-            {tab === "imports" && <ImportsTab path={path} />}
+            {tab === "calls" && <CallsTab path={path} base={base} />}
+            {tab === "imports" && <ImportsTab path={path} base={base} />}
+            {tab === "dependencies" && <DependenciesTab path={path} base={base} />}
             {tab === "info" && <InfoTab file={f} />}
           </div>
         );
@@ -152,26 +154,39 @@ function SymbolsTab({ path, symbolId, update, base }) {
   );
 }
 
-function CallsTab({ path }) {
+function CallsTab({ path, base }) {
   const [offset, setOffset] = useState(0);
   const q = useFileCalls(path, offset, 50);
   return (
     <div className="space-y-3"><RawNotice />
       <QueryState query={q} isEmpty={(e) => e.data.length === 0 && e.page?.offset === 0} empty={{ title: "No calls were extracted from this file" }}>
-        {(env) => <><RawCallsTable calls={env.data} /><Pager page={env.page} onOffset={setOffset} busy={q.isFetching} /></>}
+        {(env) => <><RawCallsTable calls={env.data} base={base} /><Pager page={env.page} onOffset={setOffset} busy={q.isFetching} /></>}
       </QueryState>
     </div>
   );
 }
 
-function ImportsTab({ path }) {
+function ImportsTab({ path, base }) {
   const [offset, setOffset] = useState(0);
   const q = useFileImports(path, offset, 50);
   return (
     <div className="space-y-3"><RawNotice />
       <QueryState query={q} isEmpty={(e) => e.data.length === 0 && e.page?.offset === 0} empty={{ title: "No imports were extracted from this file" }}>
-        {(env) => <><RawImportsTable imports={env.data} /><Pager page={env.page} onOffset={setOffset} busy={q.isFetching} /></>}
+        {(env) => <><RawImportsTable imports={env.data} base={base} /><Pager page={env.page} onOffset={setOffset} busy={q.isFetching} /></>}
       </QueryState>
+    </div>
+  );
+}
+
+function DependenciesTab({ path, base }) {
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-subtle">
+        File-level dependencies come from imports that a resolver tied to a file in this repository. Imports of external packages,
+        ambiguous and unresolved imports are listed apart and are not dependencies.
+      </p>
+      <StatusLegend />
+      <DependenciesPanel path={path} base={base} />
     </div>
   );
 }

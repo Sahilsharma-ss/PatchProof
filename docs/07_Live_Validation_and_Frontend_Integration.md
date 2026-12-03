@@ -104,3 +104,45 @@ visibly unavailable (the planned pages and disabled buttons are unchanged).
 - No in-file text search and no jump-to-symbol line highlighting inside windows beyond the first window containing it.
 - Frontend components are plain JSX with no type checking; backend contracts are documented in
   `backend/app/retrieval/schemas.py` and copied into fixtures by hand.
+
+# Step 3, R9: live check of resolution and frontend integration of resolved relationships
+
+Migration 0006 was applied to Supabase on 2026-12-04 and ClubActivityManager (the only Python repository) was rescanned.
+The JavaScript resolver has not been started; JavaScript repositories stay `PENDING`.
+
+## Live validation (read-only)
+
+* `PYTHONPATH=. python3 scripts/live_retrieval_check.py` passed for all four repositories at migration head `0006`
+  (ClubActivityManager: 2 files, 46 symbols, 413 calls, 30 imports; calls EXACT 7, EXTERNAL 194, UNRESOLVED 212).
+* The new retrieval methods were called through `RetrievalService` against ClubActivityManager in a read-only transaction:
+  summary coverage, callers, possible callers, callees, hierarchy, file dependencies and dependents, and call/import evidence
+  for EXACT, EXTERNAL and UNRESOLVED references. Results were consistent with the stored rows (for example `Club` has one
+  EXACT constructor caller, `manage_activities` splits its 36 calls into 1 resolved, 7 external, 15 unresolved and the rest
+  by reason). The service layer was exercised, **not** the HTTP routes: no login session was created (that would write to Supabase).
+* The frontend was rendered against the real JSON payloads of those calls in a throwaway test (overview coverage, all four symbol
+  panels, evidence, file dependencies); all rendered without error. That test was not kept because it embeds repository content.
+
+## What the frontend shows
+
+| Where | What |
+|---|---|
+| Overview | "Reference resolution" card from `summary.resolution`: all six states for calls and imports, why references were not linked, the share classified, hierarchy edges, resolver version; the "Resolved references" metric now lists external, unresolved, pending and ambiguous counts beside the resolved count |
+| Knowledge Base, symbol | on-demand cards: Callers (verified, filter exact/inferred, caveats, evidence), Possible callers (ambiguous, all candidates), Callees (resolved / external / not linked with reasons), Class hierarchy and overrides |
+| Knowledge Base, file | new Dependencies tab (resolved files, external modules, ambiguous imports, unresolved by reason, pending; dependents and possible dependents) |
+| Calls and Imports tables | every row shows its state and an "Evidence" toggle that loads the stored evidence document |
+| Everywhere | one vocabulary: Resolved · exact, Resolved · inferred, Ambiguous, External, Unresolved, Pending (hover and a legend explain each) |
+
+Honesty rules kept: only exact and inferred results are listed as callers, callees or dependencies; ambiguous results are shown
+separately with every candidate and are labelled "not verified callers"; external references are never followed or called
+verified; unresolved shows the recorded reason and is described as a limit of the analysis; pending is "not attempted", with the
+language named when the summary says no resolver exists for it. A base class that is not resolved is shown as written, without a link.
+The name-match search keeps its warning and now points to the verified callers.
+
+## Verification and limits
+
+`npm run lint` clean, `npm run build` succeeds, `npm test` 69 tests (10 new: laziness of the requests, exact versus inferred,
+inferred caveats, evidence on demand, error with retry, ambiguity, callee grouping, hierarchy links, dependency groups, coverage).
+Four older tests changed only because the badge wording changed on purpose ("Raw · pending, not resolved" is now "Pending").
+**Not verified in a browser against the live backend** (sign-in with GitHub is the user's action). `classified_fraction` counts
+external references as classified, so the card words it as "resolved or external", never as "resolved". Lists are capped by the
+backend (callees 50, external 50, subclasses 50); truncation is shown. Evidence documents are shown as stored JSON, not interpreted.
