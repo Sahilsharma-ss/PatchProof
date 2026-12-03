@@ -13,12 +13,14 @@ from __future__ import annotations
 
 import sys
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Optional
 
 from ..layer import FileFacts, ImportFacts, LayerView
-from ..types import Candidate, EvidenceBuilder, MAX_CANDIDATES, Resolution
+from ..types import Candidate, EvidenceBuilder, Resolution
+from .facts import relative_level
 from .modules import ModuleEntry, ModuleIndex
+from .outcomes import Outcome, make_resolution
 from .namespace import ModuleNamespace, build_namespace
 
 STDLIB = frozenset(sys.stdlib_module_names)
@@ -38,18 +40,6 @@ class ModuleLookup:
     caveats: tuple[str, ...] = ()
 
 
-@dataclass
-class Outcome:
-    kind: str                        # LINK | EXTERNAL | UNRESOLVED | AMBIGUOUS | NOTFOUND
-    method: str = "from_member"
-    file_id: Optional[uuid.UUID] = None
-    symbol_id: Optional[uuid.UUID] = None
-    reason: Optional[str] = None
-    candidates: list[Candidate] = field(default_factory=list)
-    external: Optional[dict] = None
-    unknown_wildcard: bool = False   # NOTFOUND only: a wildcard import of unknown content could provide the name
-
-
 class ImportResolver:
     def __init__(self, view: LayerView, index: Optional[ModuleIndex] = None):
         self.view = view
@@ -57,8 +47,8 @@ class ImportResolver:
         self._ns: dict[uuid.UUID, ModuleNamespace] = {}
         # import_id -> (resolution, evidence, height): `height` = hops of chain below the node, so the depth limit
         # is judged on the whole chain and does not depend on what happens to be memoized already.
-        self._memo: dict[uuid.UUID, tuple[Resolution, EvidenceBuilder, int]] = {}
-        self._bound_memo: dict[uuid.UUID, tuple[Resolution, EvidenceBuilder, int]] = {}
+        self._memo: dict[uuid.UUID, tuple[Resolution, EvidenceBuilder, Outcome, int]] = {}
+        self._bound_memo: dict[uuid.UUID, tuple[Resolution, EvidenceBuilder, Outcome, int]] = {}
         self._deepest = 0
         self._active: set[tuple[str, uuid.UUID]] = set()
         # Counts results cut short by a cycle or the depth limit. Such a result depends on where the walk
@@ -76,19 +66,44 @@ class ImportResolver:
     def resolve(self, imp: ImportFacts) -> Resolution:
         return self._resolve(imp, bound=False)[0]
 
+    # ---- used by the call resolver (same module, same facts, same memo)
+
+    def bound_value(self, imp: ImportFacts) -> tuple[Outcome, EvidenceBuilder]:
+        """What the NAME an import statement binds denotes (`import a.b.c` binds the package `a`)."""
+        _, ev, out = self._resolve(imp, bound=True)
+        return out, ev
+
+    def namespace(self, f: FileFacts) -> ModuleNamespace:
+        return self._namespace(f)
+
+    def module_member(self, f: FileFacts, name: str, ev: EvidenceBuilder) -> Outcome:
+        """The module-level binding `name` of file `f` (attribute access on a module): never NOTFOUND."""
+        if f.failed:
+            ev.consulted(f.path, f.parse_status).step("module_failed", file=f.path)
+            return Outcome("UNRESOLVED", "module_attr", reason="module_failed")
+        found = self._member(f, name, ev, None, 0)
+        return found if found.kind != "NOTFOUND" else self._not_found(f, name, found, ev, "module_attr")
+
+    def submodule(self, f: FileFacts, name: str) -> Optional[FileFacts]:
+        """`pkg.name` as a module, when `f` is the package `pkg` (a submodule reachable as an attribute)."""
+        found = {self.index.in_root(e.root, f"{e.name}.{name}") for e in self.index.entries_of(f.file_id)}
+        found.discard(None)
+        files = {e.file_id for e in found}
+        return self.view.files[next(iter(files))] if len(files) == 1 else None
+
     # ------------------------------------------------------------------ memo + cycle guard
 
-    def _resolve(self, imp: ImportFacts, bound: bool) -> tuple[Resolution, EvidenceBuilder]:
+    def _resolve(self, imp: ImportFacts, bound: bool) -> tuple[Resolution, EvidenceBuilder, Outcome]:
         memo = self._bound_memo if bound else self._memo
         key = ("b" if bound else "r", imp.import_id)
         depth = len(self._active) + 1                      # this node's level in the current chain
 
         hit = memo.get(imp.import_id)
         if hit is not None:
-            res, ev, height = hit
+            res, ev, out, height = hit
             if depth + height <= MAX_DEPTH:
                 self._deepest = max(self._deepest, depth + height)
-                return res, ev
+                return res, ev, out
             return self._cut("import_depth", "depth_limit", imp)      # the chain below is too deep from here
         if key in self._active:
             return self._cut("import_cycle", "cycle", imp)
@@ -99,7 +114,7 @@ class ImportResolver:
         self._active.add(key)
         self._deepest = depth
         try:
-            result, ev = self._compute(imp, bound)
+            result, ev, out = self._compute(imp, bound)
         finally:
             self._active.discard(key)
         height = self._deepest - depth
@@ -110,15 +125,17 @@ class ImportResolver:
             ev = (EvidenceBuilder("import_chain")
                   .step("import", file=self.view.path_of(imp.file_id), line=imp.line, module=imp.module, name=imp.name)
                   .step("chain_unresolved", cause="cyclic_or_too_deep_reexport", limit=MAX_DEPTH))
-            return self._make(Outcome("UNRESOLVED", "import_chain", reason="import_unresolved"), ev), ev
-        memo[imp.import_id] = (result, ev, height)
-        return result, ev
+            out = Outcome("UNRESOLVED", "import_chain", reason="import_unresolved")
+            return self._make(out, ev), ev, out
+        memo[imp.import_id] = (result, ev, out, height)
+        return result, ev, out
 
-    def _cut(self, method: str, reason: str, imp: ImportFacts) -> tuple[Resolution, EvidenceBuilder]:
+    def _cut(self, method: str, reason: str, imp: ImportFacts) -> tuple[Resolution, EvidenceBuilder, Outcome]:
         """A result cut short by a cycle or the depth limit; see `_taint`."""
         self._taint += 1
         ev = EvidenceBuilder(method).step(reason, module=imp.module, name=imp.name, line=imp.line, limit=MAX_DEPTH)
-        return self._make(Outcome("UNRESOLVED", method, reason=reason), ev), ev
+        out = Outcome("UNRESOLVED", method, reason=reason)
+        return self._make(out, ev), ev, out
 
     def _namespace(self, f: FileFacts) -> ModuleNamespace:
         ns = self._ns.get(f.file_id)
@@ -128,7 +145,7 @@ class ImportResolver:
 
     # ------------------------------------------------------------------ one import
 
-    def _compute(self, imp: ImportFacts, bound: bool) -> tuple[Resolution, EvidenceBuilder]:
+    def _compute(self, imp: ImportFacts, bound: bool) -> tuple[Resolution, EvidenceBuilder, Outcome]:
         file = self.view.files[imp.file_id]
         ev = EvidenceBuilder("import_module" if imp.name is None else "from_member")
         ev.step("import", file=file.path, line=imp.line, module=imp.module, name=imp.name, alias=imp.alias)
@@ -145,10 +162,11 @@ class ImportResolver:
             look = self._find(module, 0, file, ev)
             outcome = self._module_outcome(look, ev, module, None)
         else:
-            module = imp.module[imp.level:] if imp.level else imp.module
-            look = self._find(module, imp.level, file, ev)
+            level = relative_level(imp)
+            module = imp.module[level:] if level else imp.module
+            look = self._find(module, level, file, ev)
             outcome = self._from_outcome(imp, look, ev, module)
-        return self._make(outcome, ev), ev
+        return self._make(outcome, ev), ev, outcome
 
     # ------------------------------------------------------------------ module lookup
 
@@ -215,7 +233,7 @@ class ImportResolver:
             if f.failed:
                 ev.downgrade("failed_file")
             ev.target_key(f.path)
-            return Outcome("LINK", method, file_id=f.file_id)
+            return Outcome("LINK", method, file_id=f.file_id, member_kind="module")
         if look.kind == "NAMESPACE":
             return Outcome("UNRESOLVED", method, reason="namespace_package")
         if look.kind == "AMBIGUOUS":
@@ -254,18 +272,22 @@ class ImportResolver:
             ev.step("submodule", name=f"{look.name}.{imp.name}", file=sub.path)
             ev.consulted(sf.path, sf.parse_status)
             ev.target_key(sf.path)
-            return Outcome("LINK", "from_submodule", file_id=sf.file_id)
+            return Outcome("LINK", "from_submodule", file_id=sf.file_id, member_kind="module")
         if look.kind == "NAMESPACE":
             ev.step("member", name=imp.name, via="not_a_submodule_of_namespace_package")
             return Outcome("UNRESOLVED", "from_member", reason="member_not_found")
-        if found.unknown_wildcard:
-            return Outcome("UNRESOLVED", "from_member", reason="wildcard_unknown")
         assert f is not None
+        return self._not_found(f, imp.name, found, ev, "from_member")
+
+    def _not_found(self, f: FileFacts, name: str, found: Outcome, ev: EvidenceBuilder, method: str) -> Outcome:
+        """Why a name is not a member of a module. A negative result is only trusted for a complete file."""
+        if found.unknown_wildcard:
+            return Outcome("UNRESOLVED", method, reason="wildcard_unknown")
         if not f.complete:
-            ev.step("member", name=imp.name, file=f.path, via="not_found_in_incomplete_file")
-            return Outcome("UNRESOLVED", "from_member", reason="module_incomplete")
-        ev.step("member", name=imp.name, file=f.path, via="not_found")
-        return Outcome("UNRESOLVED", "from_member", reason="member_not_found")
+            ev.step("member", name=name, file=f.path, via="not_found_in_incomplete_file")
+            return Outcome("UNRESOLVED", method, reason="module_incomplete")
+        ev.step("member", name=name, file=f.path, via="not_found")
+        return Outcome("UNRESOLVED", method, reason="member_not_found")
 
     # ------------------------------------------------------------------ members of a module
 
@@ -308,23 +330,24 @@ class ImportResolver:
             ev.step("member", file=f.path, name=name, via="definition", qualified_name=fact.qualified_name,
                     line=fact.start_line)
             ev.target_key(f.path, fact.qualified_name)
-            return Outcome("LINK", "from_member", file_id=f.file_id, symbol_id=fact.symbol_id)
+            return Outcome("LINK", "from_member", file_id=f.file_id, symbol_id=fact.symbol_id, member_kind="symbol")
         if kind == "var":
             ev.step("member", file=f.path, name=name, via="variable", line=fact.line)
             ev.caveat("member_is_variable")
             ev.target_key(f.path)
-            return Outcome("LINK", "from_member", file_id=f.file_id)
+            return Outcome("LINK", "from_member", file_id=f.file_id, member_kind="variable")
         return self._follow_import(fact, f, ev, depth)
 
     def _follow_import(self, imp: ImportFacts, f: FileFacts, ev: EvidenceBuilder, depth: int) -> Outcome:
         """The name is itself imported by `f` (a re-export): adopt what that import resolves to."""
         if depth >= MAX_DEPTH:
             return Outcome("UNRESOLVED", "from_reexport", reason="depth_limit")
-        res, sub = self._resolve(imp, bound=True)
+        res, sub, inner = self._resolve(imp, bound=True)
         ev.step("reexport", file=f.path, line=imp.line, module=imp.module, name=imp.name)
         ev.merge(sub)
         if res.status in ("EXACT", "INFERRED"):
-            return Outcome("LINK", "from_reexport", file_id=res.target_file_id, symbol_id=res.target_symbol_id)
+            return Outcome("LINK", "from_reexport", file_id=res.target_file_id, symbol_id=res.target_symbol_id,
+                           member_kind=inner.member_kind)
         if res.status == "EXTERNAL":
             return Outcome("EXTERNAL", "from_reexport", external=dict(sub._external or {}))
         if res.status == "AMBIGUOUS":
@@ -384,23 +407,4 @@ class ImportResolver:
     # ------------------------------------------------------------------ outcome -> Resolution
 
     def _make(self, o: Outcome, ev: EvidenceBuilder) -> Resolution:
-        ev.method = o.method
-        if o.kind == "NOTFOUND":                                # only reachable through a bug; never silently linked
-            o = Outcome("UNRESOLVED", o.method, reason="member_not_found")
-        statuses = ev.consulted_statuses()
-        if o.kind == "LINK":
-            if "PARTIAL" in statuses:
-                ev.downgrade("partial_file")
-            if "FAILED" in statuses or "UNSUPPORTED" in statuses or "SKIPPED" in statuses:
-                ev.downgrade("failed_file")
-            return Resolution(ev.status_if_linked(), o.method, ev.build(), target_file_id=o.file_id,
-                              target_symbol_id=o.symbol_id)
-        if o.kind == "EXTERNAL":
-            ev.external(**(o.external or {}))
-            return Resolution("EXTERNAL", o.method, ev.build())
-        if o.kind == "AMBIGUOUS":
-            cands = sorted(o.candidates, key=lambda c: (str(c.file_id or ""), str(c.symbol_id or "")))
-            total = len(cands)
-            return Resolution("AMBIGUOUS", o.method, ev.build(), reason=o.reason, candidates=tuple(cands[:MAX_CANDIDATES]),
-                              candidate_count=total)
-        return Resolution("UNRESOLVED", o.method, ev.build(), reason=o.reason)
+        return make_resolution(o, ev)

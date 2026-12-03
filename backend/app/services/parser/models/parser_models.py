@@ -39,6 +39,7 @@ class VariableInfo:
     end_line: int = 0
     # ASSIGN | ANNOTATED | AUGMENTED | UNPACK | WALRUS | LOOP | WITH
     # | EXCEPT | TYPE_ALIAS
+    # | MATCH (Python `case` capture)
     # | GLOBAL_WRITE | NONLOCAL_WRITE  (Python: assignment to a name declared `global` / `nonlocal`;
     #   it rebinds an OUTER name, it does not create a local. scope is GLOBAL for the former.)
     kind: str = "ASSIGN"
@@ -96,6 +97,12 @@ class CallInfo:
     # Python: the call sits inside a lambda body. It is attributed to the enclosing symbol (a lambda has
     # no symbol of its own) and runs only when the lambda is called.
     in_lambda: bool = False
+    # Python: the parameter names bound by the enclosing lambda(s). A name that is one of them is NOT the module or
+    # enclosing-function name of the same spelling, so a resolver must not look it up in those scopes.
+    lambda_params: list[str] = field(default_factory=list)
+    # Python: the loop-variable names of the comprehensions/generator expressions the call sits inside (they shadow
+    # outer names within the comprehension and do not leak out of it).
+    comprehension_vars: list[str] = field(default_factory=list)
 
 
 @dataclass

@@ -57,6 +57,7 @@ class ModuleIndex:
         # root -> dotted directory names that exist without an __init__ (namespace packages)
         self.namespaces: dict[str, set[str]] = {r: set() for r in self.roots}
         self._by_name: dict[str, dict[uuid.UUID, ModuleEntry]] = {}
+        self._by_file: dict[uuid.UUID, list[ModuleEntry]] = {}
         self._first_components: set[str] = set()
 
         for f in files:
@@ -70,6 +71,7 @@ class ModuleIndex:
         for root, names in self.names_by_root.items():
             for name, entry in names.items():
                 self._by_name.setdefault(name, {})[entry.file_id] = entry
+                self._by_file.setdefault(entry.file_id, []).append(entry)
                 self._first_components.add(name.split(".")[0])
                 parts = name.split(".")
                 for i in range(1, len(parts)):
@@ -110,6 +112,10 @@ class ModuleIndex:
     def lookup(self, name: str) -> list[ModuleEntry]:
         """Every file that provides `name` under any root, one entry per file, ordered by path."""
         return sorted(self._by_name.get(name, {}).values(), key=lambda e: e.path)
+
+    def entries_of(self, file_id: uuid.UUID) -> list[ModuleEntry]:
+        """The (root, dotted name) pairs under which one file can be imported."""
+        return self._by_file.get(file_id, [])
 
     def in_root(self, root: str, name: str) -> Optional[ModuleEntry]:
         return self.names_by_root.get(root, {}).get(name)

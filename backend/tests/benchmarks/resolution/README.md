@@ -1,6 +1,6 @@
 # Reference-resolution benchmark (Python, Tier A)
 
-> R2: `--predictor python-resolver` scores the Python import resolver (calls arrive with R3). It is a regression gate: the
+> R2: `--predictor resolver` scores whatever resolver the registry has for the language. It is a regression gate: the
 > same author wrote labels and resolver, so a perfect score is not evidence of accuracy elsewhere.
 
 Design: `docs/08_Reference_Resolution_Design.md` section 14. **No resolver exists yet**; this directory contains
@@ -9,7 +9,7 @@ the labelled corpus, the scorer and a name-only baseline, committed first so lab
 ```bash
 cd backend
 python3 -m tests.benchmarks.resolution.run                 # metrics of the name-only baseline
-python3 -m tests.benchmarks.resolution.run --predictor python-resolver   # the resolver (imports only so far)
+python3 -m tests.benchmarks.resolution.run --predictor resolver   # the registered resolver for the language
 python3 -m pytest tests/benchmarks -q                      # harness tests + fixture consistency
 ```
 
@@ -40,3 +40,12 @@ reference the extractor currently fails to produce (see design doc section 12).
   person's review before it is relied on (design 14.3). The fixtures are small, so many names are unique and
   the name-only baseline looks better here than it would on a large repository.
 * Not yet present: hierarchy-fact labels (INHERITS/OVERRIDES), Tier B real-repository sample, trace audit.
+
+## Adding a language to the benchmark
+
+1. Write fixtures under `fixtures/<name>/<fixture>/` with labels in the language's comment syntax followed by `=>`
+   (`//=>`, `--=>` ...); the grammar is the same for every language (`harness/labels.py`).
+2. Register a `BenchmarkLanguage` in `harness/languages.py` (file extensions, comment marker, the extractor to call).
+3. `python3 -m tests.benchmarks.resolution.run --language <name> --predictor name-only` works at once (baseline); the
+   `resolver` predictor works as soon as a resolver for that language is registered. Nothing else in the harness changes.
+   `test_extensibility.py` shows the whole path with a throw-away toy language.

@@ -1,4 +1,12 @@
 """
+Per-language facts about an extractor that shared code must not hardcode (one entry per language; a new
+language adds a line here and in `EXTRACTOR_CLASSES`, nothing else in the shared pipeline):
+
+  PARSER_VERSIONS  version of the facts the extractor emits (below)
+  LINE_RULES       how the extractor counts lines: "universal" = \\r\\n, \\r and \\n all end a line (Python's
+                   rule), anything else/default = \\n only (tree-sitter). Source slicing in retrieval uses the SAME
+                   rule so stored line numbers address the right bytes.
+
 Version of the facts each extractor emits, per language.
 
 Bump a language's number whenever its extractor starts emitting different or additional facts (a new
@@ -8,6 +16,9 @@ parser improvement would never reach data that is already stored (an unchanged f
 
 Files stored before the marker existed have parser_version NULL, which counts as 1.
 
+  python  4   R3: calls record the loop variables of enclosing comprehensions (`comprehension_vars`); `case`
+              captures are stored as MATCH variables
+  python  3   R3: calls in a lambda body record the lambda's own parameter names (`lambda_params`)
   python  2   R1 of reference resolution: lambda-body calls (`in_lambda`), global/nonlocal writes
               (`GLOBAL_WRITE`/`NONLOCAL_WRITE`), `global_declarations`, `nonlocal_declarations`,
               `class_keywords`, `value_callee`.
@@ -17,7 +28,7 @@ from __future__ import annotations
 BASELINE_VERSION = 1
 
 PARSER_VERSIONS: dict[str, int] = {
-    "python": 2,
+    "python": 4,
     "javascript": 1,
     "typescript": 1,
     "java": 1,
@@ -26,6 +37,16 @@ PARSER_VERSIONS: dict[str, int] = {
     "go": 1,
     "rust": 1,
 }
+
+
+LINE_RULES: dict[str, str] = {
+    "python": "universal",
+}
+DEFAULT_LINE_RULE = "lf"
+
+
+def line_rule(language: str | None) -> str:
+    return LINE_RULES.get((language or "").lower(), DEFAULT_LINE_RULE)
 
 
 def parser_version(language: str | None) -> int:

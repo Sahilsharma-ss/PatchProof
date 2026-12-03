@@ -1,25 +1,33 @@
-"""PythonResolver: the LanguageResolver for Python. R2 resolves imports; call resolution follows in R3."""
+"""PythonResolver: the LanguageResolver for Python (imports R2, name-based calls R3, classes R4, typed receivers R5)."""
 from __future__ import annotations
 
 import uuid
 
+from ..base import LanguageResolver
 from ..layer import LayerView
 from ..types import Resolution
+from .calls import CallResolver
 from .imports import ImportResolver
 from .modules import ModuleIndex
 
 # Bump when the resolver's behaviour changes: rows with an older version are resolved again (doc 08, section 9).
-RESOLVER_VERSION = 1
+RESOLVER_VERSION = 2                 # 1: imports only; 2: + name-based calls (R3)
 
 
-class PythonResolver:
-    language = "python"
+class PythonResolver(LanguageResolver):
+    name = "python"
+    languages = ("python",)
     version = RESOLVER_VERSION
+    handles_calls = True
 
     def __init__(self, view: LayerView):
-        self.view = view
+        super().__init__(view)
         self.index = ModuleIndex(view)
         self.imports = ImportResolver(view, self.index)
+        self.calls = CallResolver(view, self.imports)
 
     def resolve_imports(self) -> dict[uuid.UUID, Resolution]:
         return self.imports.resolve_all()
+
+    def resolve_calls(self) -> dict[uuid.UUID, Resolution]:
+        return self.calls.resolve_all()

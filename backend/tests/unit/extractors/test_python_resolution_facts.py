@@ -45,6 +45,16 @@ class TestLambdaCalls(unittest.TestCase):                                   # E1
         info = parse_source("py", "def f():\n    g = lambda q: q.bar()\n    return g\n", "m.py")
         self.assertNotIn("q", by_name(info)["f"].free_names)
 
+    def test_lambda_parameters_are_recorded_on_the_calls_they_shadow(self):          # E6
+        info = parse_source("py", "def f(helper):\n    g = lambda helper, *a, k=1, **kw: helper(a)\n"
+                                  "    h = lambda x: (lambda y: x.go(y))\n    return helper()\n", "m.py")
+        lam = [c for c in all_calls(info) if c.in_lambda and c.callee_expr == "helper"]
+        assert lam and lam[0].lambda_params == ["a", "helper", "k", "kw"]
+        inner = next(c for c in all_calls(info) if c.callee_expr == "x.go")
+        assert inner.lambda_params == ["x", "y"]                                   # outer lambda's parameter included
+        outside = [c for c in all_calls(info) if not c.in_lambda and c.callee_expr == "helper"]
+        assert outside and outside[0].lambda_params == []
+
     def test_flag_is_persisted_on_the_call_row(self):
         _, c = rows("def f():\n    g = lambda: target()\n")
         (row,) = [r for r in c.function_calls if r["called_name"] == "target"]
@@ -125,3 +135,36 @@ class TestValueCallee(unittest.TestCase):                                   # E4
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestShadowingFacts(unittest.TestCase):                                # E7, E8 (R3)
+    def calls(self, src):
+        info = parse_source("py", src, "m.py")
+        return {c.callee_expr: c for c in all_calls(info)}
+
+    def test_comprehension_variables_are_recorded_on_the_calls_inside_them(self):
+        by = self.calls("def f(xs):\n    a = [g() for g in xs if g.ok()]\n    b = {k: v() for k, v in xs}\n    return h()\n")
+        self.assertEqual(by["g"].comprehension_vars, ["g"])
+        self.assertEqual(by["g.ok"].comprehension_vars, ["g"])
+        self.assertEqual(by["v"].comprehension_vars, ["k", "v"])
+        self.assertEqual(by["h"].comprehension_vars, [])                     # outside any comprehension
+
+    def test_nested_comprehensions_and_module_level_and_lambda_bodies(self):
+        by = self.calls("xs = [[f() for f in row] for row in rows]\nys = lambda: [g() for g in zs]\n")
+        self.assertEqual(by["f"].comprehension_vars, ["f", "row"])
+        self.assertEqual(by["g"].comprehension_vars, ["g"])
+        self.assertTrue(by["g"].in_lambda)
+
+    def test_comprehension_variables_do_not_become_module_variables(self):
+        info = parse_source("py", "ys = [h() for h in hs]\n", "m.py")
+        self.assertEqual([v.name for v in info.global_variables], ["ys"])
+
+    def test_match_captures_are_variables(self):
+        info = parse_source("py", "def f(c):\n    match c:\n        case [1, x]:\n            return x()\n", "m.py")
+        (v,) = [v for v in by_name(info)["f"].variables if v.kind == "MATCH"]
+        self.assertEqual((v.name, v.scope), ("x", "LOCAL"))
+
+    def test_comprehension_vars_are_persisted(self):
+        _, c = rows("def f(xs):\n    return [g() for g in xs]\n")
+        (row,) = [r for r in c.function_calls if r["called_name"] == "g"]
+        self.assertEqual(row["extra"]["comprehension_vars"], ["g"])

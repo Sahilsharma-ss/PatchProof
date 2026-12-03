@@ -1,7 +1,8 @@
 """
-Run the benchmark:  python -m tests.benchmarks.resolution.run [--predictor name-only] [--fixture NAME]
-Prints validation problems first (the run fails on any), then metrics overall and per tag.
-Future resolvers register in PREDICTORS.
+Run the benchmark:
+    python -m tests.benchmarks.resolution.run [--language python] [--predictor name-only|resolver] [--fixture NAME]
+Prints validation problems first (the run fails on any), then metrics overall and per tag. The `resolver`
+predictor runs whatever resolver the registry has for the language; nothing here names a language.
 """
 from __future__ import annotations
 
@@ -10,22 +11,27 @@ import sys
 from pathlib import Path
 
 from .harness.baseline import name_only
+from .harness.languages import LANGUAGES, BenchmarkLanguage
 from .harness.labels import parse_fixture_labels
 from .harness.metrics import Metrics, breakdown, score
-from .harness.python_resolver import python_resolver
+from .harness.resolver_predictor import resolver_predictor
 from .harness.raw import load_facts
 from .harness.validate import validate
 
-FIXTURES = Path(__file__).parent / "fixtures" / "python"
-PREDICTORS = {"name-only": name_only, "python-resolver": python_resolver}
+PREDICTORS = {"name-only": name_only, "resolver": resolver_predictor}
 
 
-def collect(predictor, only: str | None = None):
+def fixture_dirs(lang: BenchmarkLanguage) -> list[Path]:
+    return sorted(p for p in lang.fixtures_dir.iterdir() if p.is_dir())
+
+
+def collect(predictor, only: str | None = None, lang: BenchmarkLanguage | None = None, fixtures: list[Path] | None = None):
+    lang = lang or LANGUAGES["python"]
     pairs, problems, missing = [], [], []
-    for d in sorted(p for p in FIXTURES.iterdir() if p.is_dir()):
+    for d in fixtures if fixtures is not None else fixture_dirs(lang):
         if only and d.name != only:
             continue
-        labels, facts = parse_fixture_labels(d), load_facts(d)
+        labels, facts = parse_fixture_labels(d, lang), load_facts(d, lang)
         rep = validate(facts, labels)
         problems += [f"{d.name}: {p}" for p in rep.problems]
         missing += rep.missing_raw
@@ -72,10 +78,11 @@ def report(pairs, missing) -> str:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--language", default="python", choices=sorted(LANGUAGES))
     ap.add_argument("--predictor", default="name-only", choices=sorted(PREDICTORS))
     ap.add_argument("--fixture")
     args = ap.parse_args(argv)
-    pairs, problems, missing = collect(PREDICTORS[args.predictor], args.fixture)
+    pairs, problems, missing = collect(PREDICTORS[args.predictor], args.fixture, LANGUAGES[args.language])
     if problems:
         print("\n".join(problems))
         return 1
