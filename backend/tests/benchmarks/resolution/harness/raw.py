@@ -9,7 +9,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from app.services.parser.parser_manager import ParserManager
-from app.services.row_mapper import is_recovered, map_contents
+from app.resolution.layer import LayerView
+from app.services.row_mapper import is_recovered, map_contents, map_file_row
 
 
 @dataclass(frozen=True)
@@ -47,6 +48,9 @@ class FixtureFacts:
     files: dict[str, str] = field(default_factory=dict)      # path -> PARSED | PARTIAL | FAILED
     sites: list[Site] = field(default_factory=list)
     symbols: list[SymbolRow] = field(default_factory=list)
+    view: LayerView | None = None                                  # what a resolver reads (same rows as the database)
+    import_ids: dict[tuple, uuid.UUID] = field(default_factory=dict)   # import site id -> import_id in the view
+    cache: dict = field(default_factory=dict)                      # per-fixture memo for predictors
 
 
 def _status(info) -> str:
@@ -57,6 +61,7 @@ def load_facts(fixture_dir: Path) -> FixtureFacts:
     facts = FixtureFacts(fixture_dir.name, fixture_dir)
     result = ParserManager(repo_root=fixture_dir).parse_repository()
     repo_id = uuid.uuid4()
+    file_rows, symbol_rows, variable_rows, import_rows = [], [], [], []
     for info in sorted(result.files, key=lambda i: i.relative_path):
         if info.language != "python":
             continue
@@ -64,7 +69,10 @@ def load_facts(fixture_dir: Path) -> FixtureFacts:
         status = _status(info)
         facts.files[path] = status
         file_id = uuid.uuid4()
+        file_rows.append(map_file_row(info, repo_id, file_id, None))
         c = map_contents(info, repo_id, file_id)
+        symbol_rows += c.symbols
+        variable_rows += c.variables
         by_id = {s["symbol_id"]: s for s in c.symbols}
         for s in c.symbols:
             facts.symbols.append(SymbolRow(path, s["qualified_name"], s["symbol_name"],
@@ -86,6 +94,11 @@ def load_facts(fixture_dir: Path) -> FixtureFacts:
             k = (path, r["line_number"], "import", key)
             idx = counts.get(k, 0)
             counts[k] = idx + 1
-            facts.sites.append(Site(path, r["line_number"], "import", key, idx, 0, None, None,
-                                    r["imported_name"], None, status))
+            site = Site(path, r["line_number"], "import", key, idx, 0, None, None, r["imported_name"], None, status)
+            facts.sites.append(site)
+            row = dict(r, import_id=uuid.uuid4())
+            import_rows.append(row)
+            facts.import_ids[site.id] = row["import_id"]
+    facts.view = LayerView.from_rows(repo_id, uuid.uuid4(), "python", files=file_rows, symbols=symbol_rows,
+                                     variables=variable_rows, imports=import_rows)
     return facts

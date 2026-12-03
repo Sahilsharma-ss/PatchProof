@@ -1,11 +1,15 @@
 # Reference-resolution benchmark (Python, Tier A)
 
+> R2: `--predictor python-resolver` scores the Python import resolver (calls arrive with R3). It is a regression gate: the
+> same author wrote labels and resolver, so a perfect score is not evidence of accuracy elsewhere.
+
 Design: `docs/08_Reference_Resolution_Design.md` section 14. **No resolver exists yet**; this directory contains
 the labelled corpus, the scorer and a name-only baseline, committed first so labels cannot be fitted to resolver output.
 
 ```bash
 cd backend
 python3 -m tests.benchmarks.resolution.run                 # metrics of the name-only baseline
+python3 -m tests.benchmarks.resolution.run --predictor python-resolver   # the resolver (imports only so far)
 python3 -m pytest tests/benchmarks -q                      # harness tests + fixture consistency
 ```
 
