@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { UNAUTHORIZED_EVENT } from "../services/api";
+import { queryClient } from "../query/client";
 import { getCurrentUser, logout as logoutRequest } from "../services/authService";
 
 /**
@@ -34,13 +35,17 @@ export function AuthProvider({ children }) {
 
   // Any API call that comes back 401 means the session ended.
   useEffect(() => {
-    const onUnauthorized = () => setState({ status: "anonymous", user: null, error: null });
+    const onUnauthorized = () => {
+      queryClient.clear();
+      setState({ status: "anonymous", user: null, error: null });
+    };
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
   }, []);
 
   const logout = useCallback(async () => {
     await logoutRequest();
+    queryClient.clear();                       // nothing from this user may be shown to the next one
     setState({ status: "anonymous", user: null, error: null });
   }, []);
 

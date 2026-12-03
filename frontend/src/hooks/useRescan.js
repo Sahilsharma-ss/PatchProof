@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 
 import { cloneRepository } from "../services/repositoryService";
@@ -8,6 +9,7 @@ import { cloneRepository } from "../services/repositoryService";
  *   const { busy, error, run } = useRescan(project.id, reload);
  */
 export function useRescan(projectId, onStarted) {
+  const client = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -16,13 +18,15 @@ export function useRescan(projectId, onStarted) {
     setError(null);
     try {
       await cloneRepository(projectId);
+      // Cached answers describe the snapshot that is about to be replaced.
+      await client.invalidateQueries({ queryKey: ["retrieval", String(projectId)] });
       onStarted?.();
     } catch (err) {
       setError(err.message);
     } finally {
       setBusy(false);
     }
-  }, [projectId, onStarted]);
+  }, [projectId, onStarted, client]);
 
   return { busy, error, run };
 }

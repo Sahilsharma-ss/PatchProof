@@ -4,10 +4,10 @@ import { Button } from "../../components/common/Button";
 import { Card, Row, Rows } from "../../components/common/Card";
 import { EmptyState, ErrorState, Notice } from "../../components/common/feedback";
 import { MetricCard } from "../../components/common/MetricCard";
-import { PlannedSection } from "../../components/common/PlannedPage";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { useProject } from "../../components/layout/ProjectLayout";
 import { SCAN_TONES, SCAN_TYPE_LABELS } from "../../constants/scan";
+import { ScanHistory } from "../../components/retrieval/ScanHistory";
 import { useRescan } from "../../hooks/useRescan";
 import { durationBetween, fullDate, shortSha, timeAgo } from "../../utils/format";
 
@@ -80,13 +80,7 @@ export default function ProjectScans() {
         </>
       )}
 
-      <PlannedSection
-        title="Scan history"
-        needs={["GET /api/projects/{id}/scans", "GET /api/projects/{id}/scans/{scanId}"]}
-      >
-        The backend returns only the latest scan. Past scans, per-scan details, the language distribution,
-        symbol and reference statistics, skipped files and processing logs need a scans endpoint.
-      </PlannedSection>
+      <ScanHistory />
     </div>
   );
 }

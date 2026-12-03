@@ -1,10 +1,12 @@
 import { API_URL, USE_MOCK_API } from "../config/env";
 
 export class ApiError extends Error {
-  constructor(status, message) {
+  constructor(status, message, data = null) {
     super(message);
     this.name = "ApiError";
     this.status = status;   // 0 = the backend could not be reached at all
+    this.data = data;       // the parsed error body, e.g. { detail, code, reason } from the retrieval API
+    this.code = data?.code ?? null;
   }
 }
 
@@ -55,7 +57,7 @@ export async function request(path, { method = "GET", body, signal, silent401 = 
         if (res.status === 401 && !silent401) {
           window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
         }
-        throw new ApiError(res.status, messageFrom(data, `Request failed (${res.status})`));
+        throw new ApiError(res.status, messageFrom(data, `Request failed (${res.status})`), data);
       }
       return data;
     } catch (err) {
