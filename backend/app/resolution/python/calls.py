@@ -37,6 +37,16 @@ TRANSPARENT_DECORATORS = frozenset({"staticmethod", "classmethod", "abstractmeth
                                     "asynccontextmanager", "singledispatch"})
 
 
+# How a receiver's type was established. Every one of these is an inference, never a proof, so a link through
+# one of them is INFERRED with caveat `inferred_receiver_type`.
+TYPED_HOW = frozenset({"annotation", "constructor_call", "return_annotation", "attribute_assignment", "assignment",
+                       "property_return", "alias_assignment"})
+TYPING_OPTIONAL = frozenset({"typing.Optional", "typing_extensions.Optional"})
+TYPING_UNION = frozenset({"typing.Union", "typing_extensions.Union"})
+TYPING_WRAPPERS = frozenset({"typing.Annotated", "typing.Final", "typing.ClassVar", "typing_extensions.Annotated",
+                             "typing_extensions.Final", "typing_extensions.ClassVar"})
+
+
 def dotted_parts(text: Optional[str]) -> Optional[list[str]]:
     """`a.b.c` -> ["a", "b", "c"] for a pure name chain, None for anything else (calls, subscripts, literals)."""
     if not text:
@@ -64,6 +74,7 @@ class CallResolver:
         self.view = view
         self.imports = imports
         self._scopes: dict[uuid.UUID, dict[str, list]] = {}
+        self._attr_stack: set[tuple] = set()
         self.classes = ClassGraph(view, lambda parts, file, scope, ev: self._eval_chain(parts, file, scope, ev, frozenset(), 0))
 
     # ------------------------------------------------------------------ public
@@ -101,14 +112,21 @@ class CallResolver:
         if call.call_kind == "ATTRIBUTE":
             if call.extra.get("is_super_call"):
                 return self._super_call(call, symbol, ev)
-            parts = dotted_parts(call.receiver)
-            if parts is None:
-                ev.step("receiver", expr=(call.receiver or "")[:60], via="not_a_name_chain")
+            try:
+                tree = ast.parse((call.receiver or "").strip(), mode="eval").body
+            except (SyntaxError, ValueError):
+                tree = None
+            root = tree
+            while isinstance(root, (ast.Attribute, ast.Call)):
+                root = root.value if isinstance(root, ast.Attribute) else root.func
+            if tree is None or not isinstance(root, ast.Name):
+                ev.step("receiver", expr=(call.receiver or "")[:60], via="not_a_name_or_call_chain")
                 return _unresolved("untyped_receiver")
-            if parts[0] in lam:
-                ev.step("shadowed", name=parts[0], by="lambda_parameter_or_comprehension_variable")
+            if root.id in lam:
+                ev.step("shadowed", name=root.id, by="lambda_parameter_or_comprehension_variable")
                 return _unresolved("untyped_receiver")
-            return self._eval_chain(parts + [call.called_name], file, symbol, ev, frozenset(), 0)
+            value = self._eval_node(tree, file, symbol, ev, frozenset(), 0)
+            return self._attr(value, call.called_name, ev, file)
         return _unresolved("unsupported_construct")
 
     def _eval_chain(self, parts: list[str], file: FileFacts, symbol: Optional[SymbolFacts], ev: EvidenceBuilder,
@@ -190,6 +208,11 @@ class CallResolver:
         if len(bs) == 1:
             return self._single(name, bs[0], file, node, label, scope, ev, visiting, depth)
         kinds = {k for k, _ in bs}
+        if kinds <= {"var", "param"}:
+            typed = self._typed_bindings(bs, file, node, visiting, depth)
+            if typed is not None:
+                ev.step("scope", scope=scope, name=name, via="typed_bindings", count=len(bs))
+                return typed
         ev.step("rebound", scope=scope, name=name, count=len(bs))
         if kinds == {"def"}:
             return Outcome("AMBIGUOUS", "call", reason="conditional_definitions",
@@ -225,7 +248,8 @@ class CallResolver:
                 ev.step("receiver", via="cls" if is_cls else "self", cls=owner.qualified_name)
                 return Outcome("LINK", "self_param", file_id=owner.file_id, symbol_id=owner.symbol_id,
                                member_kind="class" if is_cls else "instance")
-            return _unresolved("callable_value")
+            typed = self._typed_bindings([binding], file, node, visiting, depth)
+            return typed if typed is not None else _unresolved("callable_value")
         if kind == "var":
             return self._variable(name, fact, file, node, scope, ev, visiting, depth)
         ev.step("scope", scope=scope, name=name, via="import", line=fact.line)
@@ -233,18 +257,24 @@ class CallResolver:
 
     def _variable(self, name, var, file, node, scope, ev, visiting, depth) -> Outcome:
         ev.step("scope", scope=scope, name=name, via="variable", line=var.line)
+        if var.kind == "ANNOTATED" and var.type_hint:                      # a declared type wins over the value
+            typed = self._typed_bindings([("var", var)], file, node, visiting, depth)
+            if typed is not None:
+                return typed
         parts = dotted_parts(var.value) if var.kind in ("ASSIGN", "ANNOTATED") else None
-        if parts is None:
-            return _unresolved("callable_value")
-        key = (file.file_id, node.symbol_id if node else None, name)
-        if key in visiting:
-            return _unresolved("cycle")
-        ev.step("alias", name=name, of=".".join(parts))
-        value = self._eval_chain(parts, file, node, ev, visiting | {key}, depth + 1)
-        if value.kind in ("LINK", "EXTERNAL", "AMBIGUOUS"):
-            ev.downgrade("alias_assignment")
-            return replace(value, method="alias_assignment") if value.kind == "LINK" else value
-        return value if value.reason in ("cycle", "depth_limit", "unsupported_construct") else _unresolved("callable_value")
+        if parts is not None:
+            key = (file.file_id, node.symbol_id if node else None, name)
+            if key in visiting:
+                return _unresolved("cycle")
+            ev.step("alias", name=name, of=".".join(parts))
+            value = self._eval_chain(parts, file, node, ev, visiting | {key}, depth + 1)
+            if value.kind in ("LINK", "EXTERNAL", "AMBIGUOUS", "INSTANCES"):
+                ev.downgrade("alias_assignment")
+                return replace(value, method="alias_assignment") if value.kind in ("LINK", "INSTANCES") else value
+            if value.reason in ("cycle", "depth_limit", "unsupported_construct"):
+                return value
+        typed = self._typed_bindings([("var", var)], file, node, visiting, depth)
+        return typed if typed is not None else _unresolved("callable_value")
 
     def _import_value(self, imp: ImportFacts, file: FileFacts, ev: EvidenceBuilder) -> Outcome:
         out, sub = self.imports.bound_value(imp)
@@ -260,6 +290,13 @@ class CallResolver:
     # ------------------------------------------------------------------ attributes of what a name denotes
 
     def _attr(self, value: Outcome, attr: str, ev: EvidenceBuilder, file: FileFacts) -> Outcome:
+        if value.kind in ("LINK", "INSTANCES") and value.member_kind == "instance" and value.method in TYPED_HOW:
+            names = [self.view.symbols[value.symbol_id].qualified_name] if value.kind == "LINK" else \
+                [self.view.symbols[c.symbol_id].qualified_name for c in value.candidates]
+            ev.downgrade("inferred_receiver_type")
+            ev.step("receiver_type", via=value.method, cls=names[:4] if len(names) > 1 else names[0])
+        if value.kind == "INSTANCES":
+            return self._union_member(value, attr, ev)
         if value.kind == "LINK":
             if value.member_kind == "module":
                 f = self.view.files[value.file_id]
@@ -292,7 +329,8 @@ class CallResolver:
                 return self._member_over_files(value, attr, ev)
             ev.step("pending", why="attribute_of_ambiguous_symbols")
             return _unresolved("unsupported_construct")
-        return _unresolved("untyped_receiver") if value.reason == "callable_value" else value
+        # a name whose value could not be typed (a parameter, or a variable with several or untypable bindings)
+        return _unresolved("untyped_receiver") if value.reason in ("callable_value", "rebound") else value
 
     def _imports_submodule(self, file: FileFacts, package: FileFacts, attr: str) -> bool:
         """True when `file` itself runs `import <package>.<attr>[...]`, which is what makes `package.attr` an attribute."""
@@ -317,10 +355,253 @@ class CallResolver:
             return replace(next(iter(found.values())), method="module_attr")
         return _unresolved("member_not_found")
 
+    # ------------------------------------------------------------------ static types of receivers (R5)
+    #
+    # Small, flow-insensitive, and explicit about being an inference: a type comes from a declared annotation, from
+    # `x = C(...)`, from a function's return annotation, or from every assignment to `self.a`. All bindings of a name
+    # in a scope must be typed; one unknown binding makes the whole name unknown. No type is ever derived from method
+    # names, argument counts or attribute usage.
+
+    def _instances(self, classes: list[SymbolFacts], how: str) -> Outcome:
+        uniq = sorted({c.symbol_id: c for c in classes}.values(),
+                      key=lambda c: (self.view.path_of(c.file_id), c.start_line, c.qualified_name))
+        if len(uniq) == 1:
+            c = uniq[0]
+            return Outcome("LINK", how, file_id=c.file_id, symbol_id=c.symbol_id, member_kind="instance")
+        return Outcome("INSTANCES", how, member_kind="instance", candidates=[Candidate(symbol_id=c.symbol_id) for c in uniq])
+
+    def _classes_of(self, value: Outcome) -> Optional[list[SymbolFacts]]:
+        if value.kind == "LINK" and value.member_kind == "instance" and value.symbol_id is not None:
+            return [self.view.symbols[value.symbol_id]]
+        if value.kind == "INSTANCES":
+            return [self.view.symbols[c.symbol_id] for c in value.candidates]
+        return None
+
+    def _typed_bindings(self, bindings, file: FileFacts, node: Optional[SymbolFacts], visiting: frozenset,
+                        depth: int) -> Optional[Outcome]:
+        """The instance type of a name when EVERY binding of it in the scope is typed; None otherwise."""
+        classes: list[SymbolFacts] = []
+        hows: list[str] = []
+        for kind, fact in bindings:
+            if kind not in ("var", "param"):
+                return None
+            t = self._binding_types(kind, fact, file, node, visiting, depth)
+            if t is None:
+                return None
+            classes.extend(t[0])
+            hows.append(t[1])
+        if not classes:
+            return None
+        return self._instances(classes, hows[0] if len(set(hows)) == 1 else "assignment")
+
+    def _binding_types(self, kind: str, fact, file: FileFacts, node: Optional[SymbolFacts], visiting: frozenset,
+                       depth: int) -> Optional[tuple[list[SymbolFacts], str]]:
+        if depth > MAX_DEPTH:
+            return None
+        if kind == "param":
+            if not fact.type_hint:
+                return None
+            scope = self.view.symbols.get(node.parent_id) if node is not None and node.parent_id else None
+            classes = self._annotation_classes(fact.type_hint, file, scope, visiting, depth)
+            return (classes, "annotation") if classes else None
+        return self._var_types(fact, file, node, visiting, depth)
+
+    def _var_types(self, v, file: FileFacts, node: Optional[SymbolFacts], visiting: frozenset,
+                   depth: int) -> Optional[tuple[list[SymbolFacts], str]]:
+        if depth > MAX_DEPTH:
+            return None
+        if v.kind == "ANNOTATED" and v.type_hint:
+            classes = self._annotation_classes(v.type_hint, file, node, visiting, depth)
+            if classes:
+                return classes, "annotation"
+        if v.kind not in ("ASSIGN", "ANNOTATED"):
+            return None                                       # loop / with / except / unpack / augmented targets
+        value = (v.value or "").strip()
+        if value == "None":
+            return [], "none"                                 # NoneType contributes no class (an Optional attribute)
+        sink = EvidenceBuilder("x")
+        if v.value_callee:
+            parts = dotted_parts(v.value_callee)
+            if parts is None:
+                return None
+            callee = self._eval_chain(parts, file, node, sink, visiting, depth + 1)
+            return self._call_result_types(callee, depth)
+        parts = dotted_parts(value)
+        if parts is not None:
+            got = self._eval_chain(parts, file, node, sink, visiting, depth + 1)
+            classes = self._classes_of(got)
+            if classes:
+                return classes, "assignment"
+        return None
+
+    def _call_result_types(self, callee: Outcome, depth: int = 0) -> Optional[tuple[list[SymbolFacts], str]]:
+        """What calling `callee` produces: an instance of a class, or whatever a function's return annotation says."""
+        if callee.kind != "LINK" or callee.symbol_id is None or callee.member_kind not in ("symbol", "class"):
+            return None
+        sym = self.view.symbols[callee.symbol_id]
+        if sym.type in CLASS_TYPES:
+            return [sym], "constructor_call"
+        if sym.type in FUNCTION_TYPES and sym.return_type:
+            file = self.view.files[sym.file_id]
+            scope = self.view.symbols.get(sym.parent_id) if sym.parent_id else None
+            classes = self._annotation_classes(sym.return_type, file, scope, frozenset(), depth)
+            if classes:
+                return classes, "return_annotation"
+        return None
+
+    def _annotation_classes(self, text: str, file: FileFacts, scope: Optional[SymbolFacts], visiting: frozenset,
+                            depth: int) -> Optional[list[SymbolFacts]]:
+        """The internal classes an annotation names (None when any part is not a plain internal class)."""
+        try:
+            node = ast.parse(text.strip(), mode="eval").body
+        except (SyntaxError, ValueError):
+            return None
+        out = self._ann_node(node, file, scope, visiting, depth, False)
+        return out or None
+
+    def _ann_node(self, node: ast.AST, file, scope, visiting, depth, quoted: bool) -> Optional[list[SymbolFacts]]:
+        if depth > MAX_DEPTH:
+            return None
+        if isinstance(node, ast.Constant):
+            if node.value is None:
+                return []
+            if isinstance(node.value, str) and not quoted:                  # a string annotation: parse it once
+                try:
+                    return self._ann_node(ast.parse(node.value.strip(), mode="eval").body, file, scope, visiting, depth + 1, True)
+                except (SyntaxError, ValueError):
+                    return None
+            return None
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):  # A | B
+            left = self._ann_node(node.left, file, scope, visiting, depth + 1, quoted)
+            right = self._ann_node(node.right, file, scope, visiting, depth + 1, quoted)
+            return None if left is None or right is None else left + right
+        if isinstance(node, (ast.Name, ast.Attribute)):
+            parts = dotted_parts(ast.unparse(node))
+            if parts is None:
+                return None
+            got = self._eval_chain(parts, file, scope, EvidenceBuilder("x"), visiting, depth + 1)
+            if got.kind == "LINK" and got.member_kind == "symbol" and got.symbol_id is not None:
+                sym = self.view.symbols[got.symbol_id]
+                return [sym] if sym.type in CLASS_TYPES else None
+            return None
+        if isinstance(node, ast.Subscript):
+            head = dotted_parts(ast.unparse(node.value))
+            if head is None:
+                return None
+            got = self._eval_chain(head, file, scope, EvidenceBuilder("x"), visiting, depth + 1)
+            qual = (got.external or {}).get("qualname") if got.kind == "EXTERNAL" else None
+            inner = node.slice
+            if qual in TYPING_OPTIONAL:
+                return self._ann_node(inner, file, scope, visiting, depth + 1, quoted)
+            if qual in TYPING_UNION:
+                elts = inner.elts if isinstance(inner, ast.Tuple) else [inner]
+                parts_out: list[SymbolFacts] = []
+                for e in elts:
+                    r = self._ann_node(e, file, scope, visiting, depth + 1, quoted)
+                    if r is None:
+                        return None
+                    parts_out += r
+                return parts_out
+            if qual in TYPING_WRAPPERS:
+                first = inner.elts[0] if isinstance(inner, ast.Tuple) and inner.elts else inner
+                return self._ann_node(first, file, scope, visiting, depth + 1, quoted)
+            return None                                                      # list[C], dict[...], Callable[...]: not an instance of C
+        return None
+
+    def _attribute_value(self, cls: SymbolFacts, attr: str) -> Optional[Outcome]:
+        """Type of `self.attr` when EVERY assignment to it in the proven classes of `cls`'s MRO is typed."""
+        key = (cls.symbol_id, attr)
+        if key in self._attr_stack:
+            return None
+        mro = self.classes.mro(cls)
+        assignments = []
+        for n in mro.nodes:
+            if n.kind != "class":
+                continue
+            c = self.view.symbols[n.symbol_id]
+            assignments += [(v, c) for v in self.view.variables_by_symbol.get(c.symbol_id, ()) if v.scope == "CLASS" and v.name == attr]
+            for m in self.view.children.get(c.symbol_id, ()):
+                if m.type == "METHOD":
+                    assignments += [(v, m) for v in self.view.variables_by_symbol.get(m.symbol_id, ())
+                                    if v.scope in ("INSTANCE", "CLASS") and v.name == attr]
+        if not assignments:
+            return None
+        self._attr_stack.add(key)
+        try:
+            classes: list[SymbolFacts] = []
+            for v, scope_node in assignments:
+                got = self._var_types(v, self.view.files[scope_node.file_id], scope_node, frozenset(), 0)
+                if got is None:
+                    return None
+                classes += got[0]
+        finally:
+            self._attr_stack.discard(key)
+        return self._instances(classes, "attribute_assignment") if classes else None
+
+    def _property_value(self, m: Member) -> Optional[Outcome]:
+        if m.symbol is None or not m.symbol.return_type:
+            return None
+        file = self.view.files[m.symbol.file_id]
+        scope = self.view.symbols.get(m.symbol.parent_id) if m.symbol.parent_id else None
+        classes = self._annotation_classes(m.symbol.return_type, file, scope, frozenset(), 0)
+        return self._instances(classes, "property_return") if classes else None
+
+    def _eval_node(self, node: ast.AST, file: FileFacts, symbol: Optional[SymbolFacts], ev: EvidenceBuilder,
+                   visiting: frozenset, depth: int) -> Outcome:
+        """The static value of a receiver expression: a name chain, or calls and attributes on top of one."""
+        if depth > MAX_DEPTH:
+            return _unresolved("depth_limit")
+        if isinstance(node, (ast.Name, ast.Attribute)):
+            parts = dotted_parts(ast.unparse(node))
+            if parts is not None:
+                return self._eval_chain(parts, file, symbol, ev, visiting, depth)
+        if isinstance(node, ast.Attribute):
+            return self._attr(self._eval_node(node.value, file, symbol, ev, visiting, depth + 1), node.attr, ev, file)
+        if isinstance(node, ast.Call):
+            callee = self._eval_node(node.func, file, symbol, ev, visiting, depth + 1)
+            got = self._call_result_types(callee, depth)
+            if got is None:
+                ev.step("receiver", via="call_result_type_unknown")
+                return _unresolved("untyped_receiver")
+            classes, how = got
+            if callee.member_kind == "class":                                # `cls(...)`: maybe a subclass
+                ev.downgrade("runtime_class_may_be_subclass")
+            return self._instances(classes, how)
+        return _unresolved("untyped_receiver")
+
+    def _union_member(self, value: Outcome, attr: str, ev: EvidenceBuilder) -> Outcome:
+        """`attr` on a value that is an instance of one of several classes: only what every possibility settles."""
+        found: dict[uuid.UUID, tuple[Outcome, EvidenceBuilder]] = {}
+        blocking: Optional[str] = None
+        classes = self._classes_of(value) or []
+        for cls in classes:
+            sub = EvidenceBuilder("x")
+            out = self._class_member(cls, attr, sub, "instance")
+            if out.kind == "LINK" and out.symbol_id is not None:
+                found[out.symbol_id] = (out, sub)
+            elif out.kind == "UNRESOLVED" and out.reason == "member_not_found":
+                continue                                              # that class has no such member: that path cannot succeed
+            elif out.kind == "EXTERNAL" or out.kind == "AMBIGUOUS" or out.kind == "UNRESOLVED":
+                blocking = blocking or (out.reason if out.kind != "EXTERNAL" else "external_base")
+        ev.step("union", classes=[c.qualified_name for c in classes][:6], providing=len(found), name=attr)
+        if blocking:
+            return _unresolved(blocking)
+        if len(found) >= 2:
+            return Outcome("AMBIGUOUS", "call", reason="union_type", candidates=[Candidate(symbol_id=s) for s in found])
+        if len(found) == 1:
+            out, sub = next(iter(found.values()))
+            ev.merge(sub)
+            ev.downgrade("union_member_in_one_class")
+            return out
+        return _unresolved("member_not_found")
+
     # ------------------------------------------------------------------ what the call means
 
     def _as_call_target(self, out: Outcome, ev: EvidenceBuilder) -> Outcome:
         """A callee value -> the outcome of the CALL: the called symbol, an external, or why not."""
+        if out.kind == "INSTANCES":
+            ev.step("callee", via="instance_is_called")
+            return _unresolved("callable_value")
         if out.kind == "LINK":
             if out.member_kind == "instance":
                 ev.step("callee", via="instance_is_called")
@@ -395,7 +676,8 @@ class CallResolver:
             return Outcome("LINK", method, file_id=sym.file_id, symbol_id=sym.symbol_id, member_kind="symbol")
         if m.kind in ("PROPERTY", "DATA"):
             ev.step("member", name=attr, via="property" if m.kind == "PROPERTY" else "data_attribute")
-            return _unresolved("callable_value")
+            typed = self._property_value(m) if m.kind == "PROPERTY" else self._attribute_value(cls, attr)
+            return typed if typed is not None else _unresolved("callable_value")
         if m.kind == "AMBIGUOUS":
             return Outcome("AMBIGUOUS", "call", reason="conditional_definitions",
                            candidates=[Candidate(symbol_id=s.symbol_id, reason=f"line:{s.start_line}") for s in m.candidates])

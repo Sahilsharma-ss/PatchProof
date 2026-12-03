@@ -10,7 +10,8 @@ from ..types import Candidate, EvidenceBuilder, MAX_CANDIDATES, Resolution
 
 @dataclass
 class Outcome:
-    kind: str                        # LINK | EXTERNAL | UNRESOLVED | AMBIGUOUS | NOTFOUND
+    kind: str                        # LINK | EXTERNAL | UNRESOLVED | AMBIGUOUS | NOTFOUND | INSTANCES
+    # INSTANCES: a value that is an instance of one of several internal classes (`candidates`), never a call target
     method: str = "from_member"
     file_id: Optional[uuid.UUID] = None
     symbol_id: Optional[uuid.UUID] = None
@@ -29,6 +30,8 @@ def make_resolution(o: Outcome, ev: EvidenceBuilder, *, links_files: bool = True
     ev.method = o.method
     if o.kind == "NOTFOUND":                                # only reachable through a bug; never silently linked
         o = Outcome("UNRESOLVED", o.method, reason="member_not_found")
+    if o.kind == "INSTANCES":                               # a value, not something a reference can link to
+        o = Outcome("UNRESOLVED", o.method, reason="callable_value")
     if o.kind == "LINK" and not links_files and o.symbol_id is None:
         o = Outcome("UNRESOLVED", o.method, reason="unsupported_construct")
     statuses = ev.consulted_statuses()

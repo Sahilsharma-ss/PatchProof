@@ -959,6 +959,44 @@ approval.
     resolver runs again (R6); instance attributes (`self.helper.assist()`) are data attributes of unknown type until R5;
     `TESTS` edges and `IMPLEMENTS` are not produced (D13, no Python interface construct).
 
+* **R5 (typed receivers) — done, local database only** (resolver version unchanged at 3: the change is in call results, which
+  the next scan re-resolves because `calls.py` changed; bump `RESOLVER_VERSION` to 4 before the first real run, noted for R6).
+  * **What is inferred (flow-insensitive, always INFERRED with caveat `inferred_receiver_type` and a `receiver_type` evidence
+    step naming how):** a declared annotation (`x: C`, `"C"`, `Optional[C]`, `C | None`, `Annotated`/`Final`/`ClassVar`
+    wrappers; evaluated in the ENCLOSING scope of the function, and `Optional`/`Union` are recognised only if they resolve to
+    `typing`); `x = C(...)` / `x = f(...)` with `-> C` (E4 `value_callee`); a function's, method's or property's return
+    annotation for `f().m()` and `Class().m()`; `self.a` when EVERY assignment to `a` across the proven classes of the MRO is typed
+    (`self.a = C()`, `self.a = param_with_annotation`, `a: C`, class variables; `None` assignments are ignored, so an Optional
+    attribute set later is typed). All bindings of a name in a scope must be typed; one untypable binding (loop/with/except/unpack
+    target, unannotated parameter, unknown call) makes the whole name unknown. Types never come from method names, argument
+    counts or usage.
+  * **Unions** (several classes from annotations or differing assignments): the member is looked up in each class; if two or more
+    classes provide it the call is `AMBIGUOUS(union_type)` with symbol candidates; if exactly one provides it (the others lack
+    the member, so that path would raise) it is INFERRED with caveat `union_member_in_one_class`; if any class could provide it
+    through an external or unknown base, or has it as data, nothing is claimed.
+  * **Receiver expressions:** the receiver of an attribute call is now evaluated as an expression (name chains, calls, attributes on
+    calls), not only as a dotted name. Names bound by a lambda parameter or comprehension variable still shadow. A receiver whose
+    value cannot be typed is `untyped_receiver` (a rebound name is reported the same way when used as a receiver).
+  * **Deliberately not inferred** (labelled in the corpus with what is true, tag `external_receiver_type`, and asserted to come
+    out UNRESOLVED): attributes of instances of external classes or builtins (`list[...]` annotations, `pathlib.Path`, `str`
+    literals), generic containers, `Self`, flow-sensitive narrowing, walrus/`with`/loop targets, interprocedural inference, a
+    subclass that reassigns an attribute (only the proven MRO of the receiver's static class is read).
+  * **Measured on the Tier A corpus (same-author labels; 256 labels; not an accuracy claim):** calls 170 labels: 0 wrong links,
+    0 over-links, EXACT 73/73, INFERRED 39/39, all 5 ambiguity sets exact; every label in scope is right (166/166 incl. 15/15
+    externals); the 4 labels outside the design (external receiver types) are the only misses and all are UNRESOLVED. Imports 61
+    and bases 25 labels all correct. Name-only baseline on calls: precision 83.5% (1 wrong target, 15 over-links), recall 72.3%.
+    New fixture `receivers2` (66 labels; annotations, Optional/Union, constructors, return annotations, instance and class
+    attributes, inherited attributes, property returns, union attributes, loop/with/unpack/reassigned negatives) was labelled from
+    Python's semantics after the R5 code existed for the older `receivers` fixture, so it is not blind either; one label was
+    judged by principle rather than to match the resolver: a receiver name with several untypable bindings is `untyped_receiver`
+    (the code was changed to say so; the label was not).
+  * Mutation check: 12 of 12 deliberate breaks caught (unknown bindings ignored, missing inference caveat, `Optional` not
+    unwrapped, `Optional` trusted by name, union linked instead of ambiguous, union ignoring blocking members, `None` not ignored,
+    loop targets typed, return annotation ignored, attribute cycle guard off, shadowed typed name, annotation scope). One mutant
+    (annotation scope) was first MISSED, which exposed a missing test; it was added.
+  * Tests: 24 pure type-inference tests plus updates to the call tests. Full backend suite: 713 passed locally; `alembic check`
+    clean.
+
 ## 18. Decisions requiring your approval
 
 | # | Decision | My recommendation | Alternatives |

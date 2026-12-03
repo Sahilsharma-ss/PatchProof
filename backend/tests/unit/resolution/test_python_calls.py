@@ -309,23 +309,24 @@ def test_unknown_decorators_cap_at_inferred_known_ones_do_not(tmp_path):
     assert (c.status, c.method) == ("INFERRED", "constructor") and "decorated:traced" in c.evidence["caveats"]
 
 
-# ---------------------------------------------------------------------------- receivers that need types (R5): never guessed
+# ---------------------------------------------------------------------------- receivers whose type cannot be known: never guessed
 
-def test_receivers_that_need_types_are_unresolved_not_guessed(tmp_path):
+def test_receivers_without_a_static_type_are_unresolved_not_guessed(tmp_path):
     w = world(tmp_path, {"m.py": """
         class Helper:
             def assist(self): ...
-        def use(x, y: Helper):
+        def use(x, items):
             x.assist()
-            y.assist()
-            e = Helper()
-            e.assist()
             make().assist()
             "a".join(x)
             x[0].assist()
+            for e in items:
+                e.assist()
+            y = unknown()
+            y.assist()
     """})
-    expect = {("x.assist", 0): "untyped_receiver", ("y.assist", 0): "untyped_receiver", ("e.assist", 0): "untyped_receiver",
-              ("make().assist", 0): "untyped_receiver", ("'a'.join", 0): "untyped_receiver", ("x[0].assist", 0): "untyped_receiver"}
+    expect = {("x.assist", 0): "untyped_receiver", ("make().assist", 0): "untyped_receiver", ("'a'.join", 0): "untyped_receiver",
+              ("x[0].assist", 0): "untyped_receiver", ("e.assist", 0): "untyped_receiver", ("y.assist", 0): "untyped_receiver"}
     for (expr, n), reason in expect.items():
         r = w.call("m.py", expr, nth=n)
         assert (r.status, r.reason) == ("UNRESOLVED", reason), expr

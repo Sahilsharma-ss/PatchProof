@@ -247,7 +247,8 @@ class ClassGraph:
     def _pick(self, found: list[SymbolFacts], owner: SymbolFacts) -> Member:
         decs = [{_dec_name(d) for d in s.decorators} for s in found]
         if any(d & PROPERTY_DECORATORS for d in decs):
-            return Member("PROPERTY", owner=owner)
+            getter = next((s for s, d in zip(found, decs) if d & {"property", "cached_property", "abstractproperty"}), None)
+            return Member("PROPERTY", getter, owner)
         if len(found) == 1:
             return Member("FOUND", found[0], owner)
         if all("overload" in d for d in decs[:-1]) and "overload" not in decs[-1]:
