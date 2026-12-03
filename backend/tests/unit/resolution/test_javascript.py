@@ -106,6 +106,23 @@ def test_opaque_commonjs_exports_are_not_a_proof_of_absence(tmp_path):
     assert w.imp("use.js", "./o.js", "unknown").reason == "opaque_exports"
 
 
+def test_exports_whose_value_is_defined_by_the_export_itself_are_values_of_the_module_not_missing(tmp_path):
+    w = jsworld(tmp_path, {
+        "syms.js": "module.exports = { kA: Symbol('a'), kB: 1 };\n",
+        "assigned.js": "module.exports.isClean = Symbol('c');\nexports.other = 2;\n",
+        "dflt.js": "import { make } from './x.js';\nexport default make();\n",
+        "x.js": "export function make() {}\n",
+        "use.js": ("import { kA } from './syms.js';\nimport { isClean } from './assigned.js';\nimport d from './dflt.js';\n"
+                   "import { nope } from './syms.js';\nfunction r() { kA(); isClean(); d(); }\n"),
+    })
+    for mod, name in (("./syms.js", "kA"), ("./assigned.js", "isClean"), ("./dflt.js", "default")):
+        r = w.imp("use.js", mod, name)
+        assert r.status == "EXACT" and r.target_file_id is not None and r.target_symbol_id is None, (mod, name)
+    assert w.imp("use.js", "./syms.js", "nope").reason == "opaque_exports" or w.imp("use.js", "./syms.js", "nope").reason == "member_not_found"
+    assert w.imp("use.js", "./syms.js", "nope").status == "UNRESOLVED"
+    assert w.call("use.js", "kA").reason == "callable_value"                          # a value, not a function we can name
+
+
 def test_commonjs_default_interop_module_exports_value_versus_module_object(tmp_path):
     w = jsworld(tmp_path, {
         "fn.js": "function make() {}\nmodule.exports = make;\n",
@@ -253,6 +270,13 @@ def test_instance_attribute_types_need_every_assignment_to_agree(tmp_path):
     assert (r.status, sym(w, r)) == ("INFERRED", ("m.js", "R.save"))
     assert w.call("m.js", "this.l.save").reason == "untyped_receiver"                   # assigned two different classes
     assert w.call("m.js", "this.q.x").reason == "untyped_receiver"
+
+
+def test_private_methods_are_class_members(tmp_path):
+    w = jsworld(tmp_path, {"m.js": "class K {\n  #p() {}\n  go() { this.#p(); this.#q(); }\n}\n"})
+    r = w.call("m.js", "this.#p")
+    assert (r.status, sym(w, r)) == ("INFERRED", ("m.js", "K.#p"))
+    assert w.call("m.js", "this.#q").reason == "member_not_found"
 
 
 def test_a_method_and_an_instance_property_of_the_same_name_are_not_resolved(tmp_path):

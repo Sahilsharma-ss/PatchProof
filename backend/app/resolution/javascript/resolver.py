@@ -13,7 +13,7 @@ from .modules import ModuleIndex
 from .scopes import Scopes
 
 # Bump when behaviour changes: rows with an older version are resolved again (doc 10).
-RESOLVER_VERSION = 1
+RESOLVER_VERSION = 2          # 1: first release; 2: value exports (`exports.k = Symbol()`, `export default <expr>`) link the file
 
 
 class JavaScriptResolver(LanguageResolver):

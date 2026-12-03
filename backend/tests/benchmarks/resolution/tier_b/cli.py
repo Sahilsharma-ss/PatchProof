@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 from ..harness.baseline import name_only
-from ..harness.languages import PYTHON
+from ..harness.languages import LANGUAGES
 from ..harness.raw import load_facts
 from ..harness.resolver_predictor import resolver_predictor
 from . import agreement as ag
@@ -29,8 +29,8 @@ from .sheets import write_sheet
 HERE = Path(__file__).parent
 
 
-def facts_of(corpus: Path, package: str):
-    return load_facts(corpus / package, PYTHON)
+def facts_of(corpus: Path, package: str, language: str = "python"):
+    return load_facts(corpus / package, LANGUAGES[language])
 
 
 def main(argv=None) -> int:
@@ -39,6 +39,7 @@ def main(argv=None) -> int:
     ap.add_argument("files", nargs="*")
     ap.add_argument("--corpus", required=True)
     ap.add_argument("--package", required=True)
+    ap.add_argument("--language", default="python", choices=sorted(LANGUAGES))
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--calls", type=int, default=35)
     ap.add_argument("--imports", type=int, default=8)
@@ -47,8 +48,11 @@ def main(argv=None) -> int:
     ap.add_argument("--split", choices=["dev", "test"])
     ap.add_argument("--out", help="directory for the labelling sheet (default: current directory)")
     args = ap.parse_args(argv)
+    from app.resolution.registry import RESOLVER_CLASSES, load_resolver
+    for name in RESOLVER_CLASSES:                      # registers each language's own reason codes before labels are read
+        load_resolver(name)
     corpus = Path(args.corpus)
-    facts = facts_of(corpus, args.package)
+    facts = facts_of(corpus, args.package, args.language)
 
     if args.command == "sample":
         sites = sample_sites(facts, SampleSpec(args.seed, args.calls, args.imports, args.bases))

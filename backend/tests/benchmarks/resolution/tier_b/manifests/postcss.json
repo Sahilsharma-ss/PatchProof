@@ -1,0 +1,251 @@
+{
+ "package": "postcss",
+ "seed": 7,
+ "spec": [
+  45,
+  12,
+  3
+ ],
+ "sites": [
+  {
+   "id": "lib/comment.js:5:base:Node#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/comment.js:7:call:super#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/container.js:34:base:Node#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/container.js:135:call:i.toProxy#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/container.js:164:call:this.proxyOf.nodes.splice#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/container.js:187:call:this.index#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/container.js:415:call:callback#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/css-syntax-error.js:77:call:(' ' + number).slice#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/css-syntax-error.js:90:call:line .slice(0, Math.min(this.column - 1, padding - 1)) .replace#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/css-syntax-error.js:106:call:line.slice(0, this.column - 1).replace#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/document.js:7:base:Container#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/fromJSON.js:6:import:./input#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/fromJSON.js:8:import:./root#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/fromJSON.js:47:call:AtRule#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/input.js:5:import:source-map-js:SourceMapGenerator#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/input.js:103:call:this.fromOffset#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/input.js:233:call:resolve#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/lazy-result.js:5:import:./map-generator#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/lazy-result.js:9:import:./stringify#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/lazy-result.js:10:import:./symbols:isClean#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/lazy-result.js:57:call:node.prop.toLowerCase#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/lazy-result.js:195:call:Promise.reject#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/lazy-result.js:275:call:add#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/lazy-result.js:319:call:this.handleError#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/map-generator.js:22:call:Map#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/map-generator.js:114:call:this.previous#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/map-generator.js:116:call:SourceMapGenerator.fromSourceMap#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/map-generator.js:120:call:SourceMapGenerator#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/map-generator.js:133:call:this.setSourcesContent#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/map-generator.js:256:call:i.withContent#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/no-work-result.js:6:import:./stringify#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/no-work-result.js:82:call:map.generate#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/no-work-result.js:124:call:this.async#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/node.js:97:call:node.clone#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/node.js:99:call:this.append#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/node.js:110:call:/\\n\\s{4}at /.test#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/node.js:275:call:this.parent.index#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/parser.js:181:call:this.init#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/parser.js:199:call:tokenizer#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/parser.js:233:call:tokensToString#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/parser.js:241:call:/\\w/.test#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/parser.js:300:call:this.raw#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/parser.js:478:call:this.emptyRule#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/postcss.js:10:import:./input#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/postcss.js:81:call:Root#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/postcss.mjs:1:import:./postcss.js:default#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/previous-map.js:30:call:this.loadAnnotation#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/processor.js:3:import:./document#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/processor.js:6:import:./root#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/processor.js:23:call:Array.isArray#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/rule.js:4:import:./list#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/stringifier.js:318:call:root.walkDecls#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/stringifier.js:435:call:this.rawValue#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/stringifier.js:452:call:this[node.type]#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/stringify.js:42:call:chunks.push#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/terminal-highlight.js:41:call:processor.endOfFile#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/terminal-highlight.js:53:call:processor.endOfFile#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/tokenize.js:54:call:returned.pop#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/tokenize.js:134:call:css.indexOf#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/tokenize.js:155:call:css.indexOf#0",
+   "split": "test"
+  }
+ ]
+}

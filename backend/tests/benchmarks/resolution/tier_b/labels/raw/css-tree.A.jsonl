@@ -1,0 +1,59 @@
+{"id": "lib/data.js:26:call:atruleName.substr#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "string local from loop"}
+{"id": "lib/definition-syntax/parse.js:300:call:scanner.skipWs#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "parameter"}
+{"id": "lib/definition-syntax/parse.js:421:call:token.terms.shift#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "array element"}
+{"id": "lib/generator/create.js:85:call:handlers.node#0", "verdict": "unresolvable", "reason": "rebound", "note": "handlers is a let reassigned several times"}
+{"id": "lib/generator/token-before.js:1:import:../tokenizer/index.js:RightParenthesis#0", "verdict": "internal", "target": "lib/tokenizer/types.js", "tier": "exact", "note": "export * from types.js"}
+{"id": "lib/lexer/Lexer.js:84:call:matchAsTree#0", "verdict": "internal", "target": "lib/lexer/match.js::matchAsTree", "tier": "exact", "note": "resolved by scoping"}
+{"id": "lib/lexer/Lexer.js:98:call:buildMatchResult#0", "verdict": "internal", "target": "lib/lexer/Lexer.js::buildMatchResult", "tier": "exact", "note": "resolved by scoping"}
+{"id": "lib/lexer/Lexer.js:109:call:Object.create#0", "verdict": "external", "origin": "builtin", "ext_path": "Object.create", "note": "global"}
+{"id": "lib/lexer/Lexer.js:367:call:buildMatchResult#0", "verdict": "internal", "target": "lib/lexer/Lexer.js::buildMatchResult", "tier": "exact", "note": "resolved by scoping"}
+{"id": "lib/lexer/Lexer.js:466:call:syntaxRef#0", "verdict": "internal", "target": "lib/lexer/Lexer.js::Lexer.validate.syntaxRef", "tier": "exact", "note": "resolved by scoping"}
+{"id": "lib/lexer/generic.js:168:call:isNaN#0", "verdict": "external", "origin": "builtin", "ext_path": "isNaN", "note": "global"}
+{"id": "lib/lexer/generic.js:629:call:tokenType#0", "verdict": "internal", "target": "lib/lexer/generic.js::tokenType", "tier": "exact", "note": "resolved by scoping"}
+{"id": "lib/lexer/match-graph.js:128:call:isEnumCapatible#0", "verdict": "internal", "target": "lib/lexer/match-graph.js::isEnumCapatible", "tier": "exact", "note": "resolved by scoping"}
+{"id": "lib/lexer/match-graph.js:422:call:groupNode#0", "verdict": "internal", "target": "lib/lexer/match-graph.js::groupNode", "tier": "exact", "note": "resolved by scoping"}
+{"id": "lib/lexer/match.js:39:call:testStr.charCodeAt#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "string param"}
+{"id": "lib/lexer/match.js:374:call:hasOwnProperty.call#0", "verdict": "external", "origin": "builtin", "ext_path": "Object.prototype.hasOwnProperty.call", "note": "hasOwnProperty destructured from Object.prototype"}
+{"id": "lib/lexer/match.js:389:call:addTokenToMatch#0", "verdict": "internal", "target": "lib/lexer/match.js::internalMatch.addTokenToMatch", "tier": "exact", "note": "resolved by scoping"}
+{"id": "lib/lexer/search.js:27:call:lexer.syntax.walk#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "parameter"}
+{"id": "lib/lexer/structure.js:116:call:Error#0", "verdict": "external", "origin": "builtin", "ext_path": "Error", "note": "global"}
+{"id": "lib/lexer/trace.js:20:call:result.unshift#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "local array"}
+{"id": "lib/parser/create.js:64:call:this[name]#0", "verdict": "unresolvable", "reason": "dynamic_callee", "note": "computed member"}
+{"id": "lib/parser/create.js:240:call:this.next#0", "verdict": "internal", "target": "lib/tokenizer/TokenStream.js::TokenStream.next", "tier": "inferred", "note": "this is a TokenStream instance extended by Object.assign"}
+{"id": "lib/parser/create.js:345:call:locationMap.getLocationRange#0", "verdict": "internal", "target": "lib/tokenizer/OffsetToLocation.js::OffsetToLocation.getLocationRange", "tier": "inferred", "note": "const locationMap = new OffsetToLocation()"}
+{"id": "lib/parser/create.js:389:call:parser.getLocation#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "method defined in an Object.assign literal; no stable qualified name"}
+{"id": "lib/parser/index.js:4:call:createParser#0", "verdict": "internal", "target": "lib/parser/create.js::createParser", "tier": "exact", "note": "resolved by scoping"}
+{"id": "lib/parser/sequence.js:1:import:../tokenizer/index.js:Comment#0", "verdict": "internal", "target": "lib/tokenizer/types.js", "tier": "exact", "note": "resolved by scoping"}
+{"id": "lib/syntax/atrule/import.js:76:call:this.skipSC#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in object-literal method"}
+{"id": "lib/syntax/node/AnPlusB.js:153:call:this.next#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function"}
+{"id": "lib/syntax/node/AnPlusB.js:267:call:this.getLocation#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function"}
+{"id": "lib/syntax/node/AttributeSelector.js:1:import:../../tokenizer/index.js:Delim#0", "verdict": "internal", "target": "lib/tokenizer/types.js", "tier": "exact", "note": "resolved by scoping"}
+{"id": "lib/syntax/node/AttributeSelector.js:70:call:this.next#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function"}
+{"id": "lib/syntax/node/Block.js:64:call:this.Atrule.bind#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this.Atrule.bind, this unknown"}
+{"id": "lib/syntax/node/Comment.js:1:import:../../tokenizer/index.js:Comment#0", "verdict": "internal", "target": "lib/tokenizer/types.js", "tier": "exact", "note": "resolved by scoping"}
+{"id": "lib/syntax/node/Condition.js:1:import:../../tokenizer/index.js:EOF#0", "verdict": "internal", "target": "lib/tokenizer/types.js", "tier": "exact", "note": "resolved by scoping"}
+{"id": "lib/syntax/node/Condition.js:115:call:this.token#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function"}
+{"id": "lib/syntax/node/Declaration.js:70:call:this.parseWithFallback#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function"}
+{"id": "lib/syntax/node/Declaration.js:90:call:this.skipSC#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function"}
+{"id": "lib/syntax/node/Declaration.js:160:call:this.consume#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function"}
+{"id": "lib/syntax/node/Layer.js:12:call:this.consume#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function"}
+{"id": "lib/syntax/node/LayerList.js:35:call:this.token#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in arrow within plain function generate"}
+{"id": "lib/syntax/node/MediaQuery.js:1:import:../../tokenizer/index.js:Ident#0", "verdict": "internal", "target": "lib/tokenizer/types.js", "tier": "exact", "note": "resolved by scoping"}
+{"id": "lib/syntax/node/Number.js:12:call:this.consume#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function"}
+{"id": "lib/syntax/node/Raw.js:7:call:this.getTokenStart#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function"}
+{"id": "lib/syntax/node/Raw.js:27:call:getOffsetExcludeWS.call#0", "verdict": "internal", "target": "lib/syntax/node/Raw.js::getOffsetExcludeWS", "tier": "exact", "note": "f.call(this) invokes the local function"}
+{"id": "lib/syntax/node/String.js:12:call:this.getLocation#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function"}
+{"id": "lib/syntax/node/TypeSelector.js:9:call:this.error#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function"}
+{"id": "lib/syntax/node/UnicodeRange.js:127:call:eatQuestionMarkSequence.call#0", "verdict": "internal", "target": "lib/syntax/node/UnicodeRange.js::eatQuestionMarkSequence", "tier": "exact", "note": "f.call(this) invokes the local function"}
+{"id": "lib/syntax/node/index-generate.js:17:import:./FeatureFunction.js:generate#0", "verdict": "internal", "target": "lib/syntax/node/FeatureFunction.js::generate", "tier": "exact", "note": "resolved by scoping"}
+{"id": "lib/syntax/node/index-generate.js:33:import:./Percentage.js:generate#0", "verdict": "internal", "target": "lib/syntax/node/Percentage.js::generate", "tier": "exact", "note": "resolved by scoping"}
+{"id": "lib/syntax/node/index-parse-selector.js:5:import:./Identifier.js:parse#0", "verdict": "internal", "target": "lib/syntax/node/Identifier.js::parse", "tier": "exact", "note": "resolved by scoping"}
+{"id": "lib/syntax/node/index-parse.js:10:import:./Combinator.js:parse#0", "verdict": "internal", "target": "lib/syntax/node/Combinator.js::parse", "tier": "exact", "note": "resolved by scoping"}
+{"id": "lib/syntax/node/index.js:4:import:./AttributeSelector.js:*#0", "verdict": "internal", "target": "lib/syntax/node/AttributeSelector.js", "tier": "exact", "note": "resolved by scoping"}
+{"id": "lib/syntax/node/index.js:5:import:./Block.js:*#0", "verdict": "internal", "target": "lib/syntax/node/Block.js", "tier": "exact", "note": "resolved by scoping"}
+{"id": "lib/syntax/node/index.js:22:import:./Identifier.js:*#0", "verdict": "internal", "target": "lib/syntax/node/Identifier.js", "tier": "exact", "note": "resolved by scoping"}
+{"id": "lib/syntax/pseudo/lang.js:11:call:children.push#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "local list from this.createList()"}
+{"id": "lib/syntax/scope/default.js:1:import:../../tokenizer/index.js:Delim#0", "verdict": "internal", "target": "lib/tokenizer/types.js", "tier": "exact", "note": "resolved by scoping"}
+{"id": "lib/tokenizer/OffsetToLocation.js:12:call:adoptBuffer#0", "verdict": "internal", "target": "lib/tokenizer/adopt-buffer.js::adoptBuffer", "tier": "exact", "note": "resolved by scoping"}
+{"id": "lib/tokenizer/utils.js:126:call:isName#0", "verdict": "internal", "target": "lib/tokenizer/char-code-definitions.js::isName", "tier": "exact", "note": "resolved by scoping"}
+{"id": "lib/utils/string.js:34:call:str.charCodeAt#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "string param"}

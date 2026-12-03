@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from typing import Optional
 
 _IDENT = r"[A-Za-z_$][\w$]*"
-_CHAIN = re.compile(rf"^(?:{_IDENT}|this|super)(?:\??\.{_IDENT})*$")
+_MEMBER = rf"#?{_IDENT}"                                              # `this.#priv` private members
+_CHAIN = re.compile(rf"^(?:{_IDENT}|this|super)(?:\??\.{_MEMBER})*$")
 _NEW = re.compile(rf"^new\s+({_IDENT}(?:\.{_IDENT})*)\s*\(")
 
 

@@ -230,6 +230,11 @@ class ImportResolver:
             if len(rows) > 1:
                 return Outcome("UNRESOLVED", "export", reason="rebound")
             return self._reexport(f, rows[0], ev, depth)
+        if name in (f.exports or ()) and name != "*":
+            # exported by an assignment that defines the value itself (`exports.k = Symbol()`, `module.exports = { k: 1 }`)
+            ev.step("export", file=f.path, name=name, via="value_defined_by_the_export")
+            ev.target_key(f.path)
+            return Outcome("LINK", "export", file_id=f.file_id, member_kind="variable")
         if name != "default" and fs.star_reexports:
             return self._through_stars(f, fs.star_reexports, name, ev, depth, visited)
         return Outcome("NOTFOUND", unknown_wildcard=bool(f.extra.get("exports_opaque")))
@@ -239,7 +244,11 @@ class ImportResolver:
         syms, imps, vars_ = fs.symbols.get(local, []), fs.imports.get(local, []), fs.variables.get(local, [])
         n = len(syms) + len(imps) + len(vars_)
         if n == 0:
-            return Outcome("UNRESOLVED", "export", reason="unsupported_construct")
+            # nothing in the file declares the exported name: the export statement defines the value itself
+            # (`export default <expression>`, `exports.x = <expression>`), which is a value of this module
+            ev.step("export", file=f.path, name=local, via="value_defined_by_the_export")
+            ev.target_key(f.path)
+            return Outcome("LINK", "export", file_id=f.file_id, member_kind="variable")
         if n > 1:
             if len(syms) == n:
                 ev.step("export", file=f.path, name=local, via="conditional_definitions")

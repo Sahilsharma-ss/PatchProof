@@ -1,0 +1,263 @@
+{
+ "package": "undici",
+ "seed": 7,
+ "spec": [
+  45,
+  12,
+  6
+ ],
+ "sites": [
+  {
+   "id": "lib/api/api-request.js:11:base:AsyncResource#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/api/readable.js:3:import:node:assert#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/core/constants.js:108:call:Object.setPrototypeOf#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/core/errors.js:21:base:UndiciError#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/core/errors.js:39:base:UndiciError#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/core/request.js:387:call:InvalidArgumentError#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/core/util.js:24:call:assert#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/core/util.js:209:call:InvalidArgumentError#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/core/util.js:452:call:Object.defineProperty#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/core/util.js:520:call:Buffer.from#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/dispatcher/balanced-pool.js:182:call:this[kClients].map(pool => pool[kNeedDrain]).reduce#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/dispatcher/client-h1.js:295:call:assert#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/dispatcher/client-h1.js:937:call:parser.finish#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/dispatcher/client-h1.js:1494:call:assert#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/dispatcher/client-h2.js:752:call:parseH2Headers#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/dispatcher/client.js:420:call:util.errorRequest#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/dispatcher/dispatcher-base.js:183:call:this[kDispatch]#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/dispatcher/proxy-agent.js:274:call:this[kAgent].destroy#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/dispatcher/socks5-proxy-agent.js:16:call:Symbol#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/dispatcher/socks5-proxy-agent.js:187:call:URL#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/handler/deduplication-handler.js:500:call:this.#waitingHandlers.filter#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/interceptor/cache.js:288:call:staleResponseRequiresRevalidation#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/interceptor/decompress.js:387:call:this.#onDecompressionEnd#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/interceptor/dns.js:347:call:family.ips.splice#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/interceptor/response-error.js:7:base:DecoratorHandler#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/mock/mock-call-history.js:163:call:this.logs.filter#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/mock/mock-pool.js:6:import:./mock-symbols:kClose#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/mock/snapshot-agent.js:265:call:this.get#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/mock/snapshot-recorder.js:3:import:node:fs/promises:readFile#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/mock/snapshot-recorder.js:435:call:writeFile#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/util/date.js:381:call:date.charCodeAt#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/web/cache/cache.js:41:call:webidl.util.markAsUncloneable#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/web/cookies/index.js:5:import:../webidl:webidl#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/web/cookies/index.js:174:call:webidl.nullableConverter#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/web/cookies/parse.js:6:import:node:assert#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/web/fetch/body.js:15:import:./data-url:serializeAMimeType#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/web/fetch/body.js:18:import:../infra:parseJSONFromBytes#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/web/fetch/body.js:147:call:str.replace(/\\n/g, '%0A').replace#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/web/fetch/body.js:157:call:Uint8Array#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/web/fetch/headers.js:466:call:webidl.converters.ByteString#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/web/fetch/index.js:16:import:./util:simpleRangeHeaderValue#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/web/fetch/index.js:83:base:EE#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/web/fetch/index.js:1062:call:queueMicrotask#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/web/fetch/index.js:1251:call:makeNetworkError#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/web/fetch/index.js:1557:call:Buffer.from(`${username}:${password}`).toString#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/web/fetch/index.js:2394:call:resolve#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/web/fetch/request.js:378:call:TypeError#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/web/fetch/response.js:555:call:setResponseHeaders#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/web/fetch/util.js:38:call:isValidEncodedURL#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/web/fetch/util.js:726:call:Object.getPrototypeOf#1",
+   "split": "test"
+  },
+  {
+   "id": "lib/web/subresource-integrity/subresource-integrity.js:3:import:node:assert#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/web/webidl/index.js:16:call:Function.call.bind#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/web/webidl/index.js:357:call:webidl.errors.exception#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/web/webidl/index.js:543:call:types.isArrayBuffer#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/web/websocket/connection.js:3:import:./constants:opcodes#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/web/websocket/connection.js:196:call:getDecodeSplit#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/web/websocket/events.js:10:base:Event#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/web/websocket/receiver.js:474:call:Buffer.allocUnsafe#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/web/websocket/receiver.js:475:call:body.writeUInt16BE#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/web/websocket/sender.js:4:import:./constants:opcodes#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/web/websocket/stream/websocketstream.js:11:import:../receiver:ByteParser#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/web/websocket/stream/websocketstream.js:391:call:utf8DecodeBytes#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/web/websocket/websocket.js:743:call:webidl.is.Blob#0",
+   "split": "test"
+  }
+ ]
+}
