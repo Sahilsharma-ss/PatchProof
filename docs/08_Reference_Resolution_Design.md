@@ -399,7 +399,7 @@ This makes "a link exists only if it is resolved" a database rule (principle 1 a
 `reason_code` vocabulary (UNRESOLVED/AMBIGUOUS), stored so coverage can be broken down:
 `dynamic_callee`, `untyped_receiver`, `callable_value`, `rebound`, `name_not_found`, `member_not_found`,
 `module_incomplete`, `module_failed`, `partial_file`, `wildcard_unknown`, `external_base`, `mro_incomplete`,
-`relative_beyond_root`, `cycle`, `depth_limit`, `conditional_definitions`, `multiple_roots`, `multiple_providers`,
+`relative_beyond_root`, `import_unresolved` (the name is bound by an import that did not resolve), `cycle`, `depth_limit`, `conditional_definitions`, `multiple_roots`, `multiple_providers`,
 `union_type`, `unsupported_construct`, `unparseable_expression`.
 
 `UNRESOLVED` caused by incomplete data (`partial_file`, `module_failed`, `module_incomplete`) is reported as
@@ -798,6 +798,19 @@ Applying `0006` to Supabase, any frontend work, and any PR-overlay work are sepa
 approval.
 
 ---
+
+## 17.1 Status log
+
+* **2026-12-03 — approvals:** D1–D5, D7–D10 and D15 approved as recommended (D10 Tier B repositories still to be chosen).
+* **R0 (benchmark first) — done:** `backend/tests/benchmarks/resolution/` (12 fixture packages, 125 hand labels, harness,
+  name-only baseline, 38 harness tests; see its README). The name-only baseline on the 93 labelled calls:
+  precision 90.9% (4 over-links), recall 65.6%, 0 of 11 externals classified. These numbers describe the baseline on
+  a small, name-unique corpus and are not a claim about real repositories.
+* **D15 — done:** local database `patchproof_test` (PostgreSQL 17.7, no pgvector); `alembic upgrade head` and
+  `alembic check` clean; full backend suite 454 passed locally.
+* Labelling rule added: labels reflect what is determinable from sources + language rules + knowledge of which
+  modules are builtin/stdlib/third-party, not the contents of external modules (benchmark README).
+* New reason code `import_unresolved` added to §6.
 
 ## 18. Decisions requiring your approval
 
