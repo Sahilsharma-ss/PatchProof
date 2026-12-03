@@ -14,7 +14,8 @@ SAMPLE = uuid.uuid4()
 
 def concrete(path_template: str) -> tuple[str, dict]:
     tail = path_template.replace("/api/repositories/{repository_id}/", "")
-    tail = tail.replace("{scan_id}", str(SAMPLE)).replace("{symbol_id}", str(SAMPLE))
+    tail = (tail.replace("{scan_id}", str(SAMPLE)).replace("{symbol_id}", str(SAMPLE))
+            .replace("{call_id}", str(SAMPLE)).replace("{import_id}", str(SAMPLE)))
     params = {"path": "pricing.py", "q": "x", "name": "x", "qualified_name": "x"}
     return tail, params
 
@@ -22,7 +23,7 @@ def concrete(path_template: str) -> tuple[str, dict]:
 def test_the_route_table_is_what_the_matrix_assumes():
     """If a retrieval route is added, this fails until the authorization matrix below covers it."""
     got = sorted((sorted(r.methods - {"HEAD", "OPTIONS"})[0], r.path) for r in ROUTES)
-    assert len(got) == 18 and all(m == "GET" for m, _ in got), got
+    assert len(got) == 26 and all(m == "GET" for m, _ in got), got
     assert not any(r.methods & {"POST", "PUT", "PATCH", "DELETE"} for r in ROUTES)
 
 

@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session
 
 from app.deps import current_user, get_db
 from app.retrieval import RetrievalError, RetrievalService, authorize_repository, begin_read_transaction
-from app.retrieval.schemas import (CallSiteSearch, DirectoryListing, Envelope, FileDetail, FileEntry,
+from app.retrieval.schemas import (CalleesResult, CallersResult, FileDependenciesResult, FileDependentsResult,
+                                   HierarchyResult, PossibleCallersResult, ReferenceEvidence, CallSiteSearch, DirectoryListing, Envelope, FileDetail, FileEntry,
                                    ParseProblem, RawCall, RawImport, RepositorySummary, ScanDetail, ScanSummary,
                                    SnapshotInfo, SourceSlice, SymbolBrief, SymbolDetail, SymbolMatches, SymbolOutline, SymbolSource)
 from database.models.user import User
@@ -142,3 +143,50 @@ def file_source(path: str = Query(...), start_line: Optional[int] = Query(None),
 def symbol_source(symbol_id: str, context_lines: Optional[int] = Query(None),
                   svc: RetrievalService = Depends(get_retrieval)):
     return svc.get_symbol_source(symbol_id, context_lines=context_lines)
+
+
+# ----------------------------------------------------------------------------------------- R7: resolved relationships
+
+@router.get("/symbols/{symbol_id}/callers", response_model=Envelope[CallersResult])
+def symbol_callers(symbol_id: str, status: Optional[str] = Query(None), is_test: Optional[bool] = Query(None),
+                   path_prefix: Optional[str] = Query(None), limit: Optional[int] = Query(None),
+                   offset: Optional[int] = Query(None), svc: RetrievalService = Depends(get_retrieval)):
+    return svc.get_callers(symbol_id, status=status, is_test=is_test, path_prefix=path_prefix, limit=limit, offset=offset)
+
+
+@router.get("/symbols/{symbol_id}/possible-callers", response_model=Envelope[PossibleCallersResult])
+def symbol_possible_callers(symbol_id: str, limit: Optional[int] = Query(None), offset: Optional[int] = Query(None),
+                            svc: RetrievalService = Depends(get_retrieval)):
+    return svc.get_possible_callers(symbol_id, limit=limit, offset=offset)
+
+
+@router.get("/symbols/{symbol_id}/callees", response_model=Envelope[CalleesResult])
+def symbol_callees(symbol_id: str, svc: RetrievalService = Depends(get_retrieval)):
+    return svc.get_callees(symbol_id)
+
+
+@router.get("/symbols/{symbol_id}/hierarchy", response_model=Envelope[HierarchyResult])
+def symbol_hierarchy(symbol_id: str, svc: RetrievalService = Depends(get_retrieval)):
+    return svc.get_hierarchy(symbol_id)
+
+
+@router.get("/file/dependencies", response_model=Envelope[FileDependenciesResult])
+def file_dependencies(path: str = Query(...), limit: Optional[int] = Query(None), offset: Optional[int] = Query(None),
+                      svc: RetrievalService = Depends(get_retrieval)):
+    return svc.get_file_dependencies(path, limit=limit, offset=offset)
+
+
+@router.get("/file/dependents", response_model=Envelope[FileDependentsResult])
+def file_dependents(path: str = Query(...), limit: Optional[int] = Query(None), offset: Optional[int] = Query(None),
+                    svc: RetrievalService = Depends(get_retrieval)):
+    return svc.get_file_dependents(path, limit=limit, offset=offset)
+
+
+@router.get("/references/calls/{call_id}/evidence", response_model=Envelope[ReferenceEvidence])
+def call_evidence(call_id: str, svc: RetrievalService = Depends(get_retrieval)):
+    return svc.get_call_evidence(call_id)
+
+
+@router.get("/references/imports/{import_id}/evidence", response_model=Envelope[ReferenceEvidence])
+def import_evidence(import_id: str, svc: RetrievalService = Depends(get_retrieval)):
+    return svc.get_import_evidence(import_id)

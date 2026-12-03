@@ -26,6 +26,15 @@ CALL_ARGUMENT_MAX_COUNT = 50
 CALL_ARGUMENT_MAX_CHARS = 200
 CALL_NAME_MAX_CHARS = 200
 
+# Resolved relationships (R7).
+RELATED_MAX = 100                  # overriding methods, subclasses, possible dependents shown per response
+CALLEE_MAX_TARGETS = 200
+CALLEE_MAX_EXTERNAL = 100
+CALLEE_LINES_SHOWN = 10
+CANDIDATES_SHOWN = 10
+CAVEATS_SHOWN = 10
+FILE_IMPORTS_MAX = 5_000           # imports read per file when grouping its dependencies
+
 # Per-request database time limit.
 STATEMENT_TIMEOUT_MS = 5_000
 

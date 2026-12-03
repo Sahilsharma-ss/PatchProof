@@ -134,6 +134,7 @@ class RepositorySummary(_Model):
     snapshot_state: str                   # NOT_STARTED | BUILDING | READY | FAILED | DISCARDED
     counts: Optional[Counts] = None       # only for a READY snapshot
     last_scan: Optional[ScanSummary] = None
+    resolution: Optional["ResolutionCoverage"] = None     # only for a READY snapshot (R7)
 
 
 class SnapshotInfo(_Model):
@@ -407,3 +408,207 @@ class SymbolSource(SourceSlice):
     symbol_end_line: int
     context_before: int                        # extra lines returned before / after the symbol
     context_after: int
+
+
+# ----------------------------------------------------------------------------- R7: resolved relationships
+#
+# Everything below is built from STORED resolver results and never from names. Only EXACT and INFERRED references
+# with a stored target count as relationships; AMBIGUOUS, EXTERNAL, UNRESOLVED and PENDING are reported separately and
+# are never merged into "callers" or "callees". An INFERRED relationship carries its caveats: it is an inference.
+
+
+class SymbolRef(_Model):
+    """A symbol, minimally: enough to name it and open it."""
+    symbol_id: str
+    qualified_name: str
+    type: str
+    file_path: str
+    start_line: int
+
+
+class ResolvedCall(_Model):
+    reference_kind: Literal["RESOLVED_CALL"] = "RESOLVED_CALL"
+    call_id: str
+    line: Optional[int] = None
+    column_byte: Optional[int] = None
+    callee_expr: Optional[str] = None
+    call_kind: Optional[str] = None
+    caller: Optional[SymbolRef] = None            # null = the call is at file (module) level
+    caller_file_path: str
+    caller_is_test: bool
+    resolution: Literal["EXACT", "INFERRED"]
+    method: Optional[str] = None                   # how it was resolved (import_from, self_method, constructor, ...)
+    caveats: list[str] = []                        # what an INFERRED result assumes (e.g. inferred_receiver_type)
+    parse: ParseQuality                            # of the caller's file: PARTIAL files cap results at INFERRED
+
+
+class CallersResult(_Model):
+    symbol: SymbolRef
+    basis: Literal["RESOLVED"] = "RESOLVED"
+    callers: list[ResolvedCall]
+    totals: dict[str, int]                         # EXACT / INFERRED counts over ALL callers (not just this page)
+    overridden_by: list[SymbolRef] = []            # subclass methods that override this method (OVERRIDES edges)
+    overrides: list[SymbolRef] = []                # the ancestor method this one overrides
+    note: str = ("Callers are calls that a resolver tied to this exact symbol with evidence. A call through a base "
+                 "class or a typed receiver may reach an overriding method instead: see `overridden_by`. Ambiguous "
+                 "and unresolved calls are not included; see possible-callers and the summary coverage.")
+
+
+class PossibleCall(_Model):
+    reference_kind: Literal["POSSIBLE_CALL"] = "POSSIBLE_CALL"
+    call_id: str
+    line: Optional[int] = None
+    callee_expr: Optional[str] = None
+    caller: Optional[SymbolRef] = None
+    caller_file_path: str
+    reason: Optional[str] = None                   # why it is ambiguous (multiple_roots, union_type, ...)
+    candidate_count: Optional[int] = None
+    candidates: list[SymbolRef] = []               # the alternatives (this symbol is one of them)
+    parse: ParseQuality
+
+
+class PossibleCallersResult(_Model):
+    symbol: SymbolRef
+    basis: Literal["AMBIGUOUS_CANDIDATE"] = "AMBIGUOUS_CANDIDATE"
+    possible_callers: list[PossibleCall]
+    note: str = ("Each of these calls is ambiguous: a resolver proved it reaches one of several symbols, this one "
+                 "among them, and could not tell which. None of them is a verified caller.")
+
+
+class CalleeTarget(_Model):
+    symbol: SymbolRef
+    call_count: int
+    exact_count: int
+    inferred_count: int
+    lines: list[int] = []                          # call lines inside the caller (first few)
+
+
+class ExternalCallee(_Model):
+    qualname: str                                  # e.g. os.path.join
+    origin: Optional[str] = None                   # builtin | stdlib | third_party
+    call_count: int
+
+
+class CalleesResult(_Model):
+    symbol: SymbolRef
+    basis: Literal["RESOLVED"] = "RESOLVED"
+    total_calls: int                               # raw calls made directly inside this symbol (nested symbols excluded)
+    resolved: list[CalleeTarget]
+    resolved_truncated: bool = False
+    external: list[ExternalCallee]
+    external_truncated: bool = False
+    ambiguous_count: int
+    unresolved_by_reason: dict[str, int]
+    pending_count: int                             # no resolver result yet (not resolved, not unresolved)
+
+
+class BaseEntry(_Model):
+    index: Optional[int] = None                    # position in the class header when known
+    text: str                                      # as written in the source
+    status: str                                    # EXACT | INFERRED | EXTERNAL | AMBIGUOUS | UNRESOLVED
+    symbol: Optional[SymbolRef] = None             # only for EXACT / INFERRED
+    method: Optional[str] = None
+    line: Optional[int] = None
+
+
+class HierarchyResult(_Model):
+    symbol: SymbolRef
+    basis: Literal["RESOLVED"] = "RESOLVED"
+    bases: list[BaseEntry]
+    subclasses: list[SymbolRef]
+    subclasses_truncated: bool = False
+    overrides: list[SymbolRef]
+    overridden_by: list[SymbolRef]
+    overridden_by_truncated: bool = False
+
+
+class FileDependency(_Model):
+    file_path: str
+    language: Optional[str] = None
+    import_count: int
+    lines: list[int] = []
+    statuses: dict[str, int]                       # EXACT / INFERRED counts of the imports behind this edge
+    parse: ParseQuality
+
+
+class ExternalDependency(_Model):
+    module: str                                    # the external module / qualified name as resolved
+    origin: Optional[str] = None
+    import_count: int
+
+
+class AmbiguousImport(_Model):
+    line: Optional[int] = None
+    module: str
+    reason: Optional[str] = None
+    candidate_paths: list[str] = []
+
+
+class FileDependenciesResult(_Model):
+    path: str
+    basis: Literal["RESOLVED"] = "RESOLVED"
+    total_imports: int
+    dependencies: list[FileDependency]
+    external: list[ExternalDependency]
+    ambiguous: list[AmbiguousImport]
+    unresolved_by_reason: dict[str, int]
+    pending_count: int
+
+
+class FileDependentsResult(_Model):
+    path: str
+    basis: Literal["RESOLVED"] = "RESOLVED"
+    dependents: list[FileDependency]               # files whose imports were resolved to this file
+    possible_dependents: list[FileDependency]      # files with an ambiguous import that lists this file as a candidate
+    possible_truncated: bool = False
+
+
+class EvidenceTarget(_Model):
+    symbol: Optional[SymbolRef] = None
+    file_path: Optional[str] = None
+
+
+class ReferenceEvidence(_Model):
+    """One reference exactly as stored, with the resolver's evidence document (paths, names, lines; no code)."""
+    reference_kind: Literal["CALL", "IMPORT"]
+    reference_id: str
+    file_path: str
+    line: Optional[int] = None
+    expression: Optional[str] = None               # callee expression / imported module
+    source_symbol: Optional[SymbolRef] = None
+    resolution: str
+    resolved: bool
+    reason_code: Optional[str] = None
+    method: Optional[str] = None
+    resolver_version: Optional[int] = None
+    resolved_at: Optional[datetime] = None
+    target: Optional[EvidenceTarget] = None
+    candidate_count: Optional[int] = None
+    candidates: list[EvidenceTarget] = []
+    evidence: Optional[dict] = None                # null while PENDING
+    parse: ParseQuality
+
+
+class ReferenceCoverage(_Model):
+    total: int
+    by_status: dict[str, int]
+    reasons: dict[str, int]                        # why UNRESOLVED / AMBIGUOUS references are not linked
+    classified_fraction: Optional[float] = None    # (EXACT+INFERRED+EXTERNAL) / references with a resolver result
+    affected_by_incomplete_files: int = 0          # unresolved because of PARTIAL / FAILED data (partial_file, module_*)
+    pending_by_language: dict[str, int] = {}       # references nobody has attempted (e.g. a language without a resolver)
+
+
+class HierarchyCoverage(_Model):
+    edges_by_type: dict[str, int]
+    bases_not_linked_by_status: dict[str, int]     # EXTERNAL / AMBIGUOUS / UNRESOLVED base-class references
+
+
+class ResolutionCoverage(_Model):
+    """How much of the snapshot's references are resolved, and why the rest is not. Measured on stored results only."""
+    calls: ReferenceCoverage
+    imports: ReferenceCoverage
+    hierarchy: HierarchyCoverage
+    resolver_versions: dict[str, int]              # resolver version -> references written by it
+
+
+RepositorySummary.model_rebuild()

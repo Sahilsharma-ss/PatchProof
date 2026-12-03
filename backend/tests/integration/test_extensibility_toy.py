@@ -143,3 +143,25 @@ def test_retrieval_reads_the_new_languages_resolution_unchanged(db, indexed):
     assert calls["missing"].resolved is False and calls["missing"].resolution == "UNRESOLVED"
     assert calls["dumps"].resolved is False and calls["dumps"].resolution == "EXTERNAL"
     assert imports["b"].resolved and imports["json"].resolution == "EXTERNAL"
+
+
+def test_the_resolved_relationship_endpoints_serve_the_new_language_unchanged(db, indexed):
+    """R7 callers / callees / dependencies read stored results; a language that exists only in tests gets them for free."""
+    resolve_snapshot(db, indexed.repo.repo_id, indexed.main.snapshot_id)
+    db.commit()
+    with read_transaction(db):
+        svc = RetrievalService(db, authorize_repository(db, indexed.user, indexed.repo.github_repo_id))
+        helper = [s for s in svc.list_file_symbols("a.toy").data.symbols if s.qualified_name == "helper"][0].symbol_id
+        main = [s for s in svc.list_file_symbols("a.toy").data.symbols if s.qualified_name == "main"][0].symbol_id
+        callers = svc.get_callers(helper).data
+        callees = svc.get_callees(main).data
+        deps = svc.get_file_dependencies("a.toy").data
+        dependents = svc.get_file_dependents("b.toy").data
+        coverage = svc.get_repository_summary().data.resolution
+    assert [(c.caller.qualified_name, c.caller_file_path, c.resolution, c.method) for c in callers.callers] == [
+        ("main", "a.toy", "EXACT", "toy_call")]
+    assert sorted(t.symbol.qualified_name for t in callees.resolved) == ["helper", "util"]
+    assert [(e.qualname, e.origin) for e in callees.external] == [("json.dumps", "third_party")] and callees.unresolved_by_reason == {"name_not_found": 1}
+    assert [d.file_path for d in deps.dependencies] == ["b.toy"] and [e.module for e in deps.external] == ["json"]
+    assert sorted(d.file_path for d in dependents.dependents) == ["a.toy", "c.toy", "d.toy"]
+    assert coverage.calls.by_status["AMBIGUOUS"] == 1 and coverage.calls.reasons["toy_duplicate"] == 1   # its own reason code
