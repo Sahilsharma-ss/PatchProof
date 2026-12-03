@@ -921,6 +921,44 @@ approval.
     `test_resolving_again_corrects_calls_whose_own_file_never_changed`); R6 makes that incremental and wires resolution
     into the scan. `resolve_snapshot` is not called by the scan yet.
 
+* **R4 (classes, hierarchy) — done, local database only:** resolver version 3.
+  * **Generic framework addition (once, for every language):** `HierarchyResult` (`BaseResolution` per base-class reference
+    with the same status semantics as a call, `OverrideEdge`), `LanguageResolver.handles_hierarchy` / `resolve_hierarchy()`
+    (optional), one sink `write_hierarchy` (linked bases -> `relationships` INHERITS/IMPLEMENTS, overrides -> OVERRIDES,
+    other bases -> `unresolved_references` type `BASE_CLASS`), orchestration and per-resolver stats. The toy-language proof
+    still passes unchanged (it does not implement the hook). The benchmark gained a language-independent `base` label kind.
+  * **Python (`python/classes.py`, `hierarchy.py`, `calls.py`):** bases are resolved where the class statement stands (the
+    enclosing scope); C3 MRO with explicit states COMPLETE / EXTERNAL / UNKNOWN / INVALID; lookups are only conclusive in the
+    proven part of the MRO (an external node reached first gives `external_base`, an unknown base gives `mro_incomplete`,
+    nothing is `member_not_found` unless the MRO is complete). `self.m()`/`cls.m()`/`super().m()` are INFERRED (D2) with the
+    subclasses that override the name in `details.overridden_in`; `Class.m()` (static/class/inherited through the named class)
+    is EXACT; metaclass, unknown decorators and PARTIAL files cap at INFERRED; `cls()` and `Class()` link the class and record
+    `__init__` found through the MRO (D1; `details.init`, `init: mro|none|external|unknown`); `object` members resolve to
+    `EXTERNAL(builtin, object.__x__)`; properties and data attributes are `callable_value`, a method shadowed by an instance
+    attribute gets caveat `shadowing_possible`; `@overload` stubs resolve to the implementation, other duplicate definitions
+    are AMBIGUOUS. A module used as a base class or called (`class B(os)`, `os()`) is `unsupported_construct`, not an external
+    class/call (found by a unit test).
+  * **OVERRIDES:** a method redefining one of the nearest proven ancestor (name match only inside the proven MRO prefix); skipped
+    for private-mangled names, properties and duplicate definitions; INFERRED when a PARTIAL file is involved.
+  * **Measured on the Tier A corpus (same-author labels; not an accuracy claim):** calls 118 labels: precision 100% (0 wrong,
+    0 over-links; EXACT 52/52, INFERRED 15/15), recall 89.3%; the 8 misses are all typed-receiver cases owed to R5 and all
+    come out UNRESOLVED. On the 109 call labels outside R5's scope: precision and recall 100%, 15/15 externals. Base classes:
+    23 labels (internal, external with origin, generic alias, `object`, unresolved, dynamic, ambiguous), all correct.
+    Imports: 48 labels, all correct. Name-only baseline on calls: precision 85%, recall 68%, 0 externals classified.
+  * New fixture `hierarchy` (base-class forms) and base labels on `classes`; the gate test now also covers base classes and
+    its deferred-tag set shrank to the R5 tags only.
+  * Mutation check: 12 of 12 deliberate breaks of class/MRO/override rules were caught (naive MRO order, external base skipped,
+    property ignored, `super()` seeing its own class, missing `overridden_in`, override across an external base, unknown MRO
+    treated as known, missing downgrade for instance receivers, extra downgrade for named classes, shadowing ignored, module
+    accepted as a base, dropped `__init__` evidence).
+  * Tests: 27 pure class tests, 9 integration tests (stored edges and base records, parser rows untouched, DB-versus-in-memory
+    equivalence, idempotence, add/update/remove on change, isolation, sink refusal, scan stats). Full backend suite: 688 passed
+    locally; `alembic check` clean.
+  * Known limits: `unresolved_references` has no reason/evidence column, so the reason a base did not link is not stored
+    (only its status); a base class whose resolution passed through an unchanged file that later changes is stale until the
+    resolver runs again (R6); instance attributes (`self.helper.assist()`) are data attributes of unknown type until R5;
+    `TESTS` edges and `IMPLEMENTS` are not produced (D13, no Python interface construct).
+
 ## 18. Decisions requiring your approval
 
 | # | Decision | My recommendation | Alternatives |
@@ -981,8 +1019,9 @@ are byte-identical; `version` is bumped when behaviour changes.
   must follow them (or the shared mapper/loader needs a documented extension, once, for everyone).
 * **Retrieval** reports `line_rule: "python"` in its API for the universal-newline rule (a compatibility value; the rule
   itself is registry data). Renaming it is an API change for a later step.
-* **Derived edges** (`INHERITS`, `OVERRIDES`, `TESTS`) have no resolver hook yet: R4 adds one hierarchy result type and sink
-  once, generically; until then only imports and calls are part of the contract.
+* **Derived edges**: `INHERITS`/`IMPLEMENTS`/`OVERRIDES` have a generic hook since R4 (`resolve_hierarchy`, optional);
+  `TESTS` edges and non-call references have none yet. A language whose "base" notion differs (Java `implements`) maps it
+  to `relation="IMPLEMENTS"` in `BaseResolution`; nothing else is shared-code work.
 * **Languages that share a module system** (JavaScript/TypeScript) are expected to share one resolver through
   `LanguageResolver.languages`; the mechanism exists and is tested only with single-language resolvers.
 * **PR layers**: the loader refuses non-MAIN snapshots (Step 5); the resolver interface is layer-parameterised already.

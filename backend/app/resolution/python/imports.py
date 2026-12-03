@@ -242,7 +242,8 @@ class ImportResolver:
         if look.kind == "EXTERNAL":
             qual = f"{module}.{name}" if name and name != "*" else module
             return Outcome("EXTERNAL", "external_" + look.origin, external={
-                "module": module, "origin": look.origin, "qualname": qual, "python": PYTHON_VERSION})
+                "module": module, "origin": look.origin, "qualname": qual, "python": PYTHON_VERSION,
+                "is_module": name is None})
         return Outcome("UNRESOLVED", method, reason=look.reason)
 
     def _from_outcome(self, imp: ImportFacts, look: ModuleLookup, ev: EvidenceBuilder, module: str) -> Outcome:

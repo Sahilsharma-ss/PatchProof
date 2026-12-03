@@ -39,11 +39,15 @@ def resolver_predictor(facts: FixtureFacts, site: Site) -> Prediction | None:
         if not classes:
             raise LookupError(f"no resolver is registered for {facts.language.file_languages}")
         resolver = classes[0](facts.view)
+        hierarchy = resolver.resolve_hierarchy() if classes[0].handles_hierarchy else None
         results = {"IMPORT": resolver.resolve_imports(),
-                   "CALL": resolver.resolve_calls() if classes[0].handles_calls else {}}
+                   "CALL": resolver.resolve_calls() if classes[0].handles_calls else {},
+                   "BASE": {(b.class_symbol_id, b.index): b.resolution for b in hierarchy.bases} if hierarchy else {}}
         facts.cache["results"] = results
     if site.ref_kind == "import":
         r = results["IMPORT"].get(facts.import_ids[site.id])
+    elif site.ref_kind == "base":
+        r = results["BASE"].get(facts.base_ids[site.id])
     else:
         r = results["CALL"].get(facts.call_ids[site.id])
     return None if r is None else to_prediction(facts.view, r)

@@ -106,6 +106,7 @@ class EvidenceBuilder:
         self._downgrades: set[str] = set()
         self._consulted: dict[str, str] = {}        # path -> parse status of the file that was read
         self._external: Optional[dict] = None
+        self._details: dict[str, Any] = {}
         self._target_key: Optional[dict] = None
 
     def step(self, kind: str, **fields: Any) -> "EvidenceBuilder":
@@ -145,11 +146,17 @@ class EvidenceBuilder:
     def status_if_linked(self) -> str:
         return "INFERRED" if self._downgrades else "EXACT"
 
+    def detail(self, **fields: Any) -> "EvidenceBuilder":
+        """Free-form structured facts of the result (e.g. `overridden_in`); kept small by the size cap."""
+        self._details.update({k: v for k, v in fields.items() if v is not None})
+        return self
+
     def merge(self, other: "EvidenceBuilder") -> "EvidenceBuilder":
         """Adopt the steps and facts of a sub-resolution (for example a re-export chain)."""
         self._steps.extend(other._steps)
         self._caveats |= other._caveats
         self._downgrades |= other._downgrades
+        self._details.update(other._details)
         for p, st in other._consulted.items():
             self.consulted(p, st)
         return self
@@ -167,6 +174,8 @@ class EvidenceBuilder:
             doc["caveats"] = sorted(self._caveats)
         if self._external:
             doc["external"] = self._external
+        if self._details:
+            doc["details"] = self._details
         if self._target_key:
             doc["target_key"] = self._target_key
         doc["completeness"] = {"consulted": consulted[:MAX_CONSULTED], "consulted_count": len(consulted),
@@ -174,3 +183,54 @@ class EvidenceBuilder:
         while len(json.dumps(doc, separators=(",", ":"))) > MAX_EVIDENCE_BYTES and len(doc["steps"]) > 1:
             doc["steps"] = doc["steps"][:-2] + [{"k": "truncated", "omitted": 1}]
         return doc
+
+
+# ---------------------------------------------------------------------------- class hierarchy (language-independent)
+
+HIERARCHY_EDGE_TYPES = ("INHERITS", "IMPLEMENTS", "OVERRIDES")
+
+
+@dataclass(frozen=True)
+class BaseResolution:
+    """
+    What one base-class (or implemented-interface) reference of a class denotes. Same semantics as a call:
+    EXACT/INFERRED link to the base class symbol, EXTERNAL for a base outside the repository, AMBIGUOUS/UNRESOLVED
+    otherwise. `relation` is the edge type stored when linked (INHERITS, IMPLEMENTS).
+    """
+    class_symbol_id: uuid.UUID
+    index: int                       # position in the class header
+    text: str                        # the base exactly as written
+    line: Optional[int]
+    relation: str
+    resolution: Resolution
+
+    def __post_init__(self):
+        if self.relation not in HIERARCHY_EDGE_TYPES:
+            raise ValueError(f"unknown relation {self.relation!r}")
+        if self.resolution.target_file_id is not None:
+            raise ValueError("a base resolution links to a class symbol, never to a file")
+
+
+@dataclass(frozen=True)
+class OverrideEdge:
+    """`method_id` overrides `overridden_id` (found in a proven ancestor class)."""
+    method_id: uuid.UUID
+    overridden_id: uuid.UUID
+    status: str                      # EXACT | INFERRED
+    method: str
+    evidence: dict
+    line: Optional[int] = None
+
+    def __post_init__(self):
+        if self.status not in LINKED:
+            raise ValueError("an override edge is EXACT or INFERRED")
+        if self.method_id == self.overridden_id:
+            raise ValueError("a method cannot override itself")
+        if len(json.dumps(self.evidence, separators=(",", ":"))) > MAX_EVIDENCE_BYTES:
+            raise ValueError("evidence too large")
+
+
+@dataclass
+class HierarchyResult:
+    bases: list[BaseResolution] = field(default_factory=list)
+    overrides: list[OverrideEdge] = field(default_factory=list)

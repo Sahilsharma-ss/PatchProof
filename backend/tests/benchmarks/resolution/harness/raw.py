@@ -53,6 +53,7 @@ class FixtureFacts:
     view: LayerView | None = None                                  # what a resolver reads (same rows as the database)
     import_ids: dict[tuple, uuid.UUID] = field(default_factory=dict)   # import site id -> import_id in the view
     call_ids: dict[tuple, uuid.UUID] = field(default_factory=dict)     # call site id -> call_id in the view
+    base_ids: dict[tuple, tuple] = field(default_factory=dict)         # base site id -> (class symbol_id, index)
     cache: dict = field(default_factory=dict)                      # per-fixture memo for predictors
 
 
@@ -80,6 +81,14 @@ def load_facts(fixture_dir: Path, lang: BenchmarkLanguage | None = None) -> Fixt
             facts.symbols.append(SymbolRow(path, s["qualified_name"], s["symbol_name"],
                                            s["symbol_type"], s["start_line"]))
         counts: dict = {}
+        for s in c.symbols:
+            for bi, text in enumerate((s.get("extra") or {}).get("base_classes") or ()):
+                k = (path, s["start_line"], "base", text)
+                idx = counts.get(k, 0)
+                counts[k] = idx + 1
+                site = Site(path, s["start_line"], "base", text, idx, 0, None, None, text, s["qualified_name"], status)
+                facts.sites.append(site)
+                facts.base_ids[site.id] = (s["symbol_id"], bi)
         calls = sorted(c.function_calls, key=lambda r: (r["line_number"] or 0, (r["extra"] or {}).get("column", 0)))
         for r in calls:
             x = r["extra"] or {}

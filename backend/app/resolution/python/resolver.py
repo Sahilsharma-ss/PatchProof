@@ -5,13 +5,14 @@ import uuid
 
 from ..base import LanguageResolver
 from ..layer import LayerView
-from ..types import Resolution
+from ..types import HierarchyResult, Resolution
 from .calls import CallResolver
+from .hierarchy import resolve_hierarchy
 from .imports import ImportResolver
 from .modules import ModuleIndex
 
 # Bump when the resolver's behaviour changes: rows with an older version are resolved again (doc 08, section 9).
-RESOLVER_VERSION = 2                 # 1: imports only; 2: + name-based calls (R3)
+RESOLVER_VERSION = 3                 # 1: imports only; 2: + name-based calls (R3); 3: + classes, hierarchy (R4)
 
 
 class PythonResolver(LanguageResolver):
@@ -19,6 +20,7 @@ class PythonResolver(LanguageResolver):
     languages = ("python",)
     version = RESOLVER_VERSION
     handles_calls = True
+    handles_hierarchy = True
 
     def __init__(self, view: LayerView):
         super().__init__(view)
@@ -31,3 +33,6 @@ class PythonResolver(LanguageResolver):
 
     def resolve_calls(self) -> dict[uuid.UUID, Resolution]:
         return self.calls.resolve_all()
+
+    def resolve_hierarchy(self) -> HierarchyResult:
+        return resolve_hierarchy(self.view, self.calls.classes)

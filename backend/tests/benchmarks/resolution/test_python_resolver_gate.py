@@ -25,15 +25,14 @@ def test_import_gate_tier_a():
     assert m.linked_by_status["EXACT"][0] == m.linked_by_status["EXACT"][1]       # EXACT is never wrong
 
 
-# Constructs the planned phases handle (classes R4, typed receivers R5). Until then they must come out UNRESOLVED,
-# never as a guess; when a phase lands its tags leave this set and the gate below tightens by itself.
-DEFERRED_TAGS = {"self_method", "cls_constructor", "super", "inherited_method", "static_method", "class_method", "c3_mro",
-                 "local_instance", "annotation", "annotation_chain", "instance_attribute", "reassigned", "flow_sensitive",
+# Constructs a planned phase still owes (typed receivers, R5). Until then they must come out UNRESOLVED, never as a
+# guess; when R5 lands its tags leave this set and the gate below tightens by itself. (Classes, R4, are in scope now.)
+DEFERRED_TAGS = {"local_instance", "annotation", "annotation_chain", "instance_attribute", "reassigned", "flow_sensitive",
                  "return_annotation", "union_type"}
 
 
 def deferred(label) -> bool:
-    return bool(label.tags & DEFERRED_TAGS) or label.reason == "external_base"
+    return bool(label.tags & DEFERRED_TAGS)
 
 
 def correct(label, p) -> bool:
@@ -59,7 +58,7 @@ def test_call_gate_tier_a():
     assert m.linked_by_status["EXACT"][0] == m.linked_by_status["EXACT"][1]
 
     in_scope = [(l, p) for l, p in calls if not deferred(l)]
-    assert len(in_scope) >= 85
+    assert len(in_scope) >= 105
     missed = [(l.path, l.line, l.key) for l, p in in_scope if not correct(l, p)]
     assert missed == []                                    # every label of this phase's scope is right, reason included
     s = score(in_scope)
@@ -74,3 +73,15 @@ def test_every_remaining_miss_is_a_known_deferred_construct_and_unresolved():
             continue
         assert deferred(l), (l.path, l.line, l.key)
         assert p.status == "UNRESOLVED", (l.path, l.line, l.key, p.status)        # prefer unresolved over a guess
+
+
+def test_base_class_gate_tier_a():
+    """Every base-class reference of the corpus: internal links, externals (with origin), ambiguity, unresolved."""
+    pairs, problems, _ = collect(resolver_predictor)
+    assert problems == []
+    bases = [(l, p) for l, p in pairs if l.ref_kind == "base"]
+    assert len(bases) >= 20
+    assert [(l.path, l.line, l.key) for l, p in bases if not correct(l, p)] == []
+    m = score(bases)
+    assert m.fp_wrong == 0 and m.fp_overlink == 0 and m.recall == 1.0 and m.ext_tp == m.ext_tp + m.ext_fn
+    assert {l.verdict for l, _ in bases} == {"internal", "external", "ambiguous", "unresolvable"}

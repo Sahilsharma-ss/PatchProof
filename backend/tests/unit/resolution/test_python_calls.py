@@ -250,6 +250,12 @@ def test_names_bound_by_failed_imports_are_import_unresolved_and_keep_the_reason
     assert w.call("app.py", "y").reason == "import_unresolved"
 
 
+def test_calling_an_external_module_is_not_an_external_call(tmp_path):
+    w = world(tmp_path, {"m.py": "import os\nimport os.path as p\ndef f():\n    os()\n    p()\n    os.getcwd()\n"})
+    assert w.call("m.py", "os").reason == "unsupported_construct" and w.call("m.py", "p").reason == "unsupported_construct"
+    assert w.call("m.py", "os.getcwd").status == "EXTERNAL"
+
+
 def test_calling_a_module_or_a_variable_member_is_not_a_link(tmp_path):
     w = world(tmp_path, {"cfg.py": "DEBUG = 1\n", "app.py": "import cfg\nfrom cfg import DEBUG\ndef f():\n    cfg()\n    DEBUG()\n    cfg.DEBUG()\n"})
     assert w.call("app.py", "cfg").reason == "unsupported_construct"
@@ -303,32 +309,23 @@ def test_unknown_decorators_cap_at_inferred_known_ones_do_not(tmp_path):
     assert (c.status, c.method) == ("INFERRED", "constructor") and "decorated:traced" in c.evidence["caveats"]
 
 
-# ---------------------------------------------------------------------------- receivers that need types (R4/R5): never guessed
+# ---------------------------------------------------------------------------- receivers that need types (R5): never guessed
 
-def test_receivers_that_need_types_or_classes_are_unresolved_not_guessed(tmp_path):
+def test_receivers_that_need_types_are_unresolved_not_guessed(tmp_path):
     w = world(tmp_path, {"m.py": """
         class Helper:
             def assist(self): ...
-        class Engine:
-            def go(self):
-                self.assist()
-                self.helper.assist()
-                super().go()
         def use(x, y: Helper):
             x.assist()
             y.assist()
             e = Helper()
             e.assist()
             make().assist()
-            Helper.assist(e)
             "a".join(x)
             x[0].assist()
     """})
-    expect = {("self.assist", 0): "unsupported_construct", ("self.helper.assist", 0): "unsupported_construct",
-              ("super().go", 0): "unsupported_construct", ("x.assist", 0): "untyped_receiver",
-              ("y.assist", 0): "untyped_receiver", ("e.assist", 0): "untyped_receiver",
-              ("make().assist", 0): "untyped_receiver", ("Helper.assist", 0): "unsupported_construct",
-              ("'a'.join", 0): "untyped_receiver", ("x[0].assist", 0): "untyped_receiver"}
+    expect = {("x.assist", 0): "untyped_receiver", ("y.assist", 0): "untyped_receiver", ("e.assist", 0): "untyped_receiver",
+              ("make().assist", 0): "untyped_receiver", ("'a'.join", 0): "untyped_receiver", ("x[0].assist", 0): "untyped_receiver"}
     for (expr, n), reason in expect.items():
         r = w.call("m.py", expr, nth=n)
         assert (r.status, r.reason) == ("UNRESOLVED", reason), expr

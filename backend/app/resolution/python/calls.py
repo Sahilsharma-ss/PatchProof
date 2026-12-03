@@ -21,6 +21,7 @@ from typing import Optional
 
 from ..layer import CallFacts, FileFacts, ImportFacts, LayerView, SymbolFacts
 from ..types import Candidate, EvidenceBuilder, Resolution
+from .classes import ClassGraph, Member, PROPERTY_DECORATORS
 from .facts import bound_name, global_declarations, nonlocal_declarations
 from .imports import MAX_DEPTH, PYTHON_VERSION, ImportResolver
 from .outcomes import Outcome, make_resolution
@@ -63,6 +64,7 @@ class CallResolver:
         self.view = view
         self.imports = imports
         self._scopes: dict[uuid.UUID, dict[str, list]] = {}
+        self.classes = ClassGraph(view, lambda parts, file, scope, ev: self._eval_chain(parts, file, scope, ev, frozenset(), 0))
 
     # ------------------------------------------------------------------ public
 
@@ -97,9 +99,8 @@ class CallResolver:
                 return _unresolved("callable_value")
             return self._lookup(call.called_name, file, symbol, ev, frozenset(), 0)
         if call.call_kind == "ATTRIBUTE":
-            if call.extra.get("is_super_call") or call.extra.get("is_self_call"):
-                ev.step("pending", why="self_super_receiver_needs_class_hierarchy")
-                return _unresolved("unsupported_construct")
+            if call.extra.get("is_super_call"):
+                return self._super_call(call, symbol, ev)
             parts = dotted_parts(call.receiver)
             if parts is None:
                 ev.step("receiver", expr=(call.receiver or "")[:60], via="not_a_name_chain")
@@ -217,9 +218,13 @@ class CallResolver:
             return Outcome("LINK", method, file_id=fact.file_id, symbol_id=fact.symbol_id, member_kind="symbol")
         if kind == "param":
             ev.step("scope", scope=scope, name=name, via="parameter")
-            if node is not None and node.type == "METHOD" and fact.position == 0 and "staticmethod" not in node.tags:
-                ev.step("pending", why="self_or_cls_needs_class_hierarchy")
-                return _unresolved("unsupported_construct")
+            owner = self.view.symbols.get(node.parent_id) if node is not None and node.parent_id else None
+            if (node is not None and node.type == "METHOD" and fact.position == 0 and "staticmethod" not in node.tags
+                    and owner is not None and owner.type in CLASS_TYPES):
+                is_cls = "classmethod" in node.tags or node.name in ("__new__", "__init_subclass__", "__class_getitem__")
+                ev.step("receiver", via="cls" if is_cls else "self", cls=owner.qualified_name)
+                return Outcome("LINK", "self_param", file_id=owner.file_id, symbol_id=owner.symbol_id,
+                               member_kind="class" if is_cls else "instance")
             return _unresolved("callable_value")
         if kind == "var":
             return self._variable(name, fact, file, node, scope, ev, visiting, depth)
@@ -268,13 +273,19 @@ class CallResolver:
                             ev.downgrade("submodule_attribute")       # nothing in THIS file imports `pkg.attr`
                         return Outcome("LINK", "module_attr", file_id=sub.file_id, member_kind="module")
                 return replace(out, method="module_attr") if out.kind == "LINK" else out
+            if value.member_kind in ("instance", "class"):
+                return self._class_member(self.view.symbols[value.symbol_id], attr, ev, value.member_kind)
             if value.member_kind == "symbol":
-                ev.step("pending", why="attribute_of_class_or_function_needs_class_hierarchy")
+                sym = self.view.symbols[value.symbol_id]
+                if sym.type in CLASS_TYPES:
+                    return self._class_member(sym, attr, ev, "named_class")
+                ev.step("pending", why="attribute_of_a_function")
                 return _unresolved("unsupported_construct")
             return _unresolved("untyped_receiver")                     # an attribute of a variable's value
         if value.kind == "EXTERNAL":
             ext = dict(value.external or {})
             ext["qualname"] = f"{ext.get('qualname', '')}.{attr}".lstrip(".")
+            ext["is_module"] = False                                   # an attribute of a module may be anything
             return Outcome("EXTERNAL", value.method, external=ext)
         if value.kind == "AMBIGUOUS":
             if value.candidates and all(c.file_id for c in value.candidates):
@@ -311,16 +322,105 @@ class CallResolver:
     def _as_call_target(self, out: Outcome, ev: EvidenceBuilder) -> Outcome:
         """A callee value -> the outcome of the CALL: the called symbol, an external, or why not."""
         if out.kind == "LINK":
-            if out.member_kind == "symbol" and out.symbol_id is not None:
+            if out.member_kind == "instance":
+                ev.step("callee", via="instance_is_called")
+                return _unresolved("callable_value")                  # calling an instance runs its __call__
+            if out.member_kind in ("symbol", "class") and out.symbol_id is not None:
                 sym = self.view.symbols[out.symbol_id]
                 f = self.view.files[sym.file_id]
                 ev.consulted(f.path, f.parse_status).target_key(f.path, sym.qualified_name)
-                method = "constructor" if sym.type in CLASS_TYPES else out.method
-                return Outcome("LINK", method, file_id=sym.file_id, symbol_id=sym.symbol_id, member_kind="symbol")
+                if sym.type in CLASS_TYPES:
+                    self._constructor_evidence(sym, ev)
+                    if out.member_kind == "class":
+                        ev.downgrade("runtime_class_may_be_subclass")      # `cls(...)`: the class may be a subclass
+                    return Outcome("LINK", "constructor", file_id=sym.file_id, symbol_id=sym.symbol_id, member_kind="symbol")
+                return Outcome("LINK", out.method, file_id=sym.file_id, symbol_id=sym.symbol_id, member_kind="symbol")
             if out.member_kind == "module":
                 ev.step("callee", via="module_object")
                 return _unresolved("unsupported_construct")
             return _unresolved("callable_value")
         if out.kind == "EXTERNAL":
+            if (out.external or {}).get("is_module"):
+                ev.step("callee", via="module_object")
+                return _unresolved("unsupported_construct")                 # a module is not callable
             return replace(out, method=(out.external or {}).get("origin", "external"))
         return out
+
+    # ------------------------------------------------------------------ classes: members, constructors, super
+
+    def _constructor_evidence(self, cls: SymbolFacts, ev: EvidenceBuilder) -> None:
+        """`C(...)` links to the class; its `__init__` (found through the MRO) is recorded, not the target (D1)."""
+        kind, init = self.classes.init_of(cls)
+        if kind == "explicit":
+            ev.step("init", via="mro", qualified_name=init.qualified_name, line=init.start_line)
+            ev.detail(init=init.qualified_name)
+        else:
+            ev.step("init", via=kind)
+        if self.classes.metaclass(cls):
+            ev.downgrade("metaclass")                                       # the metaclass may change what a call builds
+
+    def _class_member(self, cls: SymbolFacts, attr: str, ev: EvidenceBuilder, mode: str, skip: int = 0) -> Outcome:
+        """
+        Attribute `attr` of a class object (`Class.attr`, `cls.attr`), of an instance (`self.attr`) or of what
+        `super()` sees. `named_class` is proven by lookup; the others depend on the runtime class, which may be a
+        subclass, so they are INFERRED and list the subclasses that override the name.
+        """
+        mro = self.classes.mro(cls)
+        ev.step("mro", cls=cls.qualified_name, **self.classes.describe(mro))
+        m = self.classes.lookup(cls, attr, skip=skip)
+        if mode != "named_class":
+            ev.downgrade("runtime_class_may_be_subclass" if mode != "super" else "super_follows_runtime_mro")
+            over = self.classes.overriders(cls, attr) if mode != "super" else []
+            if over:
+                ev.detail(overridden_in=over[:5], overridden_count=len(over))
+        f = self.view.files[cls.file_id]
+        ev.consulted(f.path, f.parse_status)
+        for c in m.caveats:
+            ev.downgrade(c)
+        if m.kind == "FOUND":
+            sym, owner = m.symbol, m.owner
+            of = self.view.files[sym.file_id]
+            ev.consulted(of.path, of.parse_status)
+            ev.step("member", cls=owner.qualified_name, name=attr, line=sym.start_line)
+            for d in sym.decorators:
+                base = d.split("(")[0].split(".")[-1].strip()
+                if base not in TRANSPARENT_DECORATORS:
+                    ev.downgrade(f"decorated:{base[:30]}")
+            if mode == "named_class" and self.classes.metaclass(cls):
+                ev.downgrade("metaclass")
+            method = {"named_class": "static_class_call", "super": "super_method", "class": "cls_method"}.get(
+                mode, "self_method")
+            if owner.symbol_id != cls.symbol_id and mode != "super":
+                method = "inherited_method"
+            return Outcome("LINK", method, file_id=sym.file_id, symbol_id=sym.symbol_id, member_kind="symbol")
+        if m.kind in ("PROPERTY", "DATA"):
+            ev.step("member", name=attr, via="property" if m.kind == "PROPERTY" else "data_attribute")
+            return _unresolved("callable_value")
+        if m.kind == "AMBIGUOUS":
+            return Outcome("AMBIGUOUS", "call", reason="conditional_definitions",
+                           candidates=[Candidate(symbol_id=s.symbol_id, reason=f"line:{s.start_line}") for s in m.candidates])
+        if m.kind == "EXTERNAL":
+            ev.step("member", name=attr, via="external_base", base=m.external.qualname)
+            return _unresolved("external_base")
+        if m.kind == "INCOMPLETE":
+            ev.step("member", name=attr, via="mro_not_fully_known")
+            return _unresolved("mro_incomplete")
+        if m.kind == "OBJECT":
+            return Outcome("EXTERNAL", "builtin", external={"module": "builtins", "origin": "builtin",
+                                                            "qualname": f"object.{attr}", "python": PYTHON_VERSION})
+        ev.step("member", name=attr, via="not_found_in_mro")
+        return _unresolved("member_not_found")
+
+    def _super_call(self, call: CallFacts, symbol: Optional[SymbolFacts], ev: EvidenceBuilder) -> Outcome:
+        """`super().m(...)`: `m` looked up in the enclosing class's MRO after the class itself."""
+        method = next((n for n in self._chain(symbol) if n.type == "METHOD"), None)
+        owner = self.view.symbols.get(method.parent_id) if method is not None and method.parent_id else None
+        if owner is None or owner.type not in CLASS_TYPES:
+            ev.step("super", via="outside_a_method")
+            return _unresolved("unsupported_construct")
+        receiver = (call.receiver or "").replace(" ", "")
+        if receiver != "super()" and not receiver.startswith(f"super({owner.name},"):
+            ev.step("super", via="explicit_class_is_not_the_enclosing_class")
+            return _unresolved("unsupported_construct")
+        ev.step("receiver", via="super", cls=owner.qualified_name)
+        return self._class_member(owner, call.called_name, ev, "super", skip=1)

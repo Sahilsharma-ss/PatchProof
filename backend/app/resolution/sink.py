@@ -19,9 +19,9 @@ from typing import Iterable, Mapping
 from sqlalchemy import bindparam, delete, func, select, update
 from sqlalchemy.orm import Session
 
-from database.models import FunctionCall, Import, ReferenceCandidate
+from database.models import FunctionCall, Import, ReferenceCandidate, Relationship, UnresolvedReference
 
-from .types import Resolution
+from .types import HierarchyResult, LINKED, Resolution
 
 CHUNK = 2000
 
@@ -153,3 +153,106 @@ def write_import_results(db, repo_id, known_ids, results, *, version: int) -> Wr
 
 def write_call_results(db, repo_id, known_ids, results, *, version: int) -> WriteStats:
     return write_results(db, repo_id, CALLS, known_ids, results, version=version)
+
+
+# ---------------------------------------------------------------------------- class hierarchy
+
+BASE_REFERENCE_TYPE = "BASE_CLASS"
+_STATUS_TO_REFERENCE = {"EXTERNAL": "EXTERNAL", "AMBIGUOUS": "AMBIGUOUS", "UNRESOLVED": "UNRESOLVED"}
+
+
+@dataclass
+class HierarchyWriteStats:
+    edges_added: int = 0
+    edges_updated: int = 0
+    edges_removed: int = 0
+    edges_unchanged: int = 0
+    bases_recorded: int = 0          # base references that did not link (external, ambiguous, unresolved)
+
+
+def write_hierarchy(db: Session, repo_id: uuid.UUID, known_symbol_ids: Iterable[uuid.UUID], result: HierarchyResult, *,
+                    version: int) -> HierarchyWriteStats:
+    """
+    Make the stored class-hierarchy facts of the layer equal to `result`:
+      * linked bases   -> `relationships` rows (INHERITS / IMPLEMENTS), overrides -> OVERRIDES rows
+      * other bases    -> `unresolved_references` rows of type BASE_CLASS (relationships need both endpoints)
+    Scoped to the symbols of the layer: rows whose source is not one of them are never read, changed or deleted.
+    """
+    known = set(known_symbol_ids)
+    stats = HierarchyWriteStats()
+    types = ("INHERITS", "IMPLEMENTS", "OVERRIDES")
+    for b in result.bases:
+        if b.class_symbol_id not in known or (b.resolution.target_symbol_id is not None and b.resolution.target_symbol_id not in known):
+            raise ValueError("a base resolution refers to a symbol outside the layer being resolved")
+    for o in result.overrides:
+        if o.method_id not in known or o.overridden_id not in known:
+            raise ValueError("an override edge refers to a symbol outside the layer being resolved")
+
+    desired: dict[tuple, dict] = {}
+    unresolved: dict[uuid.UUID, list[tuple]] = {}
+    for b in result.bases:
+        r = b.resolution
+        if r.status in LINKED:
+            desired[(b.class_symbol_id, r.target_symbol_id, b.relation)] = dict(
+                resolution=r.status, resolution_method=r.method, evidence=r.evidence, line_number=b.line)
+        else:
+            unresolved.setdefault(b.class_symbol_id, []).append(
+                (b.text[:255], BASE_REFERENCE_TYPE, b.line, _STATUS_TO_REFERENCE[r.status]))
+    for o in result.overrides:
+        desired[(o.method_id, o.overridden_id, "OVERRIDES")] = dict(
+            resolution=o.status, resolution_method=o.method, evidence=o.evidence, line_number=o.line)
+
+    rel = Relationship.__table__
+    ids = sorted(known, key=str)
+    current: dict[tuple, tuple] = {}
+    for part in _chunks(ids):
+        for row in db.execute(select(rel.c.relationship_id, rel.c.source_symbol_id, rel.c.target_symbol_id,
+                                     rel.c.relationship_type, rel.c.resolution, rel.c.resolution_method,
+                                     rel.c.evidence, rel.c.line_number, rel.c.resolver_version).where(
+                rel.c.repo_id == repo_id, rel.c.source_symbol_id.in_(part), rel.c.relationship_type.in_(types))):
+            current[(row.source_symbol_id, row.target_symbol_id, row.relationship_type)] = (
+                row.relationship_id, row.resolution, row.resolution_method, _canon(row.evidence), row.line_number,
+                row.resolver_version)
+
+    to_delete = [v[0] for k, v in current.items() if k not in desired]
+    inserts, updates = [], []
+    for key, want in desired.items():
+        have = current.get(key)
+        if have is None:
+            inserts.append(dict(repo_id=repo_id, source_symbol_id=key[0], target_symbol_id=key[1], relationship_type=key[2],
+                                resolver_version=version, **want))
+        elif have[1:] != (want["resolution"], want["resolution_method"], _canon(want["evidence"]), want["line_number"], version):
+            updates.append(dict(b_id=have[0], v_resolution=want["resolution"], v_method=want["resolution_method"],
+                                v_evidence=want["evidence"], v_line=want["line_number"], v_version=version))
+        else:
+            stats.edges_unchanged += 1
+    for part in _chunks(to_delete):
+        db.execute(delete(rel).where(rel.c.repo_id == repo_id, rel.c.relationship_id.in_(part)))
+    if inserts:
+        db.execute(rel.insert(), inserts)
+    if updates:
+        db.execute(update(rel).where(rel.c.repo_id == repo_id, rel.c.relationship_id == bindparam("b_id")).values(
+            resolution=bindparam("v_resolution"), resolution_method=bindparam("v_method"),
+            evidence=bindparam("v_evidence", type_=rel.c.evidence.type), line_number=bindparam("v_line"),
+            resolver_version=bindparam("v_version")), updates)
+    stats.edges_added, stats.edges_updated, stats.edges_removed = len(inserts), len(updates), len(to_delete)
+
+    # bases that did not link: replace per class when anything differs
+    ur = UnresolvedReference.__table__
+    now: dict[uuid.UUID, list[tuple]] = {}
+    for part in _chunks(ids):
+        for row in db.execute(select(ur.c.source_symbol_id, ur.c.reference_name, ur.c.reference_type, ur.c.line_number,
+                                     ur.c.resolution_status).where(
+                ur.c.repo_id == repo_id, ur.c.source_symbol_id.in_(part), ur.c.reference_type == BASE_REFERENCE_TYPE)):
+            now.setdefault(row.source_symbol_id, []).append((row.reference_name, row.reference_type, row.line_number,
+                                                             row.resolution_status))
+    stale = [c for c in set(now) | set(unresolved) if sorted(now.get(c, []), key=str) != sorted(unresolved.get(c, []), key=str)]
+    for part in _chunks(stale):
+        db.execute(delete(ur).where(ur.c.repo_id == repo_id, ur.c.reference_type == BASE_REFERENCE_TYPE,
+                                    ur.c.source_symbol_id.in_(part)))
+    rows = [dict(repo_id=repo_id, source_symbol_id=c, reference_name=name, reference_type=typ, line_number=line,
+                 resolution_status=status) for c in stale for name, typ, line, status in unresolved.get(c, [])]
+    if rows:
+        db.execute(ur.insert(), rows)
+    stats.bases_recorded = sum(len(v) for v in unresolved.values())
+    return stats

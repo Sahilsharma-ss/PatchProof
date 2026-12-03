@@ -14,7 +14,7 @@ from abc import ABC, abstractmethod
 from typing import ClassVar
 
 from .layer import LayerView
-from .types import Resolution
+from .types import HierarchyResult, Resolution
 
 
 class LanguageResolver(ABC):
@@ -26,6 +26,8 @@ class LanguageResolver(ABC):
     version: ClassVar[int]
     #: True when `resolve_calls` is implemented (the loader then also reads calls and parameters)
     handles_calls: ClassVar[bool] = False
+    #: True when `resolve_hierarchy` is implemented (base classes / interfaces and overrides)
+    handles_hierarchy: ClassVar[bool] = False
 
     def __init__(self, view: LayerView):
         self.view = view
@@ -37,3 +39,7 @@ class LanguageResolver(ABC):
     def resolve_calls(self) -> dict[uuid.UUID, Resolution]:
         """One Resolution per call row of the view, keyed by `call_id`. Optional."""
         return {}
+
+    def resolve_hierarchy(self) -> HierarchyResult:
+        """What every base class / interface reference denotes, and which methods override which. Optional."""
+        return HierarchyResult()
