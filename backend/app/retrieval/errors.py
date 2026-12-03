@@ -53,3 +53,9 @@ class SourceUnavailable(RetrievalError):
 class SourceTooLarge(RetrievalError):
     code = "SOURCE_TOO_LARGE"
     http_status = 413
+
+
+class SourceNotText(RetrievalError):
+    """The file is binary (or in an encoding that cannot be sliced by line)."""
+    code = "SOURCE_NOT_TEXT"
+    http_status = 415

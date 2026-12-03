@@ -174,3 +174,17 @@ def _sync_locked(clone_url: str, dest: Path, *, token: str | None,
          token=None, timeout=GIT_TIMEOUT, cwd=dest)
     _git(["clean", "--quiet", "-ffdx"], token=None, timeout=GIT_TIMEOUT, cwd=dest)
     return head(dest)
+
+
+PIN_NAMESPACE = "refs/patchproof/indexed"
+
+
+def pin_commit(dest: Path, commit_sha: str) -> None:
+    """
+    Keep an indexed commit reachable with a ref of its own. Without it, a force-push upstream plus
+    `fetch --prune` and automatic gc can delete the commit's objects, and the source of an old snapshot
+    could no longer be read. Pins are never removed while a snapshot may reference the commit.
+    """
+    if not re.fullmatch(r"[0-9a-f]{40}", commit_sha or ""):
+        raise GitSyncError("cannot pin an invalid commit id")
+    _git(["update-ref", f"{PIN_NAMESPACE}/{commit_sha}", commit_sha], token=None, timeout=30, cwd=dest)

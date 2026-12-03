@@ -13,7 +13,7 @@ from app.deps import current_user, get_db
 from app.retrieval import RetrievalError, RetrievalService, authorize_repository, begin_read_transaction
 from app.retrieval.schemas import (CallSiteSearch, DirectoryListing, Envelope, FileDetail, FileEntry,
                                    ParseProblem, RawCall, RawImport, RepositorySummary, ScanDetail, ScanSummary,
-                                   SnapshotInfo, SymbolBrief, SymbolDetail, SymbolMatches, SymbolOutline)
+                                   SnapshotInfo, SourceSlice, SymbolBrief, SymbolDetail, SymbolMatches, SymbolOutline, SymbolSource)
 from database.models.user import User
 
 router = APIRouter(prefix="/api/repositories/{repository_id}", tags=["Retrieval"])
@@ -41,8 +41,8 @@ def summary(svc: RetrievalService = Depends(get_retrieval)):
 
 
 @router.get("/snapshot", response_model=Envelope[SnapshotInfo])
-def snapshot(svc: RetrievalService = Depends(get_retrieval)):
-    return svc.get_snapshot_info()
+def snapshot(check_source: bool = Query(False), svc: RetrievalService = Depends(get_retrieval)):
+    return svc.get_snapshot_info(check_source=check_source)
 
 
 @router.get("/scans", response_model=Envelope[list[ScanSummary]])
@@ -130,3 +130,15 @@ def symbol_calls(symbol_id: str, limit: Optional[int] = Query(None), offset: Opt
 def call_sites(name: str = Query(...), path_prefix: Optional[str] = Query(None), limit: Optional[int] = Query(None),
                offset: Optional[int] = Query(None), svc: RetrievalService = Depends(get_retrieval)):
     return svc.find_call_sites_by_name(name, path_prefix=path_prefix, limit=limit, offset=offset)
+
+
+@router.get("/file/source", response_model=Envelope[SourceSlice])
+def file_source(path: str = Query(...), start_line: Optional[int] = Query(None),
+                end_line: Optional[int] = Query(None), svc: RetrievalService = Depends(get_retrieval)):
+    return svc.get_file_source(path, start_line=start_line, end_line=end_line)
+
+
+@router.get("/symbols/{symbol_id}/source", response_model=Envelope[SymbolSource])
+def symbol_source(symbol_id: str, context_lines: Optional[int] = Query(None),
+                  svc: RetrievalService = Depends(get_retrieval)):
+    return svc.get_symbol_source(symbol_id, context_lines=context_lines)

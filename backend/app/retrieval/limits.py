@@ -34,6 +34,7 @@ SOURCE_DEFAULT_BYTES = 256 * 1024        # returned when no range is given
 SOURCE_HARD_BYTES = 1024 * 1024          # never returned in one response
 SOURCE_MAX_BLOB_BYTES = 8 * 1024 * 1024  # larger files are refused without being read
 SOURCE_MAX_LINES = 2_000
+GIT_READ_TIMEOUT_SECONDS = 30
 SYMBOL_SOURCE_MAX_LINES = 500
 SYMBOL_CONTEXT_MAX_LINES = 50
 BINARY_SNIFF_BYTES = 8 * 1024

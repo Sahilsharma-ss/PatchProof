@@ -438,3 +438,34 @@ updated in place on every scan. So a PR overlay must be read against the base it
 - Calls are ordered by file, line, byte column, id (source order). Measured statements, identical for a small and a
   120-function repository: symbol calls 2, file calls 2, imports 2, call-sites 1.
 - Equivalent mutant: deriving `is_relative` from `level > 0` or from a leading `.` coincide for today's extractors.
+
+## R5 implementation notes (source from Git)
+
+Endpoints: `GET /file/source?path&start_line&end_line`, `GET /symbols/{id}/source?context_lines`,
+`GET /snapshot?check_source=true` (opt-in probe). Code: `lines.py`, `git_source.py`, `queries/source.py`.
+
+- **Source of bytes is Git at the indexed commit, never the working directory.** The workspace is hard-reset on
+  every refresh, so it can differ from the indexed commit. Content is read by the stored `files.git_blob_sha`
+  (content-addressed, exact); if that object is gone or was never stored, by `commit:path`.
+- **`integrity`**: `VERIFIED` (the bytes hash to the stored blob id), `MISMATCH` (Git's content at that path
+  differs from what was indexed, e.g. an end-of-line conversion: line numbers may not line up, and the response
+  says so), `UNVERIFIED` (nothing stored to compare with).
+- **Line-granular (S3).** The unit is the whole line; a symbol's source may contain other code on its first or last
+  line; `body_hash` cannot be re-verified from line slices. Text keeps original line terminators.
+- **Line rule matches the extractor:** Python splits on `\r\n|\r|\n`; every other language on `\n` only. U+2028 and
+  similar never split. A file ending in a terminator has no extra empty last line.
+- **Decoding:** the scanner decodes non-UTF-8 files as UTF-8 with replacement. Source does the same and reports
+  `decoding_lossy: true` rather than pretending the text is exact. UTF-16/32 files are refused (`SOURCE_NOT_TEXT`).
+- **Limits:** 2000 lines and 1 MiB of text per response (cut at a line boundary; `truncated`, `lines_omitted`);
+  symbols cap at 500 lines of the symbol itself (context lines are extra, max 50, clamped at file edges);
+  blobs over 8 MiB are refused before reading (413); binary files refused (415).
+- **Explicit failures (S2, S7), HTTP 409 `SOURCE_UNAVAILABLE` with `reason`:** `CLONE_MISSING`, `OBJECT_MISSING`,
+  `SHALLOW_CLONE`, `PATH_NOT_IN_COMMIT`, `LINES_OUT_OF_RANGE`, `NO_LINE_RANGE`, `READ_FAILED`, `INVALID_REFERENCE`.
+  There is no fallback to other content. Metadata endpoints never touch Git; the probe is opt-in and point-in-time.
+- **Retention (S2):** after each successful scan the indexed commit is pinned with
+  `refs/patchproof/indexed/<sha>` so a force-push + `fetch --prune` + gc cannot delete it (tested with a history
+  rewrite and `gc --prune=now`; without the pin the commit is lost, also tested). Pins are never removed.
+  Limitations: pinning is best-effort (failure is logged, ingestion continues); pins accumulate one ref per
+  indexed commit; clones deleted from disk cannot be recovered (re-ingest restores them).
+- **Not done / known:** file source for PR overlays (R-later); git subprocess per request (about 3 calls: probe,
+  size, blob); no caching.
