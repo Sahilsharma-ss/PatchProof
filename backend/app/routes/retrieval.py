@@ -11,9 +11,9 @@ from sqlalchemy.orm import Session
 
 from app.deps import current_user, get_db
 from app.retrieval import RetrievalError, RetrievalService, authorize_repository, begin_read_transaction
-from app.retrieval.schemas import (DirectoryListing, Envelope, FileDetail, FileEntry, ParseProblem,
-                                   RepositorySummary, ScanDetail, ScanSummary, SnapshotInfo, SymbolBrief,
-                                   SymbolDetail, SymbolMatches, SymbolOutline)
+from app.retrieval.schemas import (CallSiteSearch, DirectoryListing, Envelope, FileDetail, FileEntry,
+                                   ParseProblem, RawCall, RawImport, RepositorySummary, ScanDetail, ScanSummary,
+                                   SnapshotInfo, SymbolBrief, SymbolDetail, SymbolMatches, SymbolOutline)
 from database.models.user import User
 
 router = APIRouter(prefix="/api/repositories/{repository_id}", tags=["Retrieval"])
@@ -106,3 +106,27 @@ def symbol_by_name(path: str = Query(...), qualified_name: str = Query(...), lin
 def symbol_detail(symbol_id: str, include: Optional[str] = Query("children"),
                   svc: RetrievalService = Depends(get_retrieval)):
     return svc.get_symbol(symbol_id, include={i for i in (include or "").split(",") if i})
+
+
+@router.get("/file/calls", response_model=Envelope[list[RawCall]])
+def file_calls(path: str = Query(...), limit: Optional[int] = Query(None), offset: Optional[int] = Query(None),
+               svc: RetrievalService = Depends(get_retrieval)):
+    return svc.list_file_calls(path, limit=limit, offset=offset)
+
+
+@router.get("/file/imports", response_model=Envelope[list[RawImport]])
+def file_imports(path: str = Query(...), limit: Optional[int] = Query(None), offset: Optional[int] = Query(None),
+                 svc: RetrievalService = Depends(get_retrieval)):
+    return svc.list_file_imports(path, limit=limit, offset=offset)
+
+
+@router.get("/symbols/{symbol_id}/calls", response_model=Envelope[list[RawCall]])
+def symbol_calls(symbol_id: str, limit: Optional[int] = Query(None), offset: Optional[int] = Query(None),
+                 svc: RetrievalService = Depends(get_retrieval)):
+    return svc.list_symbol_calls(symbol_id, limit=limit, offset=offset)
+
+
+@router.get("/references/call-sites", response_model=Envelope[CallSiteSearch])
+def call_sites(name: str = Query(...), path_prefix: Optional[str] = Query(None), limit: Optional[int] = Query(None),
+               offset: Optional[int] = Query(None), svc: RetrievalService = Depends(get_retrieval)):
+    return svc.find_call_sites_by_name(name, path_prefix=path_prefix, limit=limit, offset=offset)

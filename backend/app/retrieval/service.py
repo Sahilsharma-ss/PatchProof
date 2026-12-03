@@ -16,13 +16,14 @@ from . import limits
 from .access import RepoAccess
 from .errors import SnapshotNotReady
 from .queries import files as q_files
+from .queries import references as q_references
 from .queries import symbols as q_symbols
 from .queries import repository as q_repository
 from .queries import scans as q_scans
 from .queries._common import main_snapshot, snapshot_ref_of
-from .schemas import (DirectoryListing, Envelope, FileDetail, FileEntry, ParseProblem, RepositorySummary,
-                      ScanDetail, ScanSummary, SnapshotInfo, SnapshotRef, SymbolBrief, SymbolDetail, SymbolMatches,
-                      SymbolOutline)
+from .schemas import (CallSiteSearch, DirectoryListing, Envelope, FileDetail, FileEntry, ParseProblem, RawCall,
+                      RawImport, RepositorySummary, ScanDetail, ScanSummary, SnapshotInfo, SnapshotRef, SymbolBrief,
+                      SymbolDetail, SymbolMatches, SymbolOutline)
 from .scope import SnapshotScope, resolve_scope
 
 
@@ -137,3 +138,31 @@ class RetrievalService:
                                       language=language, path_prefix=path_prefix, is_test=is_test,
                                       limit=limit, offset=offset)
         return Envelope[list[SymbolBrief]](snapshot=self.snapshot_ref(), data=rows, page=page)
+
+    # ---------------------------------------------------------------- R4: raw references
+
+    def list_symbol_calls(self, symbol_id: str, *, limit: int | None = None,
+                          offset: int | None = None) -> Envelope[list[RawCall]]:
+        """Raw calls made inside one symbol. Not callees: see RawCall."""
+        limit, offset = limits.validate_page(limit, offset)
+        rows, page = q_references.symbol_calls(self._db, self.scope, symbol_id, limit, offset)
+        return Envelope[list[RawCall]](snapshot=self.snapshot_ref(), data=rows, page=page)
+
+    def list_file_calls(self, path: str, *, limit: int | None = None,
+                        offset: int | None = None) -> Envelope[list[RawCall]]:
+        limit, offset = limits.validate_page(limit, offset)
+        rows, page = q_references.file_calls(self._db, self.scope, path, limit, offset)
+        return Envelope[list[RawCall]](snapshot=self.snapshot_ref(), data=rows, page=page)
+
+    def list_file_imports(self, path: str, *, limit: int | None = None,
+                          offset: int | None = None) -> Envelope[list[RawImport]]:
+        limit, offset = limits.validate_page(limit, offset)
+        rows, page = q_references.file_imports(self._db, self.scope, path, limit, offset)
+        return Envelope[list[RawImport]](snapshot=self.snapshot_ref(), data=rows, page=page)
+
+    def find_call_sites_by_name(self, name: str, *, path_prefix: str | None = None, limit: int | None = None,
+                                offset: int | None = None) -> Envelope[CallSiteSearch]:
+        """Call sites whose called name equals `name`. NAME_ONLY: never claims to know who is called."""
+        limit, offset = limits.validate_page(limit, offset)
+        data, page = q_references.call_sites_by_name(self._db, self.scope, name, path_prefix, limit, offset)
+        return Envelope[CallSiteSearch](snapshot=self.snapshot_ref(), data=data, page=page)

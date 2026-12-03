@@ -293,3 +293,76 @@ class SymbolDetail(SymbolBrief):
 
 
 SymbolNode.model_rebuild()
+
+
+# ----------------------------------------------------------------------------- R4
+
+# A reference counts as resolved only when a resolver stored one of these results AND a target. Matching names never do.
+RESOLVED_STATES = ("EXACT", "INFERRED")
+
+
+class CallFlags(_Model):
+    is_await: bool = False
+    is_constructor: bool = False
+    is_super_call: bool = False
+    is_self_call: bool = False
+    is_method_ref: bool = False
+
+
+class RawCall(_Model):
+    """
+    A call site exactly as the parser extracted it. This is NOT a relationship between two symbols:
+    `called_name` is text, and `resolved` is true only if a resolver stored a result for this very call.
+    """
+    reference_kind: Literal["RAW"] = "RAW"
+    call_id: str
+    called_name: str
+    receiver: Optional[str] = None
+    callee_expr: Optional[str] = None
+    call_kind: Optional[str] = None
+    line: Optional[int] = None
+    column_byte: Optional[int] = None         # 0-based offset in UTF-8 BYTES within the line
+    arguments: list[str] = []
+    arg_count: Optional[int] = None
+    keyword_names: list[str] = []
+    flags: CallFlags
+    source_symbol_id: Optional[str] = None    # null = the call is at file (module) level
+    source_symbol: Optional[str] = None
+    file_path: str
+    resolution: str                           # PENDING, EXACT, INFERRED, AMBIGUOUS, EXTERNAL, UNRESOLVED
+    resolved: bool
+    resolution_method: Optional[str] = None
+    target_symbol_id: Optional[str] = None    # only present when `resolved`
+    candidate_count: Optional[int] = None
+    parse: ParseQuality
+
+
+class RawImport(_Model):
+    reference_kind: Literal["RAW"] = "RAW"
+    import_id: str
+    module: str
+    imported_name: Optional[str] = None
+    alias: Optional[str] = None
+    line: Optional[int] = None
+    is_star: bool = False
+    is_relative: bool = False
+    relative_level: int = 0
+    is_static: bool = False
+    is_conditional: bool = False
+    is_type_checking: bool = False
+    scope: Optional[str] = None
+    resolved_module: Optional[str] = None
+    candidate_modules: list[str] = []
+    file_path: str
+    resolution: str
+    resolved: bool
+    resolution_method: Optional[str] = None
+    parse: ParseQuality
+
+
+class CallSiteSearch(_Model):
+    name: str
+    match_basis: Literal["NAME_ONLY"] = "NAME_ONLY"
+    warning: str = ("These are call sites whose called name equals the query. They are not verified callers of "
+                    "any symbol: a name can refer to different functions in different places.")
+    sites: list[RawCall]

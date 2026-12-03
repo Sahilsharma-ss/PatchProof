@@ -422,3 +422,19 @@ updated in place on every scan. So a PR overlay must be read against the base it
 - Mutation testing note: two mutants are *equivalent* by design and cannot be caught by behaviour: dropping `repo_id` from the
   parameters lookup, and re-scoping the fuzzy page fetch, because UUID primary keys are globally unique and the ids already
   come from a scoped query. Those filters stay as defence in depth.
+
+## R4 (raw references)
+
+- **`resolved` is defined strictly.** A call or import is `resolved: true` only when the database stores a resolver result
+  `EXACT` or `INFERRED` **and** a target. `AMBIGUOUS`, `EXTERNAL`, `UNRESOLVED` and `PENDING` are never resolved, even if a
+  target column is filled; a target id is only returned when `resolved` is true. Today every call and import is `PENDING`.
+  A matching name never sets any of this (tested with two definitions sharing a name and a call to it).
+- **Name-only search is labelled in the payload**, not just the docs: `match_basis: "NAME_ONLY"` and a `warning` string.
+  It matches the exact, case-sensitive called name.
+- **Deviation from the first design: `column_char` is not returned.** Converting a byte column to a character column needs
+  the source line, which means Git. To keep metadata endpoints independent of Git (safeguard S7), calls expose only
+  `column_byte` (UTF-8 bytes, named as such). A client that fetches source can convert; R5 returns the line text it needs.
+- **Bounded output:** at most 50 arguments per call and 200 characters per argument (on top of the extractors' own clipping).
+- Calls are ordered by file, line, byte column, id (source order). Measured statements, identical for a small and a
+  120-function repository: symbol calls 2, file calls 2, imports 2, call-sites 1.
+- Equivalent mutant: deriving `is_relative` from `level > 0` or from a leading `.` coincide for today's extractors.
