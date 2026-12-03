@@ -1,6 +1,6 @@
 import {
   Activity, Bug, Database, FlaskConical, FolderGit2, GitPullRequest, History, LayoutDashboard,
-  Network, Plug, ScanLine, Settings,
+  Network, Plug, ScanLine, Settings, Sigma,
 } from "lucide-react";
 
 // `live` = backed by a real endpoint today; false = planned (page shows the contract it needs).
@@ -25,7 +25,8 @@ export const projectNav = (base) => [
   {
     group: "Repository Intelligence",
     items: [
-      { label: "Knowledge Base", to: `${base}/knowledge-base`, icon: Database, live: false },
+      { label: "Knowledge Base", to: `${base}/knowledge-base`, icon: Database, live: true },
+      { label: "Symbols", to: `${base}/symbols`, icon: Sigma, live: true },
       { label: "Dependency Graph", to: `${base}/dependencies`, icon: Network, live: false },
       { label: "Repository Scans", to: `${base}/scans`, icon: ScanLine, live: true },
       { label: "Versions", to: `${base}/versions`, icon: History, live: true },
@@ -45,5 +46,5 @@ export const SEGMENT_LABELS = {
   dashboard: "Dashboard", projects: "Projects", new: "New project", activity: "Activity",
   settings: "Settings", integrations: "Integrations", profile: "Profile",
   "pull-requests": "Pull Requests", scans: "Scans", reviews: "Review Runs", findings: "Findings",
-  "knowledge-base": "Knowledge Base", dependencies: "Dependency Graph", versions: "Versions",
+  "knowledge-base": "Knowledge Base", symbols: "Symbols", dependencies: "Dependency Graph", versions: "Versions",
 };

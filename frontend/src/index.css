@@ -135,3 +135,12 @@ button:disabled,
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
 }
+
+/* ---------------------------------------------------------- source viewer (highlight.js classes) */
+.src-line:target, .src-line.is-symbol { background: var(--c-info-soft); }
+.hljs-keyword, .hljs-built_in, .hljs-literal { color: var(--c-ai); }
+.hljs-string, .hljs-regexp, .hljs-template-string { color: var(--c-success); }
+.hljs-comment, .hljs-doctag { color: var(--c-subtle); font-style: italic; }
+.hljs-number, .hljs-symbol { color: var(--c-warning); }
+.hljs-title, .hljs-title.function_, .hljs-title.class_ { color: var(--c-info); }
+.hljs-meta, .hljs-attr, .hljs-params { color: var(--c-muted); }

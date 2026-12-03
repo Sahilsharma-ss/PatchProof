@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import { PlannedPage } from "./components/common/PlannedPage";
@@ -16,10 +17,16 @@ import ProjectOverview from "./pages/projects/ProjectOverview";
 import ProjectScans from "./pages/projects/ProjectScans";
 import ProjectSettings from "./pages/projects/ProjectSettings";
 import ProjectVersions from "./pages/projects/ProjectVersions";
+import ProjectScanDetail from "./pages/projects/ProjectScanDetail";
 import About from "./pages/public/About";
 import Docs from "./pages/public/Docs";
 import Landing from "./pages/public/Landing";
 import { ProtectedRoute } from "./routes/ProtectedRoute";
+
+// The explorer pulls in the syntax highlighter, so it loads on demand.
+const KnowledgeBase = lazy(() => import("./pages/knowledge/KnowledgeBase"));
+const Symbols = lazy(() => import("./pages/knowledge/Symbols"));
+const lazyPage = (el) => <Suspense fallback={<p className="text-sm text-muted" aria-busy="true">Loading…</p>}>{el}</Suspense>;
 
 const planned = (key) => <PlannedPage config={PLANNED[key]} />;
 
@@ -55,11 +62,12 @@ export default function App() {
             <Route path="pull-requests" element={planned("pullRequests")} />
             <Route path="pull-requests/:prNumber" element={planned("pullRequest")} />
             <Route path="scans" element={<ProjectScans />} />
-            <Route path="scans/:scanId" element={planned("scan")} />
+            <Route path="scans/:scanId" element={<ProjectScanDetail />} />
             <Route path="reviews" element={planned("reviews")} />
             <Route path="reviews/:reviewId" element={planned("review")} />
             <Route path="findings" element={planned("findings")} />
-            <Route path="knowledge-base" element={planned("knowledgeBase")} />
+            <Route path="knowledge-base" element={lazyPage(<KnowledgeBase />)} />
+            <Route path="symbols" element={lazyPage(<Symbols />)} />
             <Route path="dependencies" element={planned("dependencies")} />
             <Route path="versions" element={<ProjectVersions />} />
             <Route path="settings" element={<ProjectSettings />} />

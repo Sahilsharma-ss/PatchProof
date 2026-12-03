@@ -2,6 +2,9 @@ import { createContext, useContext, useEffect } from "react";
 import { Outlet, useParams } from "react-router-dom";
 import { FolderGit2 } from "lucide-react";
 
+import { useQueryClient } from "@tanstack/react-query";
+
+import { generationOf } from "../../hooks/generation";
 import { useAsync } from "../../hooks/useAsync";
 import { getProject } from "../../services/projectService";
 import { LinkButton } from "../common/Button";
@@ -26,6 +29,15 @@ export function ProjectLayout() {
   );
 
   useCrumbLabel(projectId, project?.repo?.full_name);
+
+  // A new indexed snapshot makes every cached answer about the old one obsolete: drop them.
+  const client = useQueryClient();
+  const generation = generationOf(project?.status);
+  useEffect(() => {
+    client.removeQueries({
+      predicate: (q) => q.queryKey[0] === "retrieval" && q.queryKey[1] === String(projectId) && q.queryKey[2] !== generation,
+    });
+  }, [client, projectId, generation]);
 
   // While the backend is cloning or scanning, every project page stays current.
   const state = project?.status?.state;
