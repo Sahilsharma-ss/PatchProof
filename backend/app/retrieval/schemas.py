@@ -187,3 +187,109 @@ class DirectoryListing(_Model):
     path: str                                # "" is the repository root
     directories: list[DirectoryNode]
     files: list[FileEntry]
+
+
+# ----------------------------------------------------------------------------- R3
+
+
+class SymbolBrief(_Model):
+    symbol_id: str
+    name: str
+    qualified_name: str
+    type: str
+    file_path: str
+    language: Optional[str] = None
+    start_line: Optional[int] = None
+    end_line: Optional[int] = None
+    visibility: Optional[str] = None
+    is_test: bool = False
+    parent_symbol_id: Optional[str] = None
+    parse: ParseQuality                       # quality of the file the symbol came from
+
+
+class SymbolCandidate(SymbolBrief):
+    """A symbol found by (path, qualified_name). The qualified name is NOT unique: see SymbolMatches."""
+    definition_index: int                     # 0 for the first definition of the name in the file, then 1, 2, ...
+    decorated_start_line: Optional[int] = None
+    signature: Optional[str] = None
+    body_hash: Optional[str] = None
+
+
+class SymbolMatches(_Model):
+    path: str
+    qualified_name: str
+    matches: list[SymbolCandidate]
+    ambiguous: bool                           # more than one definition has this name in this file
+
+
+class SymbolNode(SymbolBrief):
+    children: list["SymbolNode"] = []
+
+
+class SymbolOutline(_Model):
+    path: str
+    parse: ParseQuality
+    symbols: list[SymbolBrief] = []           # flat, in source order (empty when `tree` was requested)
+    tree: Optional[list[SymbolNode]] = None
+    returned: int
+    truncated: bool                           # the file has more symbols than the outline limit
+
+
+class ParameterDetail(_Model):
+    position: int
+    name: str
+    type: Optional[str] = None
+    default: Optional[str] = None
+    kind: Optional[str] = None
+    is_optional: bool = False
+
+
+class VariableDetail(_Model):
+    name: str
+    type: Optional[str] = None
+    scope: str
+    line: Optional[int] = None
+    kind: Optional[str] = None
+    is_constant: bool = False
+    is_final: bool = False
+    value: Optional[str] = None
+    defined_in: Optional[str] = None
+
+
+class SymbolMetadata(_Model):
+    """Language-specific facts the extractors recorded, restricted to a documented set of keys."""
+    tags: list[str] = []
+    modifiers: list[str] = []
+    decorators: list[str] = []
+    base_classes: list[str] = []
+    interfaces: list[str] = []
+    type_parameters: list[str] = []
+    raises: list[str] = []
+    handled_exceptions: list[str] = []
+    free_names: list[str] = []
+    free_name_kinds: dict[str, str] = {}
+    free_name_candidates: dict[str, list[str]] = {}
+    accessed_attributes: list[str] = []
+    exported_as: list[str] = []
+
+
+class SymbolDetail(SymbolBrief):
+    signature: Optional[str] = None
+    return_type: Optional[str] = None
+    docstring: Optional[str] = None
+    decorated_start_line: Optional[int] = None
+    definition_index: int
+    complexity: Optional[int] = None
+    body_hash: Optional[str] = None
+    is_public: Optional[bool] = None
+    parameters: list[ParameterDetail]
+    parent: Optional[SymbolBrief] = None
+    children: Optional[list[SymbolBrief]] = None
+    children_truncated: bool = False
+    variables: Optional[list[VariableDetail]] = None
+    variables_truncated: bool = False
+    metadata: SymbolMetadata
+    raw_call_count: int                       # calls made inside this symbol (raw, unresolved references)
+
+
+SymbolNode.model_rebuild()

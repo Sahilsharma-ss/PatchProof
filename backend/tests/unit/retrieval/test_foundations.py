@@ -128,5 +128,31 @@ class TestSchemas(unittest.TestCase):
         self.assertIsNone(dumped["page"]["total"])
 
 
+class TestSymbolHelpers(unittest.TestCase):
+    def test_definition_index_comes_from_the_parser_id_suffix(self):
+        from app.retrieval.queries.symbols import definition_index
+        cases = {"a.py::f": 0, "a.py::f#1": 1, "a.py::f#12": 12, "a.js::Account.#audit": 0,
+                 "a.js::Account.#audit#2": 2, None: 0, "": 0, "weird#": 0}
+        for pid, expected in cases.items():
+            self.assertEqual(definition_index(pid), expected, pid)
+
+    def test_metadata_is_an_allow_list_with_enforced_types(self):
+        from app.retrieval.queries.symbols import metadata_of
+        m = metadata_of({"tags": ["a", 5], "decorators": "not-a-list", "free_name_kinds": {"x": "BUILTIN", 3: 4},
+                         "free_name_candidates": {"y": ["m"], "z": "bad"}, "secret_internal": {"k": 1},
+                         "interfaces": None, "exported_as": ["x"]})
+        self.assertEqual(m.tags, ["a", "5"])
+        self.assertEqual(m.decorators, [])
+        self.assertEqual(m.free_name_kinds, {"x": "BUILTIN", "3": "4"})
+        self.assertEqual(m.free_name_candidates, {"y": ["m"], "z": []})
+        self.assertEqual((m.interfaces, m.exported_as), ([], ["x"]))
+        self.assertFalse(hasattr(m, "secret_internal"))
+
+    def test_metadata_tolerates_missing_or_malformed_extra(self):
+        from app.retrieval.queries.symbols import metadata_of
+        for extra in (None, [], "x", 5, {}):
+            self.assertEqual(metadata_of(extra).tags, [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session
 from app.deps import current_user, get_db
 from app.retrieval import RetrievalError, RetrievalService, authorize_repository, begin_read_transaction
 from app.retrieval.schemas import (DirectoryListing, Envelope, FileDetail, FileEntry, ParseProblem,
-                                   RepositorySummary, ScanDetail, ScanSummary, SnapshotInfo)
+                                   RepositorySummary, ScanDetail, ScanSummary, SnapshotInfo, SymbolBrief,
+                                   SymbolDetail, SymbolMatches, SymbolOutline)
 from database.models.user import User
 
 router = APIRouter(prefix="/api/repositories/{repository_id}", tags=["Retrieval"])
@@ -79,3 +80,29 @@ def files(path_prefix: Optional[str] = Query(None), language: Optional[str] = Qu
 @router.get("/file", response_model=Envelope[FileDetail])
 def file_detail(path: str = Query(...), svc: RetrievalService = Depends(get_retrieval)):
     return svc.get_file(path)
+
+
+@router.get("/file/symbols", response_model=Envelope[SymbolOutline])
+def file_symbols(path: str = Query(...), tree: bool = Query(False), svc: RetrievalService = Depends(get_retrieval)):
+    return svc.list_file_symbols(path, tree=tree)
+
+
+@router.get("/symbols/search", response_model=Envelope[list[SymbolBrief]])
+def symbols_search(q: str = Query(...), mode: str = Query("auto"), type: Optional[str] = Query(None),
+                   language: Optional[str] = Query(None), path_prefix: Optional[str] = Query(None),
+                   is_test: Optional[bool] = Query(None), limit: Optional[int] = Query(None),
+                   offset: Optional[int] = Query(None), svc: RetrievalService = Depends(get_retrieval)):
+    return svc.search_symbols(q, mode=mode, symbol_type=type, language=language, path_prefix=path_prefix,
+                              is_test=is_test, limit=limit, offset=offset)
+
+
+@router.get("/symbols/by-name", response_model=Envelope[SymbolMatches])
+def symbol_by_name(path: str = Query(...), qualified_name: str = Query(...), line: Optional[int] = Query(None),
+                   definition_index: Optional[int] = Query(None), svc: RetrievalService = Depends(get_retrieval)):
+    return svc.get_symbol_by_name(path, qualified_name, line=line, definition_index=definition_index)
+
+
+@router.get("/symbols/{symbol_id}", response_model=Envelope[SymbolDetail])
+def symbol_detail(symbol_id: str, include: Optional[str] = Query("children"),
+                  svc: RetrievalService = Depends(get_retrieval)):
+    return svc.get_symbol(symbol_id, include={i for i in (include or "").split(",") if i})

@@ -67,6 +67,15 @@ def add_file(db, snap: Snapshot, path: str, *, language: str = "python", parse_s
     return f
 
 
+def add_symbol(db, file: File, qualified_name: str, *, symbol_type: str = "FUNCTION", start: int = 1, end: int = 2):
+    from database.models.symbol import Symbol
+    sym = Symbol(repo_id=file.repo_id, file_id=file.file_id, symbol_name=qualified_name.rsplit(".", 1)[-1],
+                 qualified_name=qualified_name, symbol_type=symbol_type, start_line=start, end_line=end)
+    db.add(sym)
+    db.flush()
+    return sym
+
+
 def delete_users(session, user_ids) -> None:
     if user_ids:
         session.execute(delete(User).where(User.user_id.in_(user_ids)))

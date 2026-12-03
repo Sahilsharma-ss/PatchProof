@@ -16,11 +16,13 @@ from . import limits
 from .access import RepoAccess
 from .errors import SnapshotNotReady
 from .queries import files as q_files
+from .queries import symbols as q_symbols
 from .queries import repository as q_repository
 from .queries import scans as q_scans
 from .queries._common import main_snapshot, snapshot_ref_of
 from .schemas import (DirectoryListing, Envelope, FileDetail, FileEntry, ParseProblem, RepositorySummary,
-                      ScanDetail, ScanSummary, SnapshotInfo, SnapshotRef)
+                      ScanDetail, ScanSummary, SnapshotInfo, SnapshotRef, SymbolBrief, SymbolDetail, SymbolMatches,
+                      SymbolOutline)
 from .scope import SnapshotScope, resolve_scope
 
 
@@ -103,3 +105,35 @@ class RetrievalService:
 
     def get_file(self, path: str) -> Envelope[FileDetail]:
         return Envelope[FileDetail](snapshot=self.snapshot_ref(), data=q_files.get_file(self._db, self.scope, path))
+
+    # ---------------------------------------------------------------------------- R3: symbols
+
+    def list_file_symbols(self, path: str, *, tree: bool = False) -> Envelope[SymbolOutline]:
+        """Outline of a file, flat in source order or nested (`tree=True`), bounded by OUTLINE_MAX_SYMBOLS."""
+        return Envelope[SymbolOutline](snapshot=self.snapshot_ref(),
+                                       data=q_symbols.outline(self._db, self.scope, path, tree))
+
+    def get_symbol(self, symbol_id: str, *, include: tuple[str, ...] | set[str] = ("children",)) -> Envelope[SymbolDetail]:
+        return Envelope[SymbolDetail](
+            snapshot=self.snapshot_ref(),
+            data=q_symbols.get_symbol(self._db, self.scope, symbol_id, set(include)))
+
+    def get_symbol_by_name(self, path: str, qualified_name: str, *, line: int | None = None,
+                           definition_index: int | None = None) -> Envelope[SymbolMatches]:
+        """
+        Every definition of `qualified_name` in `path`. A qualified name is not unique (overloads, property
+        setters, conditional redefinitions): when several exist, `ambiguous` is true and all are returned.
+        """
+        return Envelope[SymbolMatches](
+            snapshot=self.snapshot_ref(),
+            data=q_symbols.by_name(self._db, self.scope, path, qualified_name, line, definition_index))
+
+    def search_symbols(self, q: str, *, mode: str = "auto", symbol_type: str | None = None,
+                       language: str | None = None, path_prefix: str | None = None,
+                       is_test: bool | None = None, limit: int | None = None,
+                       offset: int | None = None) -> Envelope[list[SymbolBrief]]:
+        limit, offset = limits.validate_page(limit, offset)
+        rows, page = q_symbols.search(self._db, self.scope, q=q, mode=mode, symbol_type=symbol_type,
+                                      language=language, path_prefix=path_prefix, is_test=is_test,
+                                      limit=limit, offset=offset)
+        return Envelope[list[SymbolBrief]](snapshot=self.snapshot_ref(), data=rows, page=page)
