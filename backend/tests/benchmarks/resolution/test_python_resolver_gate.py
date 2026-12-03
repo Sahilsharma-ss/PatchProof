@@ -25,10 +25,10 @@ def test_import_gate_tier_a():
     assert m.linked_by_status["EXACT"][0] == m.linked_by_status["EXACT"][1]       # EXACT is never wrong
 
 
-# Constructs a planned phase still owes (typed receivers, R5). Until then they must come out UNRESOLVED, never as a
-# guess; when R5 lands its tags leave this set and the gate below tightens by itself. (Classes, R4, are in scope now.)
-DEFERRED_TAGS = {"local_instance", "annotation", "annotation_chain", "instance_attribute", "reassigned", "flow_sensitive",
-                 "return_annotation", "union_type"}
+# Constructs the design deliberately leaves out, labelled with what is true anyway: attributes of instances of EXTERNAL
+# classes and builtins (`items.append` on a `list[...]` annotation, `path.exists()` on `pathlib.Path`, `"a".join`).
+# They must come out UNRESOLVED, never as a guess. Classes (R4) and typed receivers (R5) are in scope.
+DEFERRED_TAGS = {"external_receiver_type"}
 
 
 def deferred(label) -> bool:
