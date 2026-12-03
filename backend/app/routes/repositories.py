@@ -133,10 +133,17 @@ async def clone_repository(
             Path(__file__).resolve().parents[2] / workspace_root
         )
 
+    # repo_directory = (
+    #     workspace_root
+    #     / str(github_user["id"])
+    #     / str(repository_id)
+    # )
+    repo_owner, repo_name = selected_repo["full_name"].split("/", 1)
+
     repo_directory = (
         workspace_root
-        / str(github_user["id"])
-        / str(repository_id)
+        / repo_owner
+        / repo_name
     )
 
     repo_directory.parent.mkdir(
