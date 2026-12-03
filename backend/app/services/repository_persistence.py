@@ -128,6 +128,12 @@ def _clear_file_children(db: Session, repo_id, file_id) -> None:
         Import.repo_id == repo_id,
         Import.file_id == file_id,
     ))
+    # Module-level variables have no symbol, so the cascade does not reach them: delete them by file, otherwise every
+    # re-extraction of a changed file would leave another copy of each of them behind.
+    db.execute(delete(Variable).where(
+        Variable.repo_id == repo_id,
+        Variable.file_id == file_id,
+    ))
     db.execute(delete(Symbol).where(
         Symbol.repo_id == repo_id,
         Symbol.file_id == file_id,

@@ -157,3 +157,21 @@ def test_a_new_javascript_resolver_version_re_resolves_everything(db, make_repo,
     _, out = step_incremental(db, repo, snap, root)
     assert out.resolvers["javascript"].calls_write.changed == count(db, FunctionCall, repo_id=repo)
     assert {v for (v,) in db.execute(select(FunctionCall.resolver_version).where(FunctionCall.repo_id == repo))} == {JavaScriptResolver.version}
+
+
+def test_re_extracting_a_file_does_not_duplicate_its_module_level_variables(db, make_repo, tmp_path):
+    """Module-level variables have no symbol, so deleting symbols did not reach them: a rescan left a second copy."""
+    from sqlalchemy import text
+    files = dict(BASE, **{"consts.js": "export const X = 1;\nexport const Y = 2;\n"})
+    repo, snap, root = project(db, make_repo, tmp_path, files)
+
+    def variables():
+        return db.execute(text("SELECT count(*), count(DISTINCT (file_id, variable_name, line_number)) FROM variables "
+                               "WHERE repo_id = :r"), {"r": repo}).one()
+    total, distinct = variables()
+    assert total == distinct > 0
+    for body in ("export const X = 1;\nexport const Y = 3;\n", "export const X = 1;\nexport const Y = 3;\nexport const Z = 4;\n"):
+        (root / "consts.js").write_text(body)
+        step_incremental(db, repo, snap, root)
+        total, distinct = variables()
+        assert total == distinct

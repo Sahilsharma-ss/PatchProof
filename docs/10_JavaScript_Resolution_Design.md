@@ -85,3 +85,22 @@ double assignment on one line merged by the row mapper.
 * An exports table is only as good as the extractor's export facts (`export_targets`, `exports`).
 * Live data is unchanged: JavaScript repositories in Supabase stay PENDING until rescanned (a rescan writes to Supabase and
   needs explicit approval; it also re-extracts JS/TS files because of parser version 2). No migration is needed.
+
+## 6. Live validation (2026-12-04, with the project owner's approval for ShapesDemo and both CityMatch records)
+
+All three records were rescanned from their local clones (HEAD equal to the indexed commit, clean trees), which also re-extracted
+their JS files (parser version 2). Results are now stored with evidence: ShapesDemo 16 calls (8 exact, 1 inferred, 2 external, 5
+unresolved), 5 imports exact, INHERITS and OVERRIDES edges; each CityMatch record 471 calls (33 exact, 9 inferred, 188 external, 241
+unresolved: untyped receivers, callable values, 16 in the PARTIAL `InfoForm.jsx`) and 87 imports (26 exact, 56 external, 1 inferred,
+4 unresolved). Checked read-only: no PENDING row, evidence on every attempted row, no link without a target, no target in another
+repository, no EXACT in a PARTIAL file, resolver version 2 everywhere, `live_retrieval_check.py` passes, the retrieval service
+returned callers, callees, hierarchy, dependencies and evidence for each repository, and the real payloads rendered in the
+frontend components in a throwaway test (not kept: it embeds repository content).
+
+**A pre-existing persistence defect was found and fixed.** Module-level variables have no symbol, so re-extracting a changed file
+did not delete them: every rescan left another copy (CityMatch 299 and 304 rows for 245 distinct; ClubActivityManager 170 for 166).
+The two CityMatch records first resolved differently (`rebound` instead of `untyped_receiver` for the same code) because of it. The
+cleanup now deletes a file's variables with its other facts (regression test fails without the fix), the resolver ignores a
+declaration stored twice, and the duplicate rows of the three approved repositories were removed (1, 54, 59) before they were
+resolved again; afterwards both CityMatch records are identical. ClubActivityManager still holds 4 duplicate variable rows (not part of
+the approved rescans); they do not change its stored results today.

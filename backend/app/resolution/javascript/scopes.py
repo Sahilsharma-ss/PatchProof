@@ -93,8 +93,12 @@ class Scopes:
             if name:
                 fs.imports.setdefault(name, []).append(imp)
                 bound_lines.add((name, imp.line or 0))
+        seen: set[tuple] = set()
         for v in self.view.variables_by_file.get(f.file_id, ()):
-            if v.symbol_id is None and v.scope in ("GLOBAL", None) and (v.name, v.line or 0) not in bound_lines:
+            key = (v.name, v.line or 0, v.kind, v.value)
+            if v.symbol_id is None and v.scope in ("GLOBAL", None) and (v.name, v.line or 0) not in bound_lines \
+                    and key not in seen:                    # the same declaration stored twice is still one declaration
+                seen.add(key)
                 fs.variables.setdefault(v.name, []).append(v)
         return fs
 
