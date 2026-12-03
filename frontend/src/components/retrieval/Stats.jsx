@@ -53,7 +53,7 @@ export function KnowledgeStats({ counts }) {
 /** Whether Git can currently provide source. Checked only on request: it touches the server's clone. */
 export function SourceAvailability() {
   const [checked, setChecked] = useState(false);
-  const q = useSnapshot(true);
+  const q = useSnapshot(true, checked);          // the probe touches the server's clone: only when asked
   if (!checked) return <Button size="sm" onClick={() => setChecked(true)}>Check source availability</Button>;
   if (q.isPending) return <span className="text-sm text-muted">Checking…</span>;
   if (q.isError) return <span className="text-sm text-danger">{describeError(q.error).title}</span>;

@@ -32,7 +32,7 @@ export function DirectoryNode({ path = "", depth = 0, selected, onSelect, defaul
   if (!dirs.length && !files.length) return <p className="px-2 py-1 text-xs text-subtle" style={pad(depth)}>Empty</p>;
 
   return (
-    <ul role={path === "" ? "tree" : "group"}>
+    <ul role={path === "" ? "tree" : "group"} aria-label={path === "" ? "Repository files" : undefined}>
       {dirs.map((d) => <DirectoryRow key={d.path} dir={d} depth={depth} selected={selected} onSelect={onSelect} />)}
       {files.map((f) => (
         <li key={f.path} role="treeitem" aria-selected={selected === f.path}>
