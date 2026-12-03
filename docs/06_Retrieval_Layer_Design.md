@@ -400,3 +400,25 @@ updated in place on every scan. So a PR overlay must be read against the base it
 - **Tree pages** are two queries: the grouped page of entries, then the file rows for the file entries of that page.
 - Measured: `list_files` 2 statements, `get_directory` 2, `get_file` 2 (including the one-time scope lookup), identical for a
   12-file and a 61-file repository.
+
+## R3 (symbols)
+
+- **Search semantics.** Modes: `auto` (default: substring on name or qualified name, ranked exact name, prefix, substring),
+  `exact` (case-sensitive, name or qualified name), `prefix` and `substring` (case-insensitive), `fuzzy` (trigram similarity
+  on the *name* only), `text` (full-text over name, qualified name, signature and docstring; identifiers are not split, so
+  `searchPlaces` is not found by `search`; use substring). Ties break by qualified name, file path, line, id.
+- **Fuzzy is bounded:** query 3-100 characters, similarity threshold 0.3 set per request (`set_config`, local to the
+  transaction), at most the best 1 000 candidates (so `offset + limit` above that is refused), index-assisted `%` operator,
+  request timeout. No embeddings. The existing trigram indexes are not scoped by repository; at large multi-tenant scale a
+  composite `(repo_id, name)` index (`btree_gin`) is the fix, which is a schema change deferred to R6.
+- **By-name lookup returns all definitions.** `(path, qualified_name)` is not unique (property getter/setter, conditional
+  redefinitions, overloads): `ambiguous` is true and every match is returned with `definition_index`, `start_line`,
+  `signature` and `body_hash`. `line` / `definition_index` narrow it; `ambiguous` still reports that the name was shared.
+  `definition_index` comes from the parser id suffix (`#N`), which is unique **within a snapshot** only.
+- **Detail** is bounded (children 200, variables 500, variable values 200 characters) and reports truncation. `metadata`
+  exposes an allow-list of extractor keys with enforced types, never raw `extra`.
+- **Outline** is capped at 2 000 symbols per file with `truncated`; in tree form, symbols whose parent was cut become roots.
+- Measured statements (identical for a small and a 150-function repository): search 1, fuzzy 3, outline 2, detail 5, by-name 1.
+- Mutation testing note: two mutants are *equivalent* by design and cannot be caught by behaviour: dropping `repo_id` from the
+  parameters lookup, and re-scoping the fuzzy page fetch, because UUID primary keys are globally unique and the ids already
+  come from a scoped query. Those filters stay as defence in depth.

@@ -14,6 +14,13 @@ MIN_FUZZY_LENGTH = 3
 FUZZY_SIMILARITY_THRESHOLD = 0.3
 FUZZY_CANDIDATE_CAP = 1_000
 
+# Symbol views.
+OUTLINE_MAX_SYMBOLS = 2_000
+DETAIL_MAX_CHILDREN = 200
+DETAIL_MAX_VARIABLES = 500
+VARIABLE_VALUE_MAX_CHARS = 200
+SEARCH_MODES = ("auto", "exact", "prefix", "substring", "fuzzy", "text")
+
 # Per-request database time limit.
 STATEMENT_TIMEOUT_MS = 5_000
 
