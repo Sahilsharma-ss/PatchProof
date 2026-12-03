@@ -81,6 +81,7 @@ def test_orchestration_runs_every_registered_resolver_for_the_languages_present(
     assert set(stats.resolvers) == {"python", "toy"}
     toy = stats.resolvers["toy"]
     assert toy.languages == ("toy",) and toy.files == 5 and sum(toy.calls.values()) == 6
+    assert dict(toy.bases) == {} and toy.overrides == 0                 # the hierarchy hook is optional
     assert dict(toy.call_reasons) == {"name_not_found": 1, "toy_duplicate": 1, "multiple_providers": 1}   # its own reason code
     py = stats.resolvers["python"]
     assert sum(py.imports.values()) == 2 and dict(py.calls) == {"EXACT": 1}      # python resolves its own `util()` call

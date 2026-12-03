@@ -17,7 +17,7 @@ from database.models import Scan
 
 from .loader import load_layer, snapshot_languages
 from .registry import resolvers_for
-from .sink import WriteStats, write_call_results, write_import_results
+from .sink import HierarchyWriteStats, WriteStats, write_call_results, write_hierarchy, write_import_results
 
 
 @dataclass
@@ -33,13 +33,18 @@ class ResolverStats:
     call_reasons: Counter = field(default_factory=Counter)
     imports_write: WriteStats = field(default_factory=WriteStats)
     calls_write: WriteStats = field(default_factory=WriteStats)
+    bases: Counter = field(default_factory=Counter)             # status of each base-class reference
+    overrides: int = 0
+    hierarchy_write: HierarchyWriteStats = field(default_factory=HierarchyWriteStats)
 
     def as_json(self) -> dict:
         return {"languages": list(self.languages), "resolver_version": self.version, "files": self.files,
                 "files_incomplete": self.files_incomplete, "imports": dict(self.imports),
                 "import_reasons": dict(self.import_reasons), "calls": dict(self.calls),
-                "call_reasons": dict(self.call_reasons),
-                "rows_written": {"imports": self.imports_write.changed, "calls": self.calls_write.changed}}
+                "call_reasons": dict(self.call_reasons), "bases": dict(self.bases), "overrides": self.overrides,
+                "rows_written": {"imports": self.imports_write.changed, "calls": self.calls_write.changed,
+                                 "hierarchy_edges": self.hierarchy_write.edges_added + self.hierarchy_write.edges_updated
+                                 + self.hierarchy_write.edges_removed}}
 
 
 @dataclass
@@ -82,6 +87,12 @@ def resolve_snapshot(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID, *,
                 if r.reason:
                     st.call_reasons[r.reason] += 1
             st.calls_write = write_call_results(db, repo_id, view.calls.keys(), calls, version=cls.version)
+        if cls.handles_hierarchy:
+            hierarchy = resolver.resolve_hierarchy()
+            for b in hierarchy.bases:
+                st.bases[b.resolution.status] += 1
+            st.overrides = len(hierarchy.overrides)
+            st.hierarchy_write = write_hierarchy(db, repo_id, view.symbols.keys(), hierarchy, version=cls.version)
         out.resolvers[cls.name] = st
 
     if scan_id is not None:

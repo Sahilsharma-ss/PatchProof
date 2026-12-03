@@ -4,10 +4,12 @@ syntax followed by `=>` (Python `#=>`, a C-like language `//=>`); it comes from 
 
     call:    load()  #=> load | internal a.py::load exact | tags=a,b
     import:  from a import load  #=> import a:load | internal a.py::load exact
+    base:    class D(B, C):  #=> base B | internal a.py::B exact ;; base C | external stdlib collections.OrderedDict
     several: f(); g()  #=> f | ... ;; g | ...
 
 Grammar:  <subject> | <verdict> [| tags=t1,t2] [| gap=E1]
-  subject   call: the callee expression text;  import: `import <module>[:<name>]` (relative modules keep their dots)
+  subject   call: the callee expression text;  import: `import <module>[:<name>]` (relative modules keep their dots);
+            base: `base <text>` on the line of the class statement, text exactly as written in the base list
   verdict   internal <path>[::<qualname>][@<line>] <exact|inferred>
             external <builtin|stdlib|third_party> [<dotted path>]
             ambiguous <target>, <target>, ...
@@ -91,6 +93,8 @@ def _parse_entry(fixture: str, path: str, line: int, entry: str, seen: dict) -> 
 
     if subject.startswith("import "):
         ref_kind, key = "import", subject[len("import "):].strip()
+    elif subject.startswith("base "):
+        ref_kind, key = "base", subject[len("base "):].strip()
     else:
         ref_kind, key = "call", subject
 

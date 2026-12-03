@@ -17,12 +17,12 @@ class Base:
         return cls()  #=> cls | internal classes.py::Base inferred | tags=cls_constructor
 
 
-class Mid(Base):
+class Mid(Base):  #=> base Base | internal classes.py::Base exact
     def step(self):
         return super().step()  #=> super().step | internal classes.py::Base.step inferred | tags=super ;; super | external builtin super
 
 
-class Leaf(Mid):
+class Leaf(Mid):  #=> base Mid | internal classes.py::Mid exact
     def go(self):
         self.run()  #=> self.run | internal classes.py::Base.run inferred | tags=inherited_method
         self.step()  #=> self.step | internal classes.py::Mid.step inferred | tags=inherited_method
@@ -35,22 +35,22 @@ class A:
         return 1
 
 
-class B(A):
+class B(A):  #=> base A | internal classes.py::A exact
     def f(self):
         return 2
 
 
-class C(A):
+class C(A):  #=> base A | internal classes.py::A exact
     def f(self):
         return 3
 
 
-class D(B, C):
+class D(B, C):  #=> base B | internal classes.py::B exact ;; base C | internal classes.py::C exact
     def g(self):
         return self.f()  #=> self.f | internal classes.py::B.f inferred | tags=c3_mro
 
 
-class MyErr(Exception):
+class MyErr(Exception):  #=> base Exception | external builtin Exception
     def describe(self):
         self.helper()  #=> self.helper | internal classes.py::MyErr.helper inferred | tags=self_method
         return self.with_traceback(None)  #=> self.with_traceback | unresolvable external_base
@@ -59,7 +59,7 @@ class MyErr(Exception):
         return 1
 
 
-class Store(OrderedDict):
+class Store(OrderedDict):  #=> base OrderedDict | external stdlib collections.OrderedDict
     def put(self, k, v):
         self.move_to_end(k)  #=> self.move_to_end | unresolvable external_base
         self.fire(k)  #=> self.fire | internal classes.py::Store.fire inferred | tags=self_method
@@ -73,7 +73,7 @@ class Animal:
         self.name = name
 
 
-class Dog(Animal):
+class Dog(Animal):  #=> base Animal | internal classes.py::Animal exact
     pass
 
 

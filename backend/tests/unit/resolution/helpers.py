@@ -16,6 +16,8 @@ class World:
         self.resolver = PythonResolver(self.view)
         self.results = self.resolver.resolve_imports()
         self.call_results = self.resolver.resolve_calls()
+        self.hierarchy = self.resolver.resolve_hierarchy()
+        self.classes = self.resolver.calls.classes
 
     def imp(self, path: str, module: str, name: str | None = None, nth: int = 0):
         """The Resolution of the nth import row of `path` with this module (and imported name)."""
@@ -29,6 +31,25 @@ class World:
         sites = sorted((sid for sid in self.facts.call_ids if sid[0] == path and sid[3] == expr
                         and (line is None or sid[1] == line)), key=lambda sid: (sid[1], sid[4]))
         return self.call_results[self.facts.call_ids[sites[nth]]]
+
+    def qn(self, symbol_id):
+        s = self.view.symbols[symbol_id]
+        return (self.view.path_of(s.file_id), s.qualified_name)
+
+    def klass(self, path: str, qualname: str):
+        return next(s for s in self.view.symbols.values() if s.qualified_name == qualname and self.view.path_of(s.file_id) == path)
+
+    def mro(self, path: str, qualname: str):
+        m = self.classes.mro(self.klass(path, qualname))
+        return [n.qualname for n in m.nodes], m.state
+
+    def base(self, path: str, qualname: str, index: int = 0):
+        """The Resolution of one base-class reference of a class."""
+        cid = self.klass(path, qualname).symbol_id
+        return next(b.resolution for b in self.hierarchy.bases if b.class_symbol_id == cid and b.index == index)
+
+    def overrides(self) -> set:
+        return {(self.qn(o.method_id)[1], self.qn(o.overridden_id)[1]) for o in self.hierarchy.overrides}
 
     def sym(self, r):
         """(path, qualified_name) of a resolved call's target."""
