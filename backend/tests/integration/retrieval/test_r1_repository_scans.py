@@ -2,34 +2,12 @@
 import uuid
 
 import pytest
-from sqlalchemy import event
 
 from app.retrieval import (InvalidArgument, NotFound, RetrievalService, SnapshotNotReady, authorize_repository,
                            read_transaction)
 from database.models.snapshot import Scan, Snapshot
-from tests.integration.retrieval.helpers import (add_file, add_main_snapshot, add_pr_snapshot, add_repo, ingest_repo,
-                                                 link, uniq)
-
-
-def service(db, user_id, ingested):
-    return RetrievalService(db, authorize_repository(db, user_id, ingested.github_repo_id))
-
-
-class StatementCounter:
-    """Counts SQL statements issued on an engine while active."""
-
-    def __init__(self, engine):
-        self.engine, self.count = engine, 0
-
-    def __enter__(self):
-        event.listen(self.engine, "before_cursor_execute", self._hit)
-        return self
-
-    def __exit__(self, *exc):
-        event.remove(self.engine, "before_cursor_execute", self._hit)
-
-    def _hit(self, *args, **kwargs):
-        self.count += 1
+from tests.integration.retrieval.helpers import (StatementCounter, add_file, add_main_snapshot, add_pr_snapshot,
+                                                 add_repo, ingest_repo, link, service, uniq, url)
 
 
 # --------------------------------------------------------------------- summary
@@ -267,29 +245,6 @@ def test_summary_and_scans_use_a_constant_number_of_queries(db, engine, real, tm
 
 
 # ---------------------------------------------------------------------------- HTTP
-
-@pytest.fixture()
-def client(real):
-    from fastapi.testclient import TestClient
-    from app.main import app
-    from app.services import session_store
-    from database.connection import SessionLocal
-    from database.models.user import User
-
-    def login(user_id):
-        with SessionLocal() as s:
-            token = session_store.create_session(s, s.get(User, user_id))
-            s.commit()
-        c = TestClient(app)
-        c.cookies.set("patchproof_session", token)
-        return c
-
-    return type("C", (), {"alice": login(real.alice), "bob": login(real.bob), "anon": TestClient(app)})
-
-
-def url(ingested, tail):
-    return f"/api/repositories/{ingested.github_repo_id}/{tail}"
-
 
 def test_http_requires_login(client, real):
     for tail in ("summary", "snapshot", "scans", f"scans/{uuid.uuid4()}", "parse-problems"):

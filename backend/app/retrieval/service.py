@@ -15,11 +15,12 @@ from sqlalchemy.orm import Session
 from . import limits
 from .access import RepoAccess
 from .errors import SnapshotNotReady
+from .queries import files as q_files
 from .queries import repository as q_repository
 from .queries import scans as q_scans
 from .queries._common import main_snapshot, snapshot_ref_of
-from .schemas import (Envelope, ParseProblem, RepositorySummary, ScanDetail, ScanSummary, SnapshotInfo,
-                      SnapshotRef)
+from .schemas import (DirectoryListing, Envelope, FileDetail, FileEntry, ParseProblem, RepositorySummary,
+                      ScanDetail, ScanSummary, SnapshotInfo, SnapshotRef)
 from .scope import SnapshotScope, resolve_scope
 
 
@@ -81,3 +82,24 @@ class RetrievalService:
         limit, offset = limits.validate_page(limit, offset)
         rows, page = q_scans.list_parse_problems(self._db, self.scope, status, limit, offset)
         return Envelope[list[ParseProblem]](snapshot=self.snapshot_ref(), data=rows, page=page)
+
+    # ------------------------------------------------------------------ R2: files
+
+    def list_files(self, *, path_prefix: str | None = None, language: str | None = None,
+                   parse_status: str | None = None, is_test: bool | None = None, q: str | None = None,
+                   limit: int | None = None, offset: int | None = None) -> Envelope[list[FileEntry]]:
+        limit, offset = limits.validate_page(limit, offset)
+        rows, page = q_files.list_files(self._db, self.scope, path_prefix=path_prefix, language=language,
+                                        parse_status=parse_status, is_test=is_test, q=q,
+                                        limit=limit, offset=offset)
+        return Envelope[list[FileEntry]](snapshot=self.snapshot_ref(), data=rows, page=page)
+
+    def get_directory(self, path: str | None = None, *, limit: int | None = None,
+                      offset: int | None = None) -> Envelope[DirectoryListing]:
+        """One level of the tree below `path` ('' / None = repository root)."""
+        limit, offset = limits.validate_page(limit, offset)
+        listing, page = q_files.get_directory(self._db, self.scope, path, limit, offset)
+        return Envelope[DirectoryListing](snapshot=self.snapshot_ref(), data=listing, page=page)
+
+    def get_file(self, path: str) -> Envelope[FileDetail]:
+        return Envelope[FileDetail](snapshot=self.snapshot_ref(), data=q_files.get_file(self._db, self.scope, path))
