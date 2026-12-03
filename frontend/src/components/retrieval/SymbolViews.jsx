@@ -10,7 +10,7 @@ export function TypeBadge({ type }) {
 /** Nested outline of a file (`SymbolNode[]`). Selecting a symbol calls onSelect(symbol). */
 export function SymbolTree({ nodes, selectedId, onSelect, depth = 0 }) {
   return (
-    <ul role={depth === 0 ? "tree" : "group"}>
+    <ul role={depth === 0 ? "tree" : "group"} aria-label={depth === 0 ? "Symbol outline" : undefined}>
       {nodes.map((n) => <SymbolTreeItem key={n.symbol_id} node={n} depth={depth} selectedId={selectedId} onSelect={onSelect} />)}
     </ul>
   );

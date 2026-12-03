@@ -36,8 +36,8 @@ function useRetrieval(name, args, fn, { needsReady = true, enabled = true, ...op
 
 // ---------------------------------------------------------------- repository level (work before READY)
 export const useSummary = () => useRetrieval("summary", [], (id, s) => api.getSummary(id, s), { needsReady: false });
-export const useSnapshot = (checkSource = false) =>
-  useRetrieval("snapshot", [checkSource], (id, s) => api.getSnapshot(id, { checkSource }, s), { needsReady: false });
+export const useSnapshot = (checkSource = false, enabled = true) =>
+  useRetrieval("snapshot", [checkSource], (id, s) => api.getSnapshot(id, { checkSource }, s), { needsReady: false, enabled });
 export const useScans = (params) =>
   useRetrieval("scans", [params], (id, s) => api.listScans(id, params, s), { needsReady: false, placeholderData: keepPreviousData });
 export const useScan = (scanId) =>
