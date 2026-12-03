@@ -381,3 +381,22 @@ updated in place on every scan. So a PR overlay must be read against the base it
   checked at request time and not transactional. Source endpoints return database facts (path, commit, blob) together
   with a separate source result or a `SOURCE_UNAVAILABLE` error.
 - The commit used for reading comes from the same transaction as the rows, so rows and requested commit always agree.
+
+---
+
+# Implementation notes (kept current as phases land)
+
+## R2 (files, tree, file metadata)
+
+- **Ordering follows the database collation.** Files and directory entries are ordered by path / name using the
+  database's default collation, which keeps the existing path index usable. The order is stable and repeatable for
+  a given database, but it is **not identical across platforms** (for example `src/util_old/x.py` sorts before
+  `src/util/deep/y.py` under some collations). Pagination is consistent within a database. A byte-order guarantee
+  (`COLLATE "C"`) would need an extra index and is a schema change: deferred to R6 for a decision.
+- **Directory boundaries.** `path_prefix=src` and `tree?path=src` match `src/...` and never `src2/...` or `src_old/...`.
+- **LIKE safety.** Prefixes and the substring filter are escaped, so `%` and `_` in input or in directory names match literally.
+- **A directory exists only if a file is below it.** An empty or missing directory returns `NOT_FOUND`; the root of an empty
+  repository returns an empty listing.
+- **Tree pages** are two queries: the grouped page of entries, then the file rows for the file entries of that page.
+- Measured: `list_files` 2 statements, `get_directory` 2, `get_file` 2 (including the one-time scope lookup), identical for a
+  12-file and a 61-file repository.

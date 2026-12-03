@@ -78,3 +78,23 @@ def real(db, engine, workspace_root, tmp_path):
     cleanup = Session(engine)
     delete_users(cleanup, made_users)
     cleanup.close()
+
+
+@pytest.fixture()
+def client(real):
+    """HTTP clients: alice and bob (logged in with real DB sessions) and an anonymous one."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.services import session_store
+    from database.connection import SessionLocal
+    from database.models.user import User
+
+    def login(user_id):
+        with SessionLocal() as s:
+            token = session_store.create_session(s, s.get(User, user_id))
+            s.commit()
+        c = TestClient(app)
+        c.cookies.set("patchproof_session", token)
+        return c
+
+    return type("C", (), {"alice": login(real.alice), "bob": login(real.bob), "anon": TestClient(app)})

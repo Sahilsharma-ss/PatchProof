@@ -11,8 +11,8 @@ from sqlalchemy.orm import Session
 
 from app.deps import current_user, get_db
 from app.retrieval import RetrievalError, RetrievalService, authorize_repository, begin_read_transaction
-from app.retrieval.schemas import (Envelope, ParseProblem, RepositorySummary, ScanDetail, ScanSummary,
-                                   SnapshotInfo)
+from app.retrieval.schemas import (DirectoryListing, Envelope, FileDetail, FileEntry, ParseProblem,
+                                   RepositorySummary, ScanDetail, ScanSummary, SnapshotInfo)
 from database.models.user import User
 
 router = APIRouter(prefix="/api/repositories/{repository_id}", tags=["Retrieval"])
@@ -59,3 +59,23 @@ def scan_detail(scan_id: str, svc: RetrievalService = Depends(get_retrieval)):
 def parse_problems(status: Optional[str] = Query(None), limit: Optional[int] = Query(None),
                    offset: Optional[int] = Query(None), svc: RetrievalService = Depends(get_retrieval)):
     return svc.list_parse_problems(status=status, limit=limit, offset=offset)
+
+
+@router.get("/tree", response_model=Envelope[DirectoryListing])
+def tree(path: Optional[str] = Query(None), limit: Optional[int] = Query(None),
+         offset: Optional[int] = Query(None), svc: RetrievalService = Depends(get_retrieval)):
+    return svc.get_directory(path, limit=limit, offset=offset)
+
+
+@router.get("/files", response_model=Envelope[list[FileEntry]])
+def files(path_prefix: Optional[str] = Query(None), language: Optional[str] = Query(None),
+          parse_status: Optional[str] = Query(None), is_test: Optional[bool] = Query(None),
+          q: Optional[str] = Query(None), limit: Optional[int] = Query(None),
+          offset: Optional[int] = Query(None), svc: RetrievalService = Depends(get_retrieval)):
+    return svc.list_files(path_prefix=path_prefix, language=language, parse_status=parse_status,
+                          is_test=is_test, q=q, limit=limit, offset=offset)
+
+
+@router.get("/file", response_model=Envelope[FileDetail])
+def file_detail(path: str = Query(...), svc: RetrievalService = Depends(get_retrieval)):
+    return svc.get_file(path)

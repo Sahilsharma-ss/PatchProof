@@ -146,3 +146,44 @@ class SnapshotInfo(_Model):
     ready_at: Optional[datetime] = None
     last_scan: Optional[ScanSummary] = None
     source: SourceProbe
+
+
+# ----------------------------------------------------------------------------- R2
+
+
+class FileEntry(_Model):
+    path: str
+    name: str
+    extension: Optional[str] = None
+    language: Optional[str] = None
+    size_bytes: Optional[int] = None
+    line_count: Optional[int] = None
+    is_test: bool
+    module_name: Optional[str] = None
+    package_name: Optional[str] = None
+    blob_sha: Optional[str] = None           # git id of the indexed content (used to verify source later)
+    parse: ParseQuality
+
+
+class FileDetail(FileEntry):
+    exports: list[str] = []
+    export_targets: dict[str, str] = {}
+    directives: list[str] = []
+    encoding: Optional[str] = None
+    module_docstring: Optional[str] = None
+    has_main: bool = False
+    symbol_count: int
+    import_count: int
+    call_count: int
+
+
+class DirectoryNode(_Model):
+    name: str
+    path: str
+    file_count: int                          # files below this directory, at any depth
+
+
+class DirectoryListing(_Model):
+    path: str                                # "" is the repository root
+    directories: list[DirectoryNode]
+    files: list[FileEntry]

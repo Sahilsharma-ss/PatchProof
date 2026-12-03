@@ -180,3 +180,34 @@ ALPHA_TREE = {
 
 # Same file name as ALPHA's, different content (for cross-repository isolation tests).
 BETA_TREE = {"pricing.py": "def other_function():\n    return 0\n"}
+
+
+# ----------------------------------------------------------------------- shared test support
+
+from sqlalchemy import event  # noqa: E402
+
+
+class StatementCounter:
+    """Counts SQL statements issued on an engine while active."""
+
+    def __init__(self, engine):
+        self.engine, self.count = engine, 0
+
+    def __enter__(self):
+        event.listen(self.engine, "before_cursor_execute", self._hit)
+        return self
+
+    def __exit__(self, *exc):
+        event.remove(self.engine, "before_cursor_execute", self._hit)
+
+    def _hit(self, *args, **kwargs):
+        self.count += 1
+
+
+def service(db, user_id, ingested):
+    from app.retrieval import RetrievalService, authorize_repository
+    return RetrievalService(db, authorize_repository(db, user_id, ingested.github_repo_id))
+
+
+def url(ingested, tail: str) -> str:
+    return f"/api/repositories/{ingested.github_repo_id}/{tail}"
