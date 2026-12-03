@@ -100,6 +100,11 @@ def _ingest(repo_id, token: str | None, workspace: Path | None) -> None:
                                message=f"clone/update failed: {exc}")
         return
 
+    try:
+        git_workspace.pin_commit(dest, sha)         # keep the indexed commit readable after upstream rewrites
+    except git_workspace.GitSyncError as exc:
+        logger.warning("Could not pin %s in %s: %s", sha[:8], full_name, exc)
+
     with SessionLocal() as db:
         repo = db.get(Repository, repo_id)
         repo.last_fetched_at = func.now()

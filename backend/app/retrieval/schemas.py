@@ -366,3 +366,44 @@ class CallSiteSearch(_Model):
     warning: str = ("These are call sites whose called name equals the query. They are not verified callers of "
                     "any symbol: a name can refer to different functions in different places.")
     sites: list[RawCall]
+
+
+# ----------------------------------------------------------------------------- R5
+
+
+class SourceSlice(_Model):
+    """
+    A range of whole lines of one file as stored in Git at the indexed commit.
+
+    LINE-GRANULAR: the unit is the line. Symbols carry line numbers only (no byte offsets), so a symbol's
+    source is the whole of its lines, which may include other code sharing a line (`a(); b()`), and
+    `body_hash` cannot be re-verified from it. `text` keeps the original line terminators.
+    """
+    line_granular: bool = True
+    path: str
+    language: Optional[str] = None
+    commit_sha: str
+    blob_sha: str                              # id of the content actually returned
+    integrity: Literal["VERIFIED", "MISMATCH", "UNVERIFIED"]
+    encoding: str                              # codec used to decode
+    decoding_lossy: bool = False               # some bytes were not valid in that codec and became U+FFFD
+    line_rule: Literal["python", "lf"]         # how lines were split (same rule as the extractor)
+    requested_start_line: int
+    requested_end_line: Optional[int] = None
+    start_line: int                            # returned range, 1-based inclusive
+    end_line: int
+    total_lines: int
+    truncated: bool                            # the request was cut by a limit
+    lines_omitted: int                         # requested lines not returned because of a limit
+    text: str
+    parse: Optional[ParseQuality] = None
+
+
+class SymbolSource(SourceSlice):
+    symbol_id: str
+    qualified_name: str
+    symbol_type: str
+    symbol_start_line: int                     # the symbol's own range (decorators included when known)
+    symbol_end_line: int
+    context_before: int                        # extra lines returned before / after the symbol
+    context_after: int

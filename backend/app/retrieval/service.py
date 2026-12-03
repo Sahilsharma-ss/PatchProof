@@ -19,17 +19,21 @@ from .queries import files as q_files
 from .queries import references as q_references
 from .queries import symbols as q_symbols
 from .queries import repository as q_repository
+from .queries import source as q_source
 from .queries import scans as q_scans
 from .queries._common import main_snapshot, snapshot_ref_of
 from .schemas import (CallSiteSearch, DirectoryListing, Envelope, FileDetail, FileEntry, ParseProblem, RawCall,
-                      RawImport, RepositorySummary, ScanDetail, ScanSummary, SnapshotInfo, SnapshotRef, SymbolBrief,
-                      SymbolDetail, SymbolMatches, SymbolOutline)
+                      RawImport, RepositorySummary, ScanDetail, ScanSummary, SnapshotInfo, SnapshotRef, SourceProbe, SourceSlice,
+                      SymbolBrief, SymbolDetail, SymbolMatches, SymbolOutline, SymbolSource)
+from .git_source import GitSourceReader
 from .scope import SnapshotScope, resolve_scope
 
 
 class RetrievalService:
-    def __init__(self, db: Session, access: RepoAccess, scope: SnapshotScope | None = None):
+    def __init__(self, db: Session, access: RepoAccess, scope: SnapshotScope | None = None, *,
+                 source_reader: GitSourceReader | None = None):
         access.assert_issued()
+        self._reader_override = source_reader
         if scope is not None:
             scope.assert_issued_for(access)
         self._db = db
@@ -63,10 +67,19 @@ class RetrievalService:
         data = q_repository.repository_summary(self._db, self._access)
         return Envelope[RepositorySummary](snapshot=self._any_snapshot_ref(), data=data)
 
-    def get_snapshot_info(self) -> Envelope[SnapshotInfo]:
+    def get_snapshot_info(self, *, check_source: bool = False) -> Envelope[SnapshotInfo]:
+        """`check_source=True` adds a point-in-time probe of the Git clone; by default Git is never touched."""
         data = q_repository.snapshot_info(self._db, self._access)
         if data is None:
             raise SnapshotNotReady("NOT_STARTED")
+        if check_source:
+            snap = main_snapshot(self._db, self._access)
+            if snap.status == "READY":
+                ok, reason = self._reader().probe(snap.commit_sha)
+                data = data.model_copy(update={"source": SourceProbe(checked=True, available=ok, reason=reason)})
+            else:
+                data = data.model_copy(update={"source": SourceProbe(checked=True, available=False,
+                                                                     reason="SNAPSHOT_NOT_READY")})
         return Envelope[SnapshotInfo](snapshot=self._any_snapshot_ref(), data=data)
 
     def list_scans(self, *, limit: int | None = None, offset: int | None = None,
@@ -166,3 +179,22 @@ class RetrievalService:
         limit, offset = limits.validate_page(limit, offset)
         data, page = q_references.call_sites_by_name(self._db, self.scope, name, path_prefix, limit, offset)
         return Envelope[CallSiteSearch](snapshot=self.snapshot_ref(), data=data, page=page)
+
+    # -------------------------------------------------------------------------- R5: source (from Git)
+
+    def _reader(self) -> GitSourceReader:
+        if self._reader_override is not None:
+            return self._reader_override
+        from app.services import git_workspace
+        return GitSourceReader(git_workspace.repo_path(self._access.full_name))
+
+    def get_file_source(self, path: str, *, start_line: int | None = None,
+                        end_line: int | None = None) -> Envelope[SourceSlice]:
+        """Whole lines of a file at the indexed commit (line-granular). Reads Git, not the working directory."""
+        data = q_source.file_source(self._db, self.scope, self._reader(), path, start_line, end_line)
+        return Envelope[SourceSlice](snapshot=self.snapshot_ref(), data=data)
+
+    def get_symbol_source(self, symbol_id: str, *, context_lines: int | None = None) -> Envelope[SymbolSource]:
+        """The lines of one symbol (decorators included) with optional context. Line-granular, see SourceSlice."""
+        data = q_source.symbol_source(self._db, self.scope, self._reader(), symbol_id, context_lines)
+        return Envelope[SymbolSource](snapshot=self.snapshot_ref(), data=data)
