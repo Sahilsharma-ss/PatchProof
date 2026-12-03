@@ -145,4 +145,4 @@ inferred caveats, evidence on demand, error with retry, ambiguity, callee groupi
 Four older tests changed only because the badge wording changed on purpose ("Raw · pending, not resolved" is now "Pending").
 **Not verified in a browser against the live backend** (sign-in with GitHub is the user's action). `classified_fraction` counts
 external references as classified, so the card words it as "resolved or external", never as "resolved". Lists are capped by the
-backend (callees 50, external 50, subclasses 50); truncation is shown. Evidence documents are shown as stored JSON, not interpreted.
+backend (resolved callees 200, external callees 100, subclasses and overrides 100); truncation is shown. Evidence documents are shown as stored JSON, not interpreted.
