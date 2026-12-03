@@ -1,7 +1,21 @@
 fastapi
 uvicorn
-sqlalchemy
+sqlalchemy>=2.0
+alembic
 python-dotenv
 httpx
 cryptography
 PyJWT
+
+# PostgreSQL driver (use a `postgresql://` DATABASE_URL with this one;
+# for psycopg 3 install "psycopg[binary]" and use `postgresql+psycopg://`)
+psycopg2-binary
+
+# Parsers
+tree-sitter
+tree-sitter-java
+tree-sitter-javascript
+tree-sitter-typescript
+
+# Tests
+pytest

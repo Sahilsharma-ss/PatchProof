@@ -7,6 +7,7 @@ from pathlib import PurePosixPath
 from typing import Any, Iterator
 
 from app.services.parser.models.parser_models import FileInfo, SymbolInfo
+from app.services.test_detection import is_test_file
 
 CONTAINER_TYPES = {"CLASS", "INTERFACE", "ENUM", "STRUCT", "TRAIT"}
 UNRESOLVED_KINDS = {"UNRESOLVED", "WILDCARD", "PACKAGE"}
@@ -41,21 +42,34 @@ def map_file_row(
     repo_id: uuid.UUID,
     file_id: uuid.UUID,
     size_bytes: int | None,
+    *,
+    snapshot_id: uuid.UUID | None = None,
+    git_blob_sha: str | None = None,
+    change_type: str = "BASE",
+    old_path: str | None = None,
 ) -> dict[str, Any]:
     p = PurePosixPath(info.relative_path)
 
     return dict(
         file_id=file_id,
         repo_id=repo_id,
+        snapshot_id=snapshot_id,
         file_path=info.relative_path,
+        old_path=old_path,
+        change_type=change_type,
         file_name=p.name[:255],
         extension=p.suffix.lower()[:50] or None,
         language=info.language,
         size_bytes=size_bytes,
+        line_count=info.end_line or None,
+        git_blob_sha=git_blob_sha,
         content_hash=None if info.parse_error else info.content_hash,
+        is_test=is_test_file(info.relative_path, info.language),
+        parse_status="FAILED" if info.parse_error else "PARSED",
+        parse_error=(info.parse_error or None),
+        module_name=info.module_name,
+        package_name=info.package_name,
         extra=_clean(dict(
-            module_name=info.module_name,
-            package_name=info.package_name,
             docstring=info.docstring,
             exports=info.exports,
             directives=info.directives,
@@ -63,7 +77,6 @@ def map_file_row(
             encoding=info.encoding,
             start_line=info.start_line,
             end_line=info.end_line,
-            parse_error=info.parse_error,
         )),
     )
 
@@ -75,9 +88,13 @@ def map_contents(
     *,
     persist_free_names: bool = True,
     symbol_id_map: dict[str, uuid.UUID] | None = None,
+    file_is_test: bool | None = None,
 ) -> FileContents:
 
     out = FileContents()
+
+    if file_is_test is None:
+        file_is_test = is_test_file(info.relative_path, info.language)
 
     # Use an empty mapping when no existing symbol IDs are supplied.
     if symbol_id_map is None:
@@ -139,17 +156,19 @@ def map_contents(
             return_type=s.return_type,
             start_line=s.start_line,
             end_line=s.end_line,
+            decorated_start_line=s.decorated_start_line or None,
             visibility=s.visibility,
+            is_public=(s.visibility.lower() == "public") if s.visibility else None,
+            is_test=file_is_test,
             docstring=s.docstring,
+            body_hash=s.body_hash or None,
+            complexity=s.complexity,
             extra=_clean(dict(
                 modifiers=s.modifiers,
                 tags=s.tags,
                 decorators=s.decorators,
                 base_classes=s.base_classes,
                 type_parameters=s.type_parameters,
-                complexity=s.complexity,
-                body_hash=s.body_hash,
-                decorated_start_line=s.decorated_start_line,
                 raises=s.raises,
                 handled_exceptions=s.handled_exceptions,
             )),
@@ -234,12 +253,12 @@ def _call(repo_id, file_id, symbol_id, c) -> dict[str, Any]:
         source_file_id=file_id,
         source_symbol_id=symbol_id,
         called_name=c.called_name or c.callee_expr or "<dynamic>",
+        receiver=c.receiver,
+        call_kind=c.call_kind,
         arguments=list(c.arguments),
         line_number=c.start_line,
         extra=_clean(dict(
-            receiver=c.receiver,
             callee_expr=c.callee_expr,
-            call_kind=c.call_kind,
             arg_count=c.arg_count,
             keyword_names=c.keyword_names,
             column=c.column,

@@ -20,7 +20,8 @@ engine = create_engine(
     max_overflow=10,
     pool_recycle=1800,
     connect_args={
-        "sslmode": "require"
+        # Supabase needs "require". Set DB_SSLMODE=disable for a local test database.
+        "sslmode": os.getenv("DB_SSLMODE", "require")
     }
 )
 

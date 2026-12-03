@@ -23,6 +23,15 @@ if not DATABASE_URL:
 
 target_metadata = Base.metadata
 
+# Created by migration 0003 only when pgvector exists, so no model declares it.
+_NOT_IN_MODELS = {"symbol_embeddings"}
+
+
+def include_object(obj, name, type_, reflected, compare_to):
+    if type_ == "table" and reflected and name in _NOT_IN_MODELS:
+        return False
+    return True
+
 
 def run_migrations_offline() -> None:
     context.configure(
@@ -41,7 +50,7 @@ def run_migrations_online() -> None:
     connectable = create_engine(
         DATABASE_URL,
         poolclass=pool.NullPool,
-        connect_args={"sslmode": "require"},
+        connect_args={"sslmode": os.getenv("DB_SSLMODE", "require")},
     )
 
     with connectable.connect() as connection:
@@ -49,6 +58,7 @@ def run_migrations_online() -> None:
             connection=connection,
             target_metadata=target_metadata,
             compare_type=True,
+            include_object=include_object,
         )
 
         with context.begin_transaction():

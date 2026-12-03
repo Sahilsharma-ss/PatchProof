@@ -1,156 +1,61 @@
-
-# import uuid
-
-# from sqlalchemy import (
-#     String,
-#     Text,
-#     Integer,
-#     DateTime,
-#     ForeignKey,
-#     ForeignKeyConstraint,
-#     text,
-# )
-# from sqlalchemy.dialects.postgresql import UUID
-# from sqlalchemy.orm import Mapped, mapped_column
-
-# from database.base import Base
-
-
-# class Import(Base):
-#     __tablename__ = "imports"
-
-#     __table_args__ = (
-#         ForeignKeyConstraint(
-#             ["repo_id", "file_id"],
-#             ["files.repo_id", "files.file_id"],
-#             name="fk_imports_file",
-#         ),
-#     )
-
-#     import_id: Mapped[uuid.UUID] = mapped_column(
-#         UUID(as_uuid=True),
-#         primary_key=True,
-#         server_default=text("gen_random_uuid()"),
-#     )
-
-#     repo_id: Mapped[uuid.UUID] = mapped_column(
-#         UUID(as_uuid=True),
-#         ForeignKey(
-#             "repositories.repo_id",
-#             name="fk_imports_repository",
-#         ),
-#         nullable=False,
-#     )
-
-#     file_id: Mapped[uuid.UUID] = mapped_column(
-#         UUID(as_uuid=True),
-#         nullable=False,
-#     )
-
-#     module_name: Mapped[str] = mapped_column(
-#         Text,
-#         nullable=False,
-#     )
-
-#     imported_name: Mapped[str | None] = mapped_column(
-#         String,
-#         nullable=True,
-#     )
-
-#     alias: Mapped[str | None] = mapped_column(
-#         String,
-#         nullable=True,
-#     )
-
-#     line_number: Mapped[int | None] = mapped_column(
-#         Integer,
-#         nullable=True,
-#     )
-
-#     created_at: Mapped[DateTime | None] = mapped_column(
-#         DateTime(timezone=True),
-#         server_default=text("now()"),
-#         nullable=True,
-#     )
-
-
-
-
 import uuid
+from datetime import datetime
 
-from sqlalchemy import (
-    String,
-    Text,
-    Integer,
-    DateTime,
-    ForeignKey,
-    ForeignKeyConstraint,
-    text,
-)
-from sqlalchemy.dialects.postgresql import UUID, JSONB
+from sqlalchemy import DateTime, ForeignKeyConstraint, Index, Integer, String, Text, text
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from database.base import Base
+from database.enums import RESOLUTIONS, in_check
 
 
 class Import(Base):
-    __tablename__ = "imports"
+    """An import statement (a fact) plus where it was resolved to (derived)."""
 
+    __tablename__ = "imports"
     __table_args__ = (
         ForeignKeyConstraint(
             ["repo_id", "file_id"],
             ["files.repo_id", "files.file_id"],
+            ondelete="CASCADE",
             name="fk_imports_file",
         ),
+        # Safety net only: persistence also marks these rows PENDING explicitly.
+        ForeignKeyConstraint(
+            ["repo_id", "target_file_id"],
+            ["files.repo_id", "files.file_id"],
+            ondelete="SET NULL (target_file_id)",
+            name="fk_imports_target_file",
+        ),
+        ForeignKeyConstraint(
+            ["repo_id", "target_symbol_id"],
+            ["symbols.repo_id", "symbols.symbol_id"],
+            ondelete="SET NULL (target_symbol_id)",
+            name="fk_imports_target_symbol",
+        ),
+        in_check("resolution", RESOLUTIONS, "imports_resolution_check"),
+        Index("ix_imports_repo_file", "repo_id", "file_id"),
+        Index("ix_imports_repo_target_file", "repo_id", "target_file_id"),
+        Index("ix_imports_repo_target_symbol", "repo_id", "target_symbol_id"),
+        Index("ix_imports_pending", "repo_id", postgresql_where=text("resolution = 'PENDING'")),
     )
 
     import_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        primary_key=True,
-        server_default=text("gen_random_uuid()"),
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
     )
-
-    repo_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey(
-            "repositories.repo_id",
-            name="fk_imports_repository",
-        ),
-        nullable=False,
+    repo_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    file_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    module_name: Mapped[str] = mapped_column(Text, nullable=False)
+    imported_name: Mapped[str | None] = mapped_column(String)
+    alias: Mapped[str | None] = mapped_column(String)
+    line_number: Mapped[int | None] = mapped_column(Integer)
+    target_file_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    target_symbol_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    resolution: Mapped[str] = mapped_column(
+        String(20), nullable=False, server_default=text("'PENDING'")
     )
-
-    file_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        nullable=False,
-    )
-
-    module_name: Mapped[str] = mapped_column(
-        Text,
-        nullable=False,
-    )
-
-    imported_name: Mapped[str | None] = mapped_column(
-        String,
-        nullable=True,
-    )
-
-    alias: Mapped[str | None] = mapped_column(
-        String,
-        nullable=True,
-    )
-
-    line_number: Mapped[int | None] = mapped_column(
-        Integer,
-        nullable=True,
-    )
-
-    created_at: Mapped[DateTime | None] = mapped_column(
-        DateTime(timezone=True),
-        server_default=text("now()"),
-        nullable=True,
-    )
-
-    extra: Mapped[dict | None] = mapped_column(
-        JSONB,
-        nullable=True,
+    resolution_method: Mapped[str | None] = mapped_column(String(50))
+    extra: Mapped[dict | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("now()"), nullable=False
     )
