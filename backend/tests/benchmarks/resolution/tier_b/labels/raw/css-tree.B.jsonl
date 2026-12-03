@@ -1,0 +1,59 @@
+{"id": "lib/data.js:26:call:atruleName.substr#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "atruleName is a destructured loop string"}
+{"id": "lib/definition-syntax/parse.js:300:call:scanner.skipWs#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "scanner is a parameter"}
+{"id": "lib/definition-syntax/parse.js:421:call:token.terms.shift#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "token.terms is an untyped value"}
+{"id": "lib/generator/create.js:85:call:handlers.node#0", "verdict": "unresolvable", "reason": "rebound", "note": "handlers is reassigned by decorator and sourcemap wrappers"}
+{"id": "lib/generator/token-before.js:1:import:../tokenizer/index.js:RightParenthesis#0", "verdict": "internal", "target": "lib/tokenizer/types.js", "tier": "exact", "note": "token constant re-exported by export * from types.js"}
+{"id": "lib/lexer/Lexer.js:84:call:matchAsTree#0", "verdict": "internal", "target": "lib/lexer/match.js::matchAsTree", "tier": "exact", "note": "named import"}
+{"id": "lib/lexer/Lexer.js:98:call:buildMatchResult#0", "verdict": "internal", "target": "lib/lexer/Lexer.js::buildMatchResult", "tier": "exact", "note": "module-level function"}
+{"id": "lib/lexer/Lexer.js:109:call:Object.create#0", "verdict": "external", "origin": "builtin", "ext_path": "Object.create", "note": "global Object"}
+{"id": "lib/lexer/Lexer.js:367:call:buildMatchResult#0", "verdict": "internal", "target": "lib/lexer/Lexer.js::buildMatchResult", "tier": "exact", "note": "module-level function"}
+{"id": "lib/lexer/Lexer.js:466:call:syntaxRef#0", "verdict": "internal", "target": "lib/lexer/Lexer.js::Lexer.validate.syntaxRef", "tier": "exact", "note": "nested function in validate method"}
+{"id": "lib/lexer/generic.js:168:call:isNaN#0", "verdict": "external", "origin": "builtin", "ext_path": "isNaN", "note": "global isNaN"}
+{"id": "lib/lexer/generic.js:629:call:tokenType#0", "verdict": "internal", "target": "lib/lexer/generic.js::tokenType", "tier": "exact", "note": "module-level function"}
+{"id": "lib/lexer/match-graph.js:128:call:isEnumCapatible#0", "verdict": "internal", "target": "lib/lexer/match-graph.js::isEnumCapatible", "tier": "exact", "note": "module-level function"}
+{"id": "lib/lexer/match-graph.js:422:call:groupNode#0", "verdict": "internal", "target": "lib/lexer/match-graph.js::groupNode", "tier": "exact", "note": "module-level function"}
+{"id": "lib/lexer/match.js:39:call:testStr.charCodeAt#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "testStr is a parameter"}
+{"id": "lib/lexer/match.js:374:call:hasOwnProperty.call#0", "verdict": "external", "origin": "builtin", "ext_path": "Object.prototype.hasOwnProperty.call", "note": "hasOwnProperty is const from Object.prototype; call is Function.prototype.call"}
+{"id": "lib/lexer/match.js:389:call:addTokenToMatch#0", "verdict": "internal", "target": "lib/lexer/match.js::internalMatch.addTokenToMatch", "tier": "exact", "note": "nested function declaration in internalMatch"}
+{"id": "lib/lexer/search.js:27:call:lexer.syntax.walk#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "lexer is a parameter"}
+{"id": "lib/lexer/structure.js:116:call:Error#0", "verdict": "external", "origin": "builtin", "ext_path": "Error", "note": "global Error constructor"}
+{"id": "lib/lexer/trace.js:20:call:result.unshift#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "result is a local array"}
+{"id": "lib/parser/create.js:64:call:this[name]#0", "verdict": "unresolvable", "reason": "dynamic_callee", "note": "computed member callee this[name]"}
+{"id": "lib/parser/create.js:240:call:this.next#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in object-literal method merged via Object.assign into TokenStream"}
+{"id": "lib/parser/create.js:345:call:locationMap.getLocationRange#0", "verdict": "internal", "target": "lib/tokenizer/OffsetToLocation.js::OffsetToLocation.getLocationRange", "tier": "inferred", "note": "locationMap = new OffsetToLocation()"}
+{"id": "lib/parser/create.js:389:call:parser.getLocation#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "parser built with Object.assign, members added dynamically"}
+{"id": "lib/parser/index.js:4:call:createParser#0", "verdict": "internal", "target": "lib/parser/create.js::createParser", "tier": "exact", "note": "named import"}
+{"id": "lib/parser/sequence.js:1:import:../tokenizer/index.js:Comment#0", "verdict": "internal", "target": "lib/tokenizer/types.js", "tier": "exact", "note": "token constant re-exported by export * from types.js"}
+{"id": "lib/syntax/atrule/import.js:76:call:this.skipSC#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function, type not static"}
+{"id": "lib/syntax/node/AnPlusB.js:153:call:this.next#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function, type not static"}
+{"id": "lib/syntax/node/AnPlusB.js:267:call:this.getLocation#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function, type not static"}
+{"id": "lib/syntax/node/AttributeSelector.js:1:import:../../tokenizer/index.js:Delim#0", "verdict": "internal", "target": "lib/tokenizer/types.js", "tier": "exact", "note": "token constant re-exported by export * from types.js"}
+{"id": "lib/syntax/node/AttributeSelector.js:70:call:this.next#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function, type not static"}
+{"id": "lib/syntax/node/Block.js:64:call:this.Atrule.bind#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this.Atrule of unknown this"}
+{"id": "lib/syntax/node/Comment.js:1:import:../../tokenizer/index.js:Comment#0", "verdict": "internal", "target": "lib/tokenizer/types.js", "tier": "exact", "note": "token constant re-exported by export * from types.js"}
+{"id": "lib/syntax/node/Condition.js:1:import:../../tokenizer/index.js:EOF#0", "verdict": "internal", "target": "lib/tokenizer/types.js", "tier": "exact", "note": "token constant re-exported by export * from types.js"}
+{"id": "lib/syntax/node/Condition.js:115:call:this.token#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function, type not static"}
+{"id": "lib/syntax/node/Declaration.js:70:call:this.parseWithFallback#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function, type not static"}
+{"id": "lib/syntax/node/Declaration.js:90:call:this.skipSC#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function, type not static"}
+{"id": "lib/syntax/node/Declaration.js:160:call:this.consume#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function, type not static"}
+{"id": "lib/syntax/node/Layer.js:12:call:this.consume#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function, type not static"}
+{"id": "lib/syntax/node/LayerList.js:35:call:this.token#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function, type not static"}
+{"id": "lib/syntax/node/MediaQuery.js:1:import:../../tokenizer/index.js:Ident#0", "verdict": "internal", "target": "lib/tokenizer/types.js", "tier": "exact", "note": "token constant re-exported by export * from types.js"}
+{"id": "lib/syntax/node/Number.js:12:call:this.consume#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function, type not static"}
+{"id": "lib/syntax/node/Raw.js:7:call:this.getTokenStart#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function, type not static"}
+{"id": "lib/syntax/node/Raw.js:27:call:getOffsetExcludeWS.call#0", "verdict": "internal", "target": "lib/syntax/node/Raw.js::getOffsetExcludeWS", "tier": "exact", "note": "function declaration invoked via .call"}
+{"id": "lib/syntax/node/String.js:12:call:this.getLocation#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function, type not static"}
+{"id": "lib/syntax/node/TypeSelector.js:9:call:this.error#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this in plain function, type not static"}
+{"id": "lib/syntax/node/UnicodeRange.js:127:call:eatQuestionMarkSequence.call#0", "verdict": "internal", "target": "lib/syntax/node/UnicodeRange.js::eatQuestionMarkSequence", "tier": "exact", "note": "function declaration invoked via .call"}
+{"id": "lib/syntax/node/index-generate.js:17:import:./FeatureFunction.js:generate#0", "verdict": "internal", "target": "lib/syntax/node/FeatureFunction.js::generate", "tier": "exact", "note": "re-exported named function"}
+{"id": "lib/syntax/node/index-generate.js:33:import:./Percentage.js:generate#0", "verdict": "internal", "target": "lib/syntax/node/Percentage.js::generate", "tier": "exact", "note": "re-exported named function"}
+{"id": "lib/syntax/node/index-parse-selector.js:5:import:./Identifier.js:parse#0", "verdict": "internal", "target": "lib/syntax/node/Identifier.js::parse", "tier": "exact", "note": "re-exported named function"}
+{"id": "lib/syntax/node/index-parse.js:10:import:./Combinator.js:parse#0", "verdict": "internal", "target": "lib/syntax/node/Combinator.js::parse", "tier": "exact", "note": "re-exported named function"}
+{"id": "lib/syntax/node/index.js:4:import:./AttributeSelector.js:*#0", "verdict": "internal", "target": "lib/syntax/node/AttributeSelector.js", "tier": "exact", "note": "export * as namespace is the module"}
+{"id": "lib/syntax/node/index.js:5:import:./Block.js:*#0", "verdict": "internal", "target": "lib/syntax/node/Block.js", "tier": "exact", "note": "export * as namespace is the module"}
+{"id": "lib/syntax/node/index.js:22:import:./Identifier.js:*#0", "verdict": "internal", "target": "lib/syntax/node/Identifier.js", "tier": "exact", "note": "export * as namespace is the module"}
+{"id": "lib/syntax/pseudo/lang.js:11:call:children.push#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "children is a local array"}
+{"id": "lib/syntax/scope/default.js:1:import:../../tokenizer/index.js:Delim#0", "verdict": "internal", "target": "lib/tokenizer/types.js", "tier": "exact", "note": "token constant re-exported by export * from types.js"}
+{"id": "lib/tokenizer/OffsetToLocation.js:12:call:adoptBuffer#0", "verdict": "internal", "target": "lib/tokenizer/adopt-buffer.js::adoptBuffer", "tier": "exact", "note": "named import"}
+{"id": "lib/tokenizer/utils.js:126:call:isName#0", "verdict": "internal", "target": "lib/tokenizer/char-code-definitions.js::isName", "tier": "exact", "note": "named import"}
+{"id": "lib/utils/string.js:34:call:str.charCodeAt#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "str is a parameter"}

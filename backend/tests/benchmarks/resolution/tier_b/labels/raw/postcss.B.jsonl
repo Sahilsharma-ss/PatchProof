@@ -1,0 +1,60 @@
+{"id": "lib/comment.js:5:base:Node#0", "verdict": "internal", "target": "lib/node.js::Node", "tier": "exact", "note": "", "tags": []}
+{"id": "lib/comment.js:7:call:super#0", "verdict": "internal", "target": "lib/node.js::Node", "tier": "exact", "note": "", "tags": []}
+{"id": "lib/container.js:34:base:Node#0", "verdict": "internal", "target": "lib/node.js::Node", "tier": "exact", "note": "", "tags": []}
+{"id": "lib/container.js:135:call:i.toProxy#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "callback param", "tags": []}
+{"id": "lib/container.js:164:call:this.proxyOf.nodes.splice#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "property of property", "tags": []}
+{"id": "lib/container.js:187:call:this.index#0", "verdict": "internal", "target": "lib/container.js::Container.index", "tier": "inferred", "note": "", "tags": []}
+{"id": "lib/container.js:415:call:callback#0", "verdict": "unresolvable", "reason": "callable_value", "note": "parameter, reassigned", "tags": []}
+{"id": "lib/css-syntax-error.js:77:call:(' ' + number).slice#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "string method", "tags": []}
+{"id": "lib/css-syntax-error.js:90:call:line .slice(0, Math.min(this.column - 1, padding - 1)) .replace#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "string method", "tags": []}
+{"id": "lib/css-syntax-error.js:106:call:line.slice(0, this.column - 1).replace#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "string method", "tags": []}
+{"id": "lib/document.js:7:base:Container#0", "verdict": "internal", "target": "lib/container.js::Container", "tier": "exact", "note": "", "tags": []}
+{"id": "lib/fromJSON.js:6:import:./input#0", "verdict": "internal", "target": "lib/input.js::Input", "tier": "exact", "note": "", "tags": []}
+{"id": "lib/fromJSON.js:8:import:./root#0", "verdict": "internal", "target": "lib/root.js::Root", "tier": "exact", "note": "", "tags": []}
+{"id": "lib/fromJSON.js:47:call:AtRule#0", "verdict": "internal", "target": "lib/at-rule.js::AtRule", "tier": "exact", "note": "", "tags": []}
+{"id": "lib/input.js:5:import:source-map-js:SourceMapGenerator#0", "verdict": "external", "origin": "third_party", "ext_path": "source-map-js.SourceMapGenerator", "note": "", "tags": []}
+{"id": "lib/input.js:103:call:this.fromOffset#0", "verdict": "internal", "target": "lib/input.js::Input.fromOffset", "tier": "inferred", "note": "", "tags": []}
+{"id": "lib/input.js:233:call:resolve#0", "verdict": "external", "origin": "stdlib", "ext_path": "path.resolve", "note": "", "tags": []}
+{"id": "lib/lazy-result.js:5:import:./map-generator#0", "verdict": "internal", "target": "lib/map-generator.js::MapGenerator", "tier": "exact", "note": "", "tags": []}
+{"id": "lib/lazy-result.js:9:import:./stringify#0", "verdict": "internal", "target": "lib/stringify.js::stringify", "tier": "exact", "note": "", "tags": []}
+{"id": "lib/lazy-result.js:10:import:./symbols:isClean#0", "verdict": "internal", "target": "lib/symbols.js", "tier": "exact", "note": "", "tags": []}
+{"id": "lib/lazy-result.js:57:call:node.prop.toLowerCase#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "string method", "tags": []}
+{"id": "lib/lazy-result.js:195:call:Promise.reject#0", "verdict": "external", "origin": "builtin", "ext_path": "Promise.reject", "note": "", "tags": []}
+{"id": "lib/lazy-result.js:275:call:add#0", "verdict": "internal", "target": "lib/lazy-result.js::LazyResult.prepareVisitors.add", "tier": "exact", "note": "local arrow function", "tags": []}
+{"id": "lib/lazy-result.js:319:call:this.handleError#0", "verdict": "internal", "target": "lib/lazy-result.js::LazyResult.handleError", "tier": "inferred", "note": "", "tags": []}
+{"id": "lib/map-generator.js:22:call:Map#0", "verdict": "external", "origin": "builtin", "ext_path": "Map", "note": "", "tags": []}
+{"id": "lib/map-generator.js:114:call:this.previous#0", "verdict": "internal", "target": "lib/map-generator.js::MapGenerator.previous", "tier": "inferred", "note": "", "tags": []}
+{"id": "lib/map-generator.js:116:call:SourceMapGenerator.fromSourceMap#0", "verdict": "external", "origin": "third_party", "ext_path": "source-map-js.SourceMapGenerator.fromSourceMap", "note": "", "tags": []}
+{"id": "lib/map-generator.js:120:call:SourceMapGenerator#0", "verdict": "external", "origin": "third_party", "ext_path": "source-map-js.SourceMapGenerator", "note": "", "tags": []}
+{"id": "lib/map-generator.js:133:call:this.setSourcesContent#0", "verdict": "internal", "target": "lib/map-generator.js::MapGenerator.setSourcesContent", "tier": "inferred", "note": "", "tags": []}
+{"id": "lib/map-generator.js:256:call:i.withContent#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "callback param", "tags": []}
+{"id": "lib/no-work-result.js:6:import:./stringify#0", "verdict": "internal", "target": "lib/stringify.js::stringify", "tier": "exact", "note": "", "tags": []}
+{"id": "lib/no-work-result.js:82:call:map.generate#0", "verdict": "internal", "target": "lib/map-generator.js::MapGenerator.generate", "tier": "inferred", "note": "const map = new MapGenerator", "tags": []}
+{"id": "lib/no-work-result.js:124:call:this.async#0", "verdict": "internal", "target": "lib/no-work-result.js::NoWorkResult.async", "tier": "inferred", "note": "", "tags": []}
+{"id": "lib/node.js:97:call:node.clone#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "loop variable", "tags": []}
+{"id": "lib/node.js:99:call:this.append#0", "verdict": "unresolvable", "reason": "member_not_found", "note": "Node defines no append; only subclasses do", "tags": []}
+{"id": "lib/node.js:110:call:/\\n\\s{4}at /.test#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "RegExp method", "tags": []}
+{"id": "lib/node.js:275:call:this.parent.index#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this.parent type unknown", "tags": []}
+{"id": "lib/parser.js:181:call:this.init#0", "verdict": "internal", "target": "lib/parser.js::Parser.init", "tier": "inferred", "note": "", "tags": []}
+{"id": "lib/parser.js:199:call:tokenizer#0", "verdict": "internal", "target": "lib/tokenize.js::tokenizer", "tier": "exact", "note": "", "tags": []}
+{"id": "lib/parser.js:233:call:tokensToString#0", "verdict": "internal", "target": "lib/parser.js::tokensToString", "tier": "exact", "note": "", "tags": []}
+{"id": "lib/parser.js:241:call:/\\w/.test#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "RegExp method", "tags": []}
+{"id": "lib/parser.js:300:call:this.raw#0", "verdict": "internal", "target": "lib/parser.js::Parser.raw", "tier": "inferred", "note": "", "tags": []}
+{"id": "lib/parser.js:478:call:this.emptyRule#0", "verdict": "internal", "target": "lib/parser.js::Parser.emptyRule", "tier": "inferred", "note": "", "tags": []}
+{"id": "lib/postcss.js:10:import:./input#0", "verdict": "internal", "target": "lib/input.js::Input", "tier": "exact", "note": "", "tags": []}
+{"id": "lib/postcss.js:81:call:Root#0", "verdict": "internal", "target": "lib/root.js::Root", "tier": "exact", "note": "", "tags": []}
+{"id": "lib/postcss.mjs:1:import:./postcss.js:default#0", "verdict": "internal", "target": "lib/postcss.js::postcss", "tier": "exact", "note": "", "tags": []}
+{"id": "lib/previous-map.js:30:call:this.loadAnnotation#0", "verdict": "internal", "target": "lib/previous-map.js::PreviousMap.loadAnnotation", "tier": "inferred", "note": "", "tags": []}
+{"id": "lib/processor.js:3:import:./document#0", "verdict": "internal", "target": "lib/document.js::Document", "tier": "exact", "note": "", "tags": []}
+{"id": "lib/processor.js:6:import:./root#0", "verdict": "internal", "target": "lib/root.js::Root", "tier": "exact", "note": "", "tags": []}
+{"id": "lib/processor.js:23:call:Array.isArray#0", "verdict": "external", "origin": "builtin", "ext_path": "Array.isArray", "note": "", "tags": []}
+{"id": "lib/rule.js:4:import:./list#0", "verdict": "internal", "target": "lib/list.js", "tier": "exact", "note": "", "tags": []}
+{"id": "lib/stringifier.js:318:call:root.walkDecls#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "parameter", "tags": []}
+{"id": "lib/stringifier.js:435:call:this.rawValue#0", "verdict": "internal", "target": "lib/stringifier.js::Stringifier.rawValue", "tier": "inferred", "note": "", "tags": []}
+{"id": "lib/stringifier.js:452:call:this[node.type]#0", "verdict": "unresolvable", "reason": "dynamic_callee", "note": "computed member", "tags": []}
+{"id": "lib/stringify.js:42:call:chunks.push#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "assigned later, type unknown", "tags": []}
+{"id": "lib/terminal-highlight.js:41:call:processor.endOfFile#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "parameter", "tags": []}
+{"id": "lib/terminal-highlight.js:53:call:processor.endOfFile#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "result of call", "tags": []}
+{"id": "lib/tokenize.js:54:call:returned.pop#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "array method", "tags": []}
+{"id": "lib/tokenize.js:134:call:css.indexOf#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "css from input.css.valueOf()", "tags": []}
+{"id": "lib/tokenize.js:155:call:css.indexOf#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "css from input.css.valueOf()", "tags": []}

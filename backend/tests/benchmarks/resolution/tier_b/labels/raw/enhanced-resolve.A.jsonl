@@ -1,0 +1,57 @@
+{"id": "lib/AliasFieldPlugin.js:9:import:./getInnerRequest#0", "verdict": "internal", "target": "lib/getInnerRequest.js::getInnerRequest", "tier": "exact", "note": "resolves by scoping/module resolution"}
+{"id": "lib/AliasFieldPlugin.js:94:call:resolveContext.yield#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "receiver is a parameter or untyped value"}
+{"id": "lib/AliasFieldPlugin.js:114:call:callback#0", "verdict": "unresolvable", "reason": "callable_value", "note": "callback is a parameter"}
+{"id": "lib/AliasPlugin.js:13:import:./AliasUtils:aliasResolveHandler#0", "verdict": "internal", "target": "lib/AliasUtils.js::aliasResolveHandler", "tier": "exact", "note": "resolves by scoping/module resolution"}
+{"id": "lib/AppendPlugin.js:29:call:resolver.ensureHook#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "receiver is a parameter or untyped value"}
+{"id": "lib/CachedInputFileSystem.js:209:call:(callback)#0", "verdict": "unresolvable", "reason": "callable_value", "note": "callback is a parameter"}
+{"id": "lib/CachedInputFileSystem.js:384:call:callbacks.push#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "let variable holding Map.get result"}
+{"id": "lib/CachedInputFileSystem.js:579:call:what.toString#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "receiver is a parameter or untyped value"}
+{"id": "lib/DescriptionFileUtils.js:169:call:onJson#0", "verdict": "internal", "target": "lib/DescriptionFileUtils.js::loadDescriptionFile.iterFilename.onJson", "tier": "exact", "note": "function declaration onJson in enclosing scope"}
+{"id": "lib/ExtensionAliasPlugin.js:48:call:source.endsWith#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "local from ternary of casts"}
+{"id": "lib/FileExistsPlugin.js:28:call:resolver .getHook#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "receiver is a parameter or untyped value"}
+{"id": "lib/ImportsFieldPlugin.js:15:import:./util/path:invalidSegmentRegEx#0", "verdict": "internal", "target": "lib/util/path.js", "tier": "exact", "note": "module-level variable (regex)"}
+{"id": "lib/ImportsFieldPlugin.js:143:call:explainSubpathsInConditions#0", "verdict": "internal", "target": "lib/util/entrypoints.js::explainSubpathsInConditions", "tier": "exact", "note": "resolves by scoping/module resolution"}
+{"id": "lib/ImportsFieldPlugin.js:146:call:DescriptionFileUtils.getField#0", "verdict": "internal", "target": "lib/DescriptionFileUtils.js::getField", "tier": "exact", "note": "resolves by scoping/module resolution"}
+{"id": "lib/ImportsFieldPlugin.js:209:call:callback#0", "verdict": "unresolvable", "reason": "callable_value", "note": "callback is a parameter"}
+{"id": "lib/JoinRequestPlugin.js:28:call:resolver .getHook#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "receiver is a parameter or untyped value"}
+{"id": "lib/ModulesUtils.js:65:call:perPath.get#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "let variable, Map.get result or new Map"}
+{"id": "lib/PackageMapPlugin.js:7:import:./util/fs:readJson#0", "verdict": "internal", "target": "lib/util/fs.js::readJson", "tier": "exact", "note": "resolves by scoping/module resolution"}
+{"id": "lib/PackageMapPlugin.js:179:call:resolver .getHook(this.source) .tapAsync#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "receiver is a parameter or untyped value"}
+{"id": "lib/Resolver.js:11:import:./util/path:toPath#0", "verdict": "internal", "target": "lib/util/path.js::toPath", "tier": "exact", "note": "resolves by scoping/module resolution"}
+{"id": "lib/Resolver.js:884:call:toPath#0", "verdict": "internal", "target": "lib/util/path.js::toPath", "tier": "exact", "note": "resolves by scoping/module resolution"}
+{"id": "lib/ResolverFactory.js:14:import:./ConditionalPlugin#0", "verdict": "internal", "target": "lib/ConditionalPlugin.js::ConditionalPlugin", "tier": "exact", "note": "resolves by scoping/module resolution"}
+{"id": "lib/ResolverFactory.js:18:import:./ExtensionAliasPlugin#0", "verdict": "internal", "target": "lib/ExtensionAliasPlugin.js::ExtensionAliasPlugin", "tier": "exact", "note": "resolves by scoping/module resolution"}
+{"id": "lib/ResolverFactory.js:369:call:Array.isArray#0", "verdict": "external", "origin": "builtin", "ext_path": "Array.isArray", "note": "outside package"}
+{"id": "lib/ResolverFactory.js:503:call:resolver.ensureHook#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "resolver is customResolver || new Resolver"}
+{"id": "lib/ResolverFactory.js:518:call:resolver.ensureHook#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "resolver is customResolver || new Resolver"}
+{"id": "lib/ResolverFactory.js:628:call:plugins.push#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "array method"}
+{"id": "lib/ResolverFactory.js:771:call:NextPlugin#0", "verdict": "internal", "target": "lib/NextPlugin.js::NextPlugin", "tier": "exact", "note": "resolves by scoping/module resolution"}
+{"id": "lib/RestrictionsPlugin.js:8:import:./util/path:normalize#0", "verdict": "internal", "target": "lib/util/path.js::normalize", "tier": "exact", "note": "resolves by scoping/module resolution"}
+{"id": "lib/ResultPlugin.js:24:call:this.source.tapAsync#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "this.source set from constructor parameter"}
+{"id": "lib/SymlinkPlugin.js:10:import:./util/path:getType#0", "verdict": "internal", "target": "lib/util/path.js::getType", "tier": "exact", "note": "resolves by scoping/module resolution"}
+{"id": "lib/SyncAsyncFileSystemDecorator.js:170:call:readFileSyncWith#0", "verdict": "internal", "target": "lib/SyncAsyncFileSystemDecorator.js::readFileSyncWith", "tier": "exact", "note": "resolves by scoping/module resolution"}
+{"id": "lib/SyncAsyncFileSystemDecorator.js:223:call:callback#0", "verdict": "unresolvable", "reason": "callable_value", "note": "callback is a parameter"}
+{"id": "lib/TsconfigPathsPlugin.js:133:call:pathValue.includes#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "receiver is a parameter or untyped value"}
+{"id": "lib/TsconfigPathsPlugin.js:165:call:sortByLongestPrefix#0", "verdict": "internal", "target": "lib/TsconfigPathsPlugin.js::sortByLongestPrefix", "tier": "exact", "note": "resolves by scoping/module resolution"}
+{"id": "lib/TsconfigPathsPlugin.js:198:call:modules.push#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "array method"}
+{"id": "lib/TsconfigPathsPlugin.js:328:call:callback#0", "verdict": "unresolvable", "reason": "callable_value", "note": "callback is a parameter"}
+{"id": "lib/TsconfigPathsPlugin.js:495:call:callback#0", "verdict": "unresolvable", "reason": "callable_value", "note": "callback is a parameter"}
+{"id": "lib/UnsafeCachePlugin.js:195:call:callback#0", "verdict": "unresolvable", "reason": "callable_value", "note": "callback is a parameter"}
+{"id": "lib/index.js:53:import:graceful-fs#0", "verdict": "external", "origin": "third_party", "ext_path": "graceful-fs", "note": "outside package"}
+{"id": "lib/index.js:105:call:getResolverFactory#0", "verdict": "internal", "target": "lib/index.js", "tier": "exact", "note": "module-level const holding memoize() result, so a variable"}
+{"id": "lib/index.js:131:call:getSyncResolver().resolveSync#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "receiver is a call result"}
+{"id": "lib/index.js:313:import:./forEachBail#0", "verdict": "internal", "target": "lib/forEachBail.js::forEachBail", "tier": "exact", "note": "resolves by scoping/module resolution"}
+{"id": "lib/util/entrypoints.js:653:call:Object.keys#0", "verdict": "external", "origin": "builtin", "ext_path": "Object.keys", "note": "outside package"}
+{"id": "lib/util/entrypoints.js:711:call:JSON.stringify#0", "verdict": "external", "origin": "builtin", "ext_path": "JSON.stringify", "note": "outside package"}
+{"id": "lib/util/entrypoints.js:750:call:parseIdentifier#0", "verdict": "internal", "target": "lib/util/identifier.js::parseIdentifier", "tier": "exact", "note": "resolves by scoping/module resolution"}
+{"id": "lib/util/entrypoints.js:821:call:relativePath.charCodeAt#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "receiver is a parameter or untyped value"}
+{"id": "lib/util/fileURLToPath.js:90:call:getPathFromURLWin32#0", "verdict": "internal", "target": "lib/util/fileURLToPath.js::getPathFromURLWin32", "tier": "exact", "note": "resolves by scoping/module resolution"}
+{"id": "lib/util/identifier.js:46:call:isFileURL#0", "verdict": "internal", "target": "lib/util/path.js::isFileURL", "tier": "exact", "note": "resolves by scoping/module resolution"}
+{"id": "lib/util/identifier.js:74:call:identifier.indexOf#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "receiver is a parameter or untyped value"}
+{"id": "lib/util/path-browser.js:311:call:path.charCodeAt#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "receiver is a parameter or untyped value"}
+{"id": "lib/util/path.js:161:call:normalize#0", "verdict": "internal", "target": "lib/util/path.js::normalize", "tier": "exact", "note": "resolves by scoping/module resolution"}
+{"id": "lib/util/path.js:261:call:inner.get#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "let variable, Map.get result or new Map"}
+{"id": "lib/util/path.js:306:call:maybePath.charCodeAt#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "receiver is a parameter or untyped value"}
+{"id": "lib/util/strip-json-comments.js:56:call:Boolean#0", "verdict": "external", "origin": "builtin", "ext_path": "Boolean", "note": "outside package"}
+{"id": "lib/util/strip-json-comments.js:144:call:strip#0", "verdict": "ambiguous", "candidates": ["lib/util/strip-json-comments.js::stripWithWhitespace", "lib/util/strip-json-comments.js::stripWithoutWhitespace"], "note": "const strip chosen by a runtime conditional"}
+{"id": "lib/util/url-browser.js:13:import:./fileURLToPath#0", "verdict": "internal", "target": "lib/util/fileURLToPath.js::fileURLToPath", "tier": "exact", "note": "resolves by scoping/module resolution"}

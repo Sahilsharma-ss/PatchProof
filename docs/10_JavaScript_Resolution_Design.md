@@ -1,6 +1,6 @@
 # JavaScript reference resolution (Step 3, J-phase)
 
-Status: implemented and tested locally; **not yet evaluated on independent labels** and **not yet run on live data**.
+Status: implemented and tested locally; evaluated on a provisional blind sample (doc 11); **not yet run on live data**. Resolver version 2 (value exports link the file; private members).
 It reuses the language-independent framework of doc 08 (layer view, evidence, sink, planner, retrieval, frontend) and adds
 only a resolver, an extractor extension and a benchmark. Nothing else in shared code names JavaScript.
 
@@ -77,8 +77,8 @@ double assignment on one line merged by the row mapper.
 
 ## 5. Limits and what is not claimed
 
-* The corpus and resolver share one author: a regression gate, **not an accuracy figure**. An independent blind Tier B sample on
-  real JavaScript packages (as in doc 09) is still to do and needs the project owner's corpus approval.
+* The Tier A corpus and resolver share one author: a regression gate, **not an accuracy figure**. A blind Tier B sample on four
+  real packages is in `docs/11_JavaScript_Resolution_Evaluation.md` (provisional: model-agent labels, corpus awaiting approval).
 * No block scopes, no object-literal methods, no prototype assignments (`F.prototype.m = ...`), no `Function.prototype.call/apply`,
   no types of external instances, no JSDoc, no `package.json` exports/imports maps, no TypeScript path aliases, no webpack
   aliases, no `import()` target typing, no getters/setters as call targets.
