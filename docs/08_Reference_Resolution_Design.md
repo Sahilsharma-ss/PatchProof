@@ -1044,6 +1044,39 @@ approval.
     sources), 6 scan-pipeline tests (real clone-scan-resolve, failure and healing), retrieval tests updated (they asserted PENDING
     before resolution existed). Full backend suite: 748 passed locally; `alembic check` clean.
 
+* **R7 (resolved relationships in retrieval) — done, local database only, backend only (the frontend is unchanged):** eight new
+  read-only routes under `/api/repositories/{id}` and matching `RetrievalService` methods, all in the existing architecture
+  (guarded dependency, one REPEATABLE READ READ ONLY transaction, repository AND snapshot scoping through the files on both ends
+  of a relationship, bounded pages, stable ordering, the same error shapes):
+  `symbols/{id}/callers`, `symbols/{id}/possible-callers`, `symbols/{id}/callees`, `symbols/{id}/hierarchy`,
+  `file/dependencies`, `file/dependents`, `references/calls/{id}/evidence`, `references/imports/{id}/evidence`; and
+  `/summary` gained `resolution` (coverage).
+  * **Honesty rules, each tested:** callers are EXACT/INFERRED calls with a stored target (never matched by name; INFERRED ones carry
+    their caveats and method); ambiguous calls appear only under `possible-callers` (with their candidates) and are never merged
+    into callers; EXTERNAL, UNRESOLVED and PENDING are counted apart in callees (PENDING = nobody has attempted it, not "unresolved");
+    a call through a base class or typed receiver reports `overridden_by` (from the stored OVERRIDES edges) because a subclass may
+    receive it; hierarchy lists linked bases, external and unresolved bases (status only: `unresolved_references` stores no
+    reason), subclasses and overrides; dependencies/dependents are import edges plus ambiguity candidates ("possible dependents"),
+    a file never depends on itself; evidence returns the stored document, the target and the candidates, and is null while PENDING.
+  * **Coverage in `/summary.resolution`:** per calls and imports: counts by status, reasons for UNRESOLVED/AMBIGUOUS, the fraction
+    classified (EXACT+INFERRED+EXTERNAL over references a resolver has attempted), how many are unresolved because of PARTIAL/FAILED
+    data, and `pending_by_language` (a language without a resolver shows up here, not as a failure); hierarchy edge counts and
+    unlinked base statuses; and the resolver versions present. One grouped query per reference table (summary budget 8 -> 12 statements).
+  * **Scoping/isolation:** a PR-layer call resolved to a MAIN symbol never appears in MAIN's callers or coverage; ids from another
+    repository or the wrong kind (a symbol id as a call id) are 404, malformed ids 422; two identical repositories never see each other.
+  * **Language independence held:** the toy language that exists only in tests gets callers, callees, dependencies, dependents and
+    coverage (with its own reason code) from the same endpoints with no change; the static test that shared retrieval code names no
+    language passes for the new modules.
+  * **Mutation check of the queries:** 6 deliberate breaks caught after four tests were added for states the first tests did not reach
+    (pending callees, a self-import, an unresolved hierarchy edge row, PR-layer rows in coverage). 3 other mutants (callers /
+    dependents not filtering on EXACT/INFERRED) are EQUIVALENT: the CHECK constraints of migration 0006 already make a target without
+    EXACT/INFERRED unrepresentable, so those filters are defence in depth.
+  * **Cost:** statement counts per endpoint are constant (asserted equal on a repository 40 files larger; at most 8 per call). Not measured
+    on Supabase.
+  * Tests: 20 integration tests in `test_r7_resolved_relationships.py`, the authorization matrix now covers all 26 routes automatically
+    (route-count guard updated), 1 toy-language test. Full backend suite: 785 passed locally; `alembic check` clean; the frontend suite
+    (59) still passes unchanged. The frontend does not use these endpoints yet and still renders the old summary fields.
+
 ## 18. Decisions requiring your approval
 
 | # | Decision | My recommendation | Alternatives |

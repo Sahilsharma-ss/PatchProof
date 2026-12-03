@@ -13,6 +13,8 @@ from database.models.symbol import Symbol
 from ..access import RepoAccess
 from ..errors import NotFound
 from ..schemas import Counts, RepositoryInfo, RepositorySummary, SnapshotInfo, SourceProbe
+from ..scope import resolve_scope
+from . import resolution as q_resolution
 from ._common import main_snapshot, public_sha
 from .scans import latest_scan_for_snapshot
 
@@ -71,9 +73,11 @@ def repository_summary(db: Session, access: RepoAccess) -> RepositorySummary:
     snap = main_snapshot(db, access)
     if snap is None:
         return RepositorySummary(repository=info, snapshot_state="NOT_STARTED")
-    counts = counts_for(db, access.repo_id, snap.snapshot_id) if snap.status == "READY" else None
+    ready = snap.status == "READY"
+    counts = counts_for(db, access.repo_id, snap.snapshot_id) if ready else None
+    coverage = q_resolution.coverage(db, resolve_scope(db, access)) if ready else None
     return RepositorySummary(
-        repository=info, snapshot_state=snap.status, counts=counts,
+        repository=info, snapshot_state=snap.status, counts=counts, resolution=coverage,
         last_scan=latest_scan_for_snapshot(db, access, snap.snapshot_id),
     )
 

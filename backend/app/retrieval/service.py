@@ -17,12 +17,14 @@ from .access import RepoAccess
 from .errors import SnapshotNotReady
 from .queries import files as q_files
 from .queries import references as q_references
+from .queries import resolution as q_resolution
 from .queries import symbols as q_symbols
 from .queries import repository as q_repository
 from .queries import source as q_source
 from .queries import scans as q_scans
 from .queries._common import main_snapshot, snapshot_ref_of
-from .schemas import (CallSiteSearch, DirectoryListing, Envelope, FileDetail, FileEntry, ParseProblem, RawCall,
+from .schemas import (CalleesResult, CallersResult, CallSiteSearch, DirectoryListing, FileDependenciesResult,
+                      FileDependentsResult, HierarchyResult, PossibleCallersResult, ReferenceEvidence, Envelope, FileDetail, FileEntry, ParseProblem, RawCall,
                       RawImport, RepositorySummary, ScanDetail, ScanSummary, SnapshotInfo, SnapshotRef, SourceProbe, SourceSlice,
                       SymbolBrief, SymbolDetail, SymbolMatches, SymbolOutline, SymbolSource)
 from .git_source import GitSourceReader
@@ -198,3 +200,47 @@ class RetrievalService:
         """The lines of one symbol (decorators included) with optional context. Line-granular, see SourceSlice."""
         data = q_source.symbol_source(self._db, self.scope, self._reader(), symbol_id, context_lines)
         return Envelope[SymbolSource](snapshot=self.snapshot_ref(), data=data)
+
+    # ------------------------------------------------------------ R7: resolved relationships (from stored resolver results)
+
+    def get_callers(self, symbol_id: str, *, status: str | None = None, is_test: bool | None = None,
+                    path_prefix: str | None = None, limit: int | None = None,
+                    offset: int | None = None) -> Envelope[CallersResult]:
+        """Calls a resolver tied to this symbol with evidence (EXACT / INFERRED only), never by name."""
+        limit, offset = limits.validate_page(limit, offset)
+        data, page = q_resolution.callers(self._db, self.scope, symbol_id, status=status, is_test=is_test,
+                                          path_prefix=path_prefix, limit=limit, offset=offset)
+        return Envelope[CallersResult](snapshot=self.snapshot_ref(), data=data, page=page)
+
+    def get_possible_callers(self, symbol_id: str, *, limit: int | None = None,
+                             offset: int | None = None) -> Envelope[PossibleCallersResult]:
+        """Ambiguous calls that list this symbol among their candidates. Not verified callers."""
+        limit, offset = limits.validate_page(limit, offset)
+        data, page = q_resolution.possible_callers(self._db, self.scope, symbol_id, limit, offset)
+        return Envelope[PossibleCallersResult](snapshot=self.snapshot_ref(), data=data, page=page)
+
+    def get_callees(self, symbol_id: str) -> Envelope[CalleesResult]:
+        """What the calls made directly inside this symbol resolved to, with external / ambiguous / unresolved counted apart."""
+        return Envelope[CalleesResult](snapshot=self.snapshot_ref(), data=q_resolution.callees(self._db, self.scope, symbol_id))
+
+    def get_hierarchy(self, symbol_id: str) -> Envelope[HierarchyResult]:
+        """Bases (linked, external, unresolved), subclasses, and override relationships of a class or method."""
+        return Envelope[HierarchyResult](snapshot=self.snapshot_ref(), data=q_resolution.hierarchy(self._db, self.scope, symbol_id))
+
+    def get_file_dependencies(self, path: str, *, limit: int | None = None,
+                              offset: int | None = None) -> Envelope[FileDependenciesResult]:
+        limit, offset = limits.validate_page(limit, offset)
+        data, page = q_resolution.dependencies(self._db, self.scope, path, limit, offset)
+        return Envelope[FileDependenciesResult](snapshot=self.snapshot_ref(), data=data, page=page)
+
+    def get_file_dependents(self, path: str, *, limit: int | None = None,
+                            offset: int | None = None) -> Envelope[FileDependentsResult]:
+        limit, offset = limits.validate_page(limit, offset)
+        data, page = q_resolution.dependents(self._db, self.scope, path, limit, offset)
+        return Envelope[FileDependentsResult](snapshot=self.snapshot_ref(), data=data, page=page)
+
+    def get_call_evidence(self, call_id: str) -> Envelope[ReferenceEvidence]:
+        return Envelope[ReferenceEvidence](snapshot=self.snapshot_ref(), data=q_resolution.call_evidence(self._db, self.scope, call_id))
+
+    def get_import_evidence(self, import_id: str) -> Envelope[ReferenceEvidence]:
+        return Envelope[ReferenceEvidence](snapshot=self.snapshot_ref(), data=q_resolution.import_evidence(self._db, self.scope, import_id))
