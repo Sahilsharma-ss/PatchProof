@@ -1,0 +1,34 @@
+{"id": "mako/_ast_util.py:422:call:enumerate#0", "verdict": "external", "origin": "builtin", "ext_path": "enumerate", "note": "builtin"}
+{"id": "mako/_ast_util.py:585:call:self.write#0", "verdict": "internal", "target": "mako/_ast_util.py::SourceGenerator.write", "tier": "inferred", "note": "self method"}
+{"id": "mako/cmd.py:48:call:parser.add_argument#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "method of external ArgumentParser instance"}
+{"id": "mako/cmd.py:86:call:varsplit#0", "verdict": "internal", "target": "mako/cmd.py::varsplit", "tier": "exact", "note": "module function"}
+{"id": "mako/codegen.py:17:import:mako:parsetree#0", "verdict": "internal", "target": "mako/parsetree.py", "tier": "exact", "note": "submodule import"}
+{"id": "mako/codegen.py:336:call:self.write_cache_decorator#0", "verdict": "internal", "target": "mako/codegen.py::_GenerateRenderMethod.write_cache_decorator", "tier": "inferred", "note": "self method"}
+{"id": "mako/codegen.py:390:call:exceptions.CompileException#0", "verdict": "internal", "target": "mako/exceptions.py::CompileException", "tier": "exact", "note": "constructor via module"}
+{"id": "mako/codegen.py:1001:call:self.identifier_stack.pop#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "attribute holding a builtin list; external method"}
+{"id": "mako/codegen.py:1207:call:node.undeclared_identifiers#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "unannotated parameter"}
+{"id": "mako/exceptions.py:65:base:TemplateLookupException#0", "verdict": "internal", "target": "mako/exceptions.py::TemplateLookupException", "tier": "exact", "note": "same-module class"}
+{"id": "mako/exceptions.py:186:call:mtm.get_module_source_metadata#0", "verdict": "internal", "target": "mako/template.py::ModuleInfo.get_module_source_metadata", "tier": "inferred", "note": "mtm aliases class ModuleInfo; classmethod"}
+{"id": "mako/exceptions.py:303:import:mako.template#0", "verdict": "internal", "target": "mako/template.py", "tier": "exact", "note": "submodule import"}
+{"id": "mako/ext/pygmentplugin.py:7:import:pygments:highlight#0", "verdict": "external", "origin": "third_party", "ext_path": "pygments.highlight", "note": "external import"}
+{"id": "mako/ext/pygmentplugin.py:25:import:pygments.token:String#0", "verdict": "external", "origin": "third_party", "ext_path": "pygments.token.String", "note": "external import"}
+{"id": "mako/ext/pygmentplugin.py:136:call:HtmlFormatter#0", "verdict": "external", "origin": "third_party", "ext_path": "pygments.formatters.html.HtmlFormatter", "note": "imported from pygments"}
+{"id": "mako/filters.py:47:call:decode#0", "verdict": "internal", "target": "mako/filters.py::Decode.__getattr__.decode", "tier": "exact", "note": "enclosing nested function, recursive"}
+{"id": "mako/lexer.py:216:call:text.decode#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "text is an unannotated parameter"}
+{"id": "mako/lexer.py:263:call:self.match_text#0", "verdict": "internal", "target": "mako/lexer.py::Lexer.match_text", "tier": "inferred", "note": "self method"}
+{"id": "mako/lookup.py:193:call:cache_args.setdefault#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "cache_args is a parameter, possibly rebound to dict"}
+{"id": "mako/lookup.py:195:call:cache_args.setdefault#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "cache_args is a parameter, possibly rebound to dict"}
+{"id": "mako/parsetree.py:127:call:super#0", "verdict": "external", "origin": "builtin", "ext_path": "super", "note": "builtin"}
+{"id": "mako/parsetree.py:240:call:exceptions.CompileException#0", "verdict": "internal", "target": "mako/exceptions.py::CompileException", "tier": "exact", "note": "constructor via module"}
+{"id": "mako/parsetree.py:296:call:self._parse_attributes#0", "verdict": "internal", "target": "mako/parsetree.py::Tag._parse_attributes", "tier": "inferred", "note": "self method"}
+{"id": "mako/parsetree.py:327:call:ast.PythonCode#0", "verdict": "internal", "target": "mako/ast.py::PythonCode", "tier": "exact", "note": "constructor via module mako.ast"}
+{"id": "mako/parsetree.py:539:call:ast.ArgumentList#0", "verdict": "internal", "target": "mako/ast.py::ArgumentList", "tier": "exact", "note": "constructor via module mako.ast"}
+{"id": "mako/pyparser.py:12:import:mako:_ast_util#0", "verdict": "internal", "target": "mako/_ast_util.py", "tier": "exact", "note": "submodule import"}
+{"id": "mako/pyparser.py:71:base:_ast_util.NodeVisitor#0", "verdict": "internal", "target": "mako/_ast_util.py::NodeVisitor", "tier": "exact", "note": "class via module"}
+{"id": "mako/runtime.py:15:import:mako:exceptions#0", "verdict": "internal", "target": "mako/exceptions.py", "tier": "exact", "note": "submodule import"}
+{"id": "mako/runtime.py:750:call:fn(y)#0", "verdict": "unresolvable", "reason": "dynamic_callee", "note": "result of a call is called"}
+{"id": "mako/runtime.py:929:call:callable_#0", "verdict": "unresolvable", "reason": "callable_value", "note": "parameter holding callable"}
+{"id": "mako/template.py:564:base:Template#0", "verdict": "internal", "target": "mako/template.py::Template", "tier": "exact", "note": "same-module class"}
+{"id": "mako/template.py:853:call:os.write#0", "verdict": "external", "origin": "stdlib", "ext_path": "os.write", "note": "stdlib"}
+{"id": "mako/testing/exclusions.py:31:call:pytest.mark.skipif#0", "verdict": "external", "origin": "third_party", "ext_path": "pytest.mark.skipif", "note": "pytest"}
+{"id": "mako/testing/helpers.py:50:call:pathlib.Path#0", "verdict": "external", "origin": "stdlib", "ext_path": "pathlib.Path", "note": "stdlib"}

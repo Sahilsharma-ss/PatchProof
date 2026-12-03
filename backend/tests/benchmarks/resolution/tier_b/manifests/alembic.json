@@ -1,0 +1,199 @@
+{
+ "package": "alembic",
+ "seed": 7,
+ "spec": [
+  35,
+  8,
+  4
+ ],
+ "sites": [
+  {
+   "id": "alembic/autogenerate/api.py:32:import:..runtime.environment:NameFilterType#0",
+   "split": "dev"
+  },
+  {
+   "id": "alembic/autogenerate/compare/schema.py:20:call:logging.getLogger#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/autogenerate/compare/util.py:70:call:self.inspector.dialect._overrides_default#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/autogenerate/render.py:1004:call:mod.startswith#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/command.py:547:call:ScriptDirectory.from_config#0",
+   "split": "dev"
+  },
+  {
+   "id": "alembic/command.py:677:call:rev_obj.cmd_format#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/config.py:276:call:isinstance#0",
+   "split": "dev"
+  },
+  {
+   "id": "alembic/ddl/impl.py:789:call:self._create_metadata_constraint_sig#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/ddl/mssql.py:287:base:ClauseElement#0",
+   "split": "dev"
+  },
+  {
+   "id": "alembic/ddl/mssql.py:303:base:Executable#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/ddl/mssql.py:480:call:\"exec sp_dropextendedproperty 'MS_Description', 'schema', {}, 'table', {}, 'column', {}\".format#0",
+   "split": "dev"
+  },
+  {
+   "id": "alembic/ddl/mysql.py:368:call:self._create_metadata_constraint_sig#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/ddl/mysql.py:372:call:set(conn_fk_by_sig).intersection#0",
+   "split": "dev"
+  },
+  {
+   "id": "alembic/ddl/mysql.py:380:call:mdfk.ondelete.lower#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/ddl/postgresql.py:24:import:sqlalchemy.schema:CreateIndex#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/ddl/sqlite.py:23:import:..util.sqla_compat:compiles#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/op.pyi:5:import:contextlib:contextmanager#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/operations/batch.py:27:import:..util.sqla_compat:_copy#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/operations/batch.py:348:call:OrderedDict#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/operations/batch.py:593:call:enumerate#0",
+   "split": "dev"
+  },
+  {
+   "id": "alembic/operations/batch.py:755:call:ValueError#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/operations/ops.py:107:call:cls.add_constraint_ops.dispatch(constraint.__visit_name__)#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/operations/ops.py:745:call:AddConstraintOp.register_add_constraint#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/operations/ops.py:2062:call:cls#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/runtime/migration.py:20:import:sqlalchemy:select#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/script/base.py:267:call:self._catch_revision_errors#0",
+   "split": "dev"
+  },
+  {
+   "id": "alembic/script/base.py:583:call:path.exists#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/script/base.py:831:call:Path#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/script/revision.py:1305:call:self.get_revision#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/testing/env.py:284:call:_write_config_file#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/testing/fixtures.py:133:call:drop_all_tables_from_metadata#0",
+   "split": "dev"
+  },
+  {
+   "id": "alembic/testing/fixtures.py:139:base:TestBase#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/testing/requirements.py:10:base:Requirements#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/testing/schemacompare.py:65:call:ClauseList#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/testing/suite/_autogen_fixtures.py:19:import:sqlalchemy:Table#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/testing/suite/_autogen_fixtures.py:146:call:String#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/testing/suite/_autogen_fixtures.py:248:call:Column#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/testing/suite/test_autogen_computed.py:64:call:sa.Computed#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/testing/suite/test_autogen_diffs.py:206:call:self._fixture#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/testing/suite/test_autogen_fks.py:50:call:Column#0",
+   "split": "dev"
+  },
+  {
+   "id": "alembic/testing/suite/test_autogen_fks.py:52:call:Column#0",
+   "split": "dev"
+  },
+  {
+   "id": "alembic/testing/suite/test_autogen_fks.py:356:call:String#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/testing/suite/test_autogen_fks.py:442:call:ForeignKeyConstraint#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/testing/suite/test_autogen_identity.py:109:call:testing.combinations#0",
+   "split": "dev"
+  },
+  {
+   "id": "alembic/testing/suite/test_environment.py:3:import:...migration:MigrationContext#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/util/editor.py:52:call:OSError#0",
+   "split": "test"
+  },
+  {
+   "id": "alembic/util/sqla_compat.py:189:call:connection.get_transaction#0",
+   "split": "test"
+  }
+ ]
+}

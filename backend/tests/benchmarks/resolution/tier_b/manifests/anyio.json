@@ -1,0 +1,199 @@
+{
+ "package": "anyio",
+ "seed": 7,
+ "spec": [
+  35,
+  8,
+  4
+ ],
+ "sites": [
+  {
+   "id": "anyio/__init__.py:44:import:._core._exceptions:TaskNotFinished#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/_backends/_asyncio.py:5:import:concurrent.futures#0",
+   "split": "dev"
+  },
+  {
+   "id": "anyio/_backends/_asyncio.py:21:import:asyncio.base_events:_run_until_complete_cb#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/_backends/_asyncio.py:519:call:self._host_task.cancelling#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/_backends/_asyncio.py:1375:base:asyncio.DatagramProtocol#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/_backends/_asyncio.py:1909:base:_RawSocketMixin#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/_backends/_asyncio.py:2597:call:wraps#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/_backends/_asyncio.py:2766:call:expired_worker.root_task.remove_done_callback#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/_backends/_asyncio.py:2803:call:current_task#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/_backends/_asyncio.py:2994:call:transport.close#0",
+   "split": "dev"
+  },
+  {
+   "id": "anyio/_backends/_trio.py:273:call:self._check_active#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/_backends/_trio.py:350:base:abc.ByteSendStream#0",
+   "split": "dev"
+  },
+  {
+   "id": "anyio/_backends/_trio.py:1060:base:TaskInfo#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/_core/_asyncio_selector_thread.py:69:call:asyncio.get_running_loop#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/_core/_concurrency_utils.py:154:call:tg.start_soon#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/_core/_contextmanagers.py:52:call:TypeError#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/_core/_fileio.py:16:import:typing:Final#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/_core/_fileio.py:170:call:to_thread.run_sync#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/_core/_fileio.py:279:call:self.path_cls#0",
+   "split": "dev"
+  },
+  {
+   "id": "anyio/_core/_fileio.py:607:call:self._path.glob#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/_core/_fileio.py:890:call:type(self)#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/_core/_futures.py:189:call:self.status.name.lower#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/_core/_sockets.py:571:call:cast#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/_core/_streams.py:44:call:warn#0",
+   "split": "dev"
+  },
+  {
+   "id": "anyio/_core/_synchronization.py:93:call:get_async_backend().create_event#0",
+   "split": "dev"
+  },
+  {
+   "id": "anyio/_core/_synchronization.py:295:call:self.release#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/_lazyimport.py:23:call:_build_lazy_map#0",
+   "split": "dev"
+  },
+  {
+   "id": "anyio/abc/_subprocesses.py:7:import:._resources:AsyncResource#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/from_thread.py:62:call:NoEventLoopError#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/from_thread.py:118:call:_token_or_error#0",
+   "split": "dev"
+  },
+  {
+   "id": "anyio/from_thread.py:286:call:future.set_running_or_notify_cancel#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/functools.py:14:import:collections.abc:Coroutine#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/functools.py:213:call:cache_entry.move_to_end#0",
+   "split": "dev"
+  },
+  {
+   "id": "anyio/itertools.py:128:call:checkpoint#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/itertools.py:166:call:cancel_shielded_checkpoint#0",
+   "split": "dev"
+  },
+  {
+   "id": "anyio/itertools.py:432:call:normalize_index#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/itertools.py:502:call:itertools.permutations#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/itertools.py:521:call:_iterate#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/lowlevel.py:14:import:dataclasses:dataclass#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/lowlevel.py:212:call:ValueError#0",
+   "split": "dev"
+  },
+  {
+   "id": "anyio/pytest_plugin.py:324:call:isinstance#0",
+   "split": "dev"
+  },
+  {
+   "id": "anyio/streams/buffered.py:9:import:sys#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/streams/file.py:88:call:ValueError#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/to_interpreter.py:169:call:worker.destroy#0",
+   "split": "test"
+  },
+  {
+   "id": "anyio/to_interpreter.py:244:call:CapacityLimiter#0",
+   "split": "dev"
+  },
+  {
+   "id": "anyio/to_process.py:86:call:process.aclose#0",
+   "split": "dev"
+  },
+  {
+   "id": "anyio/to_thread.py:80:call:get_async_backend().current_default_thread_limiter#0",
+   "split": "test"
+  }
+ ]
+}
