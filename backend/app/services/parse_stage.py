@@ -48,6 +48,9 @@ def _summary(stats: PersistStats, result: ParseResult) -> str | None:
     if stats.failed:
         head = "; ".join(f"{p}: {r}" for p, r in stats.failed[:20])
         parts.append(f"{len(stats.failed)} file(s) failed. {head}")
+    if stats.partial:
+        head = "; ".join(f"{p}: {r}" for p, r in stats.partial[:20])
+        parts.append(f"{len(stats.partial)} file(s) parsed partially. {head}")
     if result.unavailable_languages:
         parts.append("no extractor for: " + ", ".join(
             f"{k} ({v})" for k, v in result.unavailable_languages.items()))
@@ -109,7 +112,7 @@ def run_parse_stage(db: Session, *, repo_id, snapshot_id, workspace_path,
     try:
         result = ParserManager(repo_root=workspace_path).parse_repository()
         stats = persist_parse_result(db, repo_id, snapshot_id, result, Path(workspace_path))
-        status = "COMPLETED_WITH_ERRORS" if stats.failed else "COMPLETED"
+        status = "COMPLETED_WITH_ERRORS" if (stats.failed or stats.partial) else "COMPLETED"
 
         db.execute(update(Scan).where(Scan.scan_id == scan_id).values(
             status=status, completed_at=func.now(),
@@ -137,6 +140,28 @@ def run_parse_stage(db: Session, *, repo_id, snapshot_id, workspace_path,
                        .values(status="FAILED"))
         db.commit()
         raise
+
+
+def record_failed_scan(db: Session, *, repo_id, snapshot_id, message: str,
+                       to_commit_sha: str = "0" * 40) -> None:
+    """
+    Record a failure that happened before parsing could start (e.g. the clone
+    failed). A snapshot that was never READY becomes FAILED; a READY one keeps
+    serving its previous data and only gains a FAILED scan row.
+    """
+    snapshot = db.scalar(select(Snapshot).where(
+        Snapshot.repo_id == repo_id, Snapshot.snapshot_id == snapshot_id))
+    if snapshot is None:
+        raise ValueError("snapshot does not belong to this repository")
+    was_ready = snapshot.status == "READY"
+    db.add(Scan(repo_id=repo_id, snapshot_id=snapshot_id,
+                scan_type="INCREMENTAL" if was_ready else "FULL",
+                status="FAILED", from_commit_sha=snapshot.commit_sha if was_ready else None,
+                to_commit_sha=to_commit_sha, completed_at=func.now(),
+                error_message=message[:4000]))
+    if not was_ready:
+        snapshot.status = "FAILED"
+    db.commit()
 
 
 def run_scan_job(repo_id, workspace_path: str | Path) -> None:

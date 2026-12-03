@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.services.parser.models.parser_models import FileInfo
 from app.services.parser.parser_manager import ParseResult
-from app.services.row_mapper import map_contents, map_file_row
+from app.services.row_mapper import is_recovered, map_contents, map_file_row
 from database.models.file import File
 from database.models.function_call import FunctionCall
 from database.models.import_model import Import
@@ -39,11 +39,17 @@ class PersistStats:
     unchanged: int = 0
     deleted: int = 0
     failed: list[tuple[str, str]] = field(default_factory=list)
+    # Files stored as PARTIAL: the parser hit a syntax error but recovered the rest.
+    partial: list[tuple[str, str]] = field(default_factory=list)
 
 
 def _bulk(db: Session, model: type, rows: list[dict[str, Any]]) -> None:
+    # Core insert on the table, not ORM bulk insert on the model: the ORM
+    # version splits rows into separate statements whenever optional columns
+    # differ between rows (110 round trips for 376 call rows). Every row from
+    # row_mapper has the same keys, so this is a single statement per batch.
     if rows:
-        db.execute(insert(model), rows)
+        db.execute(insert(model.__table__), rows)
 
 
 def git_blob_sha(data: bytes) -> str:
@@ -130,7 +136,7 @@ def _persist_one(
     # A file that failed parsing never modifies existing records. A brand-new
     # file is still recorded (parse_status = FAILED, no children) so that the
     # knowledge base knows it exists.
-    if info.parse_error:
+    if info.parse_error and not is_recovered(info):
         if cur is None:
             frow = map_file_row(info, repo_id, uuid.uuid4(), None, snapshot_id=snapshot_id)
             db.execute(insert(File), [frow])
@@ -175,6 +181,53 @@ def _persist_one(
     _bulk(db, UnresolvedReference, c.unresolved_references)
 
     return status
+
+
+def _persist_new_batch(
+    db: Session,
+    repo_id,
+    root: Path,
+    infos: list[FileInfo],
+    persist_free_names: bool,
+    symbol_id_map: dict[str, uuid.UUID],
+    snapshot_id,
+) -> None:
+    """
+    Insert many brand-new files at once: one INSERT per table instead of
+    roughly ten statements per file. Matters when the database is far away
+    (every statement is a network round trip). All or nothing: on any error
+    the savepoint is rolled back and the caller falls back to file-by-file.
+    """
+    working = symbol_id_map.copy()
+    file_rows: list[dict[str, Any]] = []
+    per_table: dict[str, list[dict[str, Any]]] = {
+        "imports": [], "symbols": [], "parameters": [], "variables": [],
+        "function_calls": [], "unresolved_references": [],
+    }
+
+    for info in infos:
+        size, blob_sha = _read_file_facts(root / info.relative_path)
+        file_id = uuid.uuid4()
+        frow = map_file_row(info, repo_id, file_id, size,
+                            snapshot_id=snapshot_id, git_blob_sha=blob_sha)
+        contents = map_contents(info, repo_id, file_id,
+                                persist_free_names=persist_free_names,
+                                symbol_id_map=working,
+                                file_is_test=frow.get("is_test"))
+        file_rows.append(frow)
+        for name, rows in per_table.items():
+            rows.extend(getattr(contents, name))
+
+    with db.begin_nested():
+        _bulk(db, File, file_rows)                      # parents before children
+        _bulk(db, Import, per_table["imports"])
+        _bulk(db, Symbol, per_table["symbols"])         # a class precedes its methods
+        _bulk(db, Parameter, per_table["parameters"])
+        _bulk(db, Variable, per_table["variables"])
+        _bulk(db, FunctionCall, per_table["function_calls"])
+        _bulk(db, UnresolvedReference, per_table["unresolved_references"])
+
+    symbol_id_map.update(working)
 
 
 def persist_parse_result(
@@ -222,11 +275,29 @@ def persist_parse_result(
         )
     }
 
-    # 3. Persist parsed files, each inside its own savepoint
-    seen: set[str] = set()
+    # 3a. Brand-new, parseable files go in together (fast path).
+    new_files = [i for i in result.files
+                 if (not i.parse_error or is_recovered(i)) and i.relative_path not in existing]
+    batched: set[str] = set()
+    if len(new_files) > 1:
+        try:
+            _persist_new_batch(db, repo_id, root, new_files, persist_free_names,
+                               symbol_id_map, snapshot_id)
+            batched = {i.relative_path for i in new_files}
+            stats.added += len(new_files)
+            stats.partial += [(i.relative_path, i.parse_error) for i in new_files if i.parse_error]
+        except Exception:
+            logger.warning("Batch insert failed; falling back to file-by-file",
+                           exc_info=True)
+
+    # 3b. Everything else (changed files, unparseable files, batch fallback),
+    #     each inside its own savepoint so one bad file cannot spoil the rest.
+    seen: set[str] = set(batched)
 
     for info in result.files:
         path = info.relative_path
+        if path in batched:
+            continue
         seen.add(path)
 
         # A copy, so a failed file cannot contaminate the shared mapping.
@@ -249,6 +320,8 @@ def persist_parse_result(
         else:
             symbol_id_map.update(working_map)
             setattr(stats, status, getattr(stats, status) + 1)
+            if info.parse_error and status in ("added", "updated"):
+                stats.partial.append((path, info.parse_error))
 
     # 4. Files that disappeared from the repository are removed (hard delete)
     if detect_deletions:

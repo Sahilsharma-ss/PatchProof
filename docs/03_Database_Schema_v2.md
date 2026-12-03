@@ -335,3 +335,14 @@ Implemented on `feature/schema-v2` (not merged, not applied to Supabase):
   parse status.
 - Full-text search over camelCase identifiers does not match word parts (`search` does not match
   `searchPlaces`); use the trigram or `ILIKE` path for partial names.
+
+### 12.1 Export aliases (added after the ShapesDemo test)
+
+- Parser: `FileInfo.export_targets` maps each exported name to the local name it refers to
+  (`{"helper": "internalHelper", "default": "Shape"}`); JS/TS only (TS also records `export =`).
+  Re-exports (`export { x } from "./m"`) have no local target and are left out.
+- Stored in `files.extra.export_targets`, and as `symbols.extra.exported_as` (list) on top-level symbols,
+  so an importer can be followed to its definition from either side.
+- Limitation found: an unchanged file is skipped on rescan (content hash), so a parser improvement does not
+  backfill rows already stored. Needs a parser-version marker on files (not built).
+- Not covered yet: alias chains through `export * from`, Python `__all__` aliases, Java.
