@@ -1,8 +1,9 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKeyConstraint, Index, Integer, String, text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import (CheckConstraint, DateTime, ForeignKeyConstraint, Index, Integer, SmallInteger, String,
+                        text)
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from database.base import Base
@@ -61,6 +62,8 @@ class Relationship(Base):
         String(20), nullable=False, server_default=text("'EXACT'")
     )
     resolution_method: Mapped[str | None] = mapped_column(String(50))
+    evidence: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))   # None -> SQL NULL, never JSON null
+    resolver_version: Mapped[int | None] = mapped_column(SmallInteger)
     line_number: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=text("now()"), nullable=False

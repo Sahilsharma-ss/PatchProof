@@ -3,6 +3,7 @@ from datetime import datetime
 
 from sqlalchemy import (
     BigInteger,
+    SmallInteger,
     Boolean,
     DateTime,
     ForeignKeyConstraint,
@@ -62,6 +63,10 @@ class File(Base):
     extension: Mapped[str | None] = mapped_column(String(50))
     language: Mapped[str | None] = mapped_column(String(100))
     content_hash: Mapped[str | None] = mapped_column(String(64))
+    # Version of the extractor that produced this file's facts (app/services/parser/versions.py);
+    # NULL = stored before the marker existed (counts as 1). A lower value than the current one makes
+    # the next scan re-extract the file even though its content is unchanged.
+    parser_version: Mapped[int | None] = mapped_column(SmallInteger)
     git_blob_sha: Mapped[str | None] = mapped_column(String(40))
     size_bytes: Mapped[int | None] = mapped_column(BigInteger)
     line_count: Mapped[int | None] = mapped_column(Integer)

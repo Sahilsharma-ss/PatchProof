@@ -12,10 +12,11 @@ from database.models.import_model import Import
 from database.models.function_call import FunctionCall
 from database.models.relationship import Relationship
 from database.models.unresolved_reference import UnresolvedReference
+from database.models.reference_candidate import ReferenceCandidate
 
 __all__ = [
     "User", "UserSession", "Repository", "UserRepository",
     "Snapshot", "Scan",
     "File", "Symbol", "Parameter", "Variable", "Import",
-    "FunctionCall", "Relationship", "UnresolvedReference",
+    "FunctionCall", "Relationship", "UnresolvedReference", "ReferenceCandidate",
 ]

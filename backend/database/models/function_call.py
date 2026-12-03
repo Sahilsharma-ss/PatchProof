@@ -1,7 +1,8 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKeyConstraint, Index, Integer, String, text
+from sqlalchemy import (CheckConstraint, DateTime, ForeignKeyConstraint, Index, Integer, SmallInteger, String,
+                        UniqueConstraint, text)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -36,6 +37,14 @@ class FunctionCall(Base):
             name="fk_calls_target_symbol",
         ),
         in_check("resolution", RESOLUTIONS, "function_calls_resolution_check"),
+        UniqueConstraint("repo_id", "call_id", name="unique_repo_call_id"),      # composite FK target
+        # A link exists exactly when the call is EXACT or INFERRED, and every attempted resolution has
+        # evidence (design doc 08, section 8.2). The BEFORE UPDATE trigger in migration 0006 turns a link
+        # that loses its target (FK `SET NULL`) back into PENDING so this stays true.
+        CheckConstraint("(resolution IN ('EXACT', 'INFERRED')) = (target_symbol_id IS NOT NULL)",
+                        name="function_calls_linked_iff_target"),
+        CheckConstraint("resolution = 'PENDING' OR (evidence IS NOT NULL AND jsonb_typeof(evidence) = 'object')",
+                        name="function_calls_evidence_present"),
         Index("ix_calls_repo_target_symbol", "repo_id", "target_symbol_id"),  # callers
         Index("ix_calls_repo_source_symbol", "repo_id", "source_symbol_id"),  # callees
         Index("ix_calls_repo_source_file", "repo_id", "source_file_id"),
@@ -62,6 +71,11 @@ class FunctionCall(Base):
     )
     resolution_method: Mapped[str | None] = mapped_column(String(50))
     candidate_count: Mapped[int | None] = mapped_column(Integer)
+    # Why and how: ordered proof steps, caveats, external origin, target key (doc 08, section 7).
+    evidence: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))   # None -> SQL NULL, never JSON null
+    reason_code: Mapped[str | None] = mapped_column(String(40))      # why UNRESOLVED / AMBIGUOUS
+    resolver_version: Mapped[int | None] = mapped_column(SmallInteger)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     extra: Mapped[dict | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=text("now()"), nullable=False

@@ -7,6 +7,7 @@ from pathlib import PurePosixPath
 from typing import Any, Iterator
 
 from app.services.parser.models.parser_models import FileInfo, SymbolInfo
+from app.services.parser.versions import parser_version
 from app.services.test_detection import is_test_file
 
 CONTAINER_TYPES = {"CLASS", "INTERFACE", "ENUM", "STRUCT", "TRAIT"}
@@ -70,6 +71,7 @@ def map_file_row(
         file_name=p.name[:255],
         extension=p.suffix.lower()[:50] or None,
         language=info.language,
+        parser_version=parser_version(info.language),
         size_bytes=size_bytes,
         line_count=info.end_line or None,
         git_blob_sha=git_blob_sha,
@@ -193,6 +195,9 @@ def map_contents(
                 type_parameters=s.type_parameters,
                 raises=s.raises,
                 handled_exceptions=s.handled_exceptions,
+                class_keywords=s.class_keywords,
+                global_declarations=s.global_declarations,
+                nonlocal_declarations=s.nonlocal_declarations,
             )),
         ))
 
@@ -265,6 +270,7 @@ def _var(repo_id, file_id, symbol_id, v) -> dict[str, Any]:
             default_value=v.default_value,
             is_optional=v.is_optional,
             end_line=v.end_line,
+            value_callee=v.value_callee,
         )),
     )
 
@@ -289,5 +295,6 @@ def _call(repo_id, file_id, symbol_id, c) -> dict[str, Any]:
             is_super_call=c.is_super_call,
             is_constructor=c.is_constructor,
             is_method_ref=c.is_method_ref,
+            in_lambda=c.in_lambda,
         )),
     )
