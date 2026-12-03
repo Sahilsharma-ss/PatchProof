@@ -1,0 +1,91 @@
+"""
+The raw references and symbols of a fixture exactly as the pipeline would persist them: the real extractor
+(ParserManager) followed by the real row mapper. No database is needed.
+"""
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from app.services.parser.parser_manager import ParserManager
+from app.services.row_mapper import is_recovered, map_contents
+
+
+@dataclass(frozen=True)
+class Site:
+    path: str
+    line: int
+    ref_kind: str
+    key: str
+    index: int
+    column: int = 0
+    call_kind: str | None = None
+    receiver: str | None = None
+    called_name: str | None = None
+    source_symbol: str | None = None     # qualified name of the enclosing symbol, None = module level
+    file_status: str = "PARSED"
+
+    @property
+    def id(self) -> tuple:
+        return (self.path, self.line, self.ref_kind, self.key, self.index)
+
+
+@dataclass(frozen=True)
+class SymbolRow:
+    path: str
+    qualname: str
+    name: str
+    symbol_type: str
+    start_line: int
+
+
+@dataclass
+class FixtureFacts:
+    name: str
+    root: Path
+    files: dict[str, str] = field(default_factory=dict)      # path -> PARSED | PARTIAL | FAILED
+    sites: list[Site] = field(default_factory=list)
+    symbols: list[SymbolRow] = field(default_factory=list)
+
+
+def _status(info) -> str:
+    return "PARTIAL" if is_recovered(info) else "FAILED" if info.parse_error else "PARSED"
+
+
+def load_facts(fixture_dir: Path) -> FixtureFacts:
+    facts = FixtureFacts(fixture_dir.name, fixture_dir)
+    result = ParserManager(repo_root=fixture_dir).parse_repository()
+    repo_id = uuid.uuid4()
+    for info in sorted(result.files, key=lambda i: i.relative_path):
+        if info.language != "python":
+            continue
+        path = info.relative_path
+        status = _status(info)
+        facts.files[path] = status
+        file_id = uuid.uuid4()
+        c = map_contents(info, repo_id, file_id)
+        by_id = {s["symbol_id"]: s for s in c.symbols}
+        for s in c.symbols:
+            facts.symbols.append(SymbolRow(path, s["qualified_name"], s["symbol_name"],
+                                           s["symbol_type"], s["start_line"]))
+        counts: dict = {}
+        calls = sorted(c.function_calls, key=lambda r: (r["line_number"] or 0, (r["extra"] or {}).get("column", 0)))
+        for r in calls:
+            x = r["extra"] or {}
+            key = x.get("callee_expr") or r["called_name"]
+            k = (path, r["line_number"], "call", key)
+            idx = counts.get(k, 0)
+            counts[k] = idx + 1
+            sym = by_id.get(r["source_symbol_id"])
+            facts.sites.append(Site(path, r["line_number"], "call", key, idx, x.get("column", 0),
+                                    r["call_kind"], r["receiver"], r["called_name"],
+                                    sym["qualified_name"] if sym else None, status))
+        for r in sorted(c.imports, key=lambda r: r["line_number"] or 0):
+            key = r["module_name"] + (f":{r['imported_name']}" if r["imported_name"] else "")
+            k = (path, r["line_number"], "import", key)
+            idx = counts.get(k, 0)
+            counts[k] = idx + 1
+            facts.sites.append(Site(path, r["line_number"], "import", key, idx, 0, None, None,
+                                    r["imported_name"], None, status))
+    return facts
