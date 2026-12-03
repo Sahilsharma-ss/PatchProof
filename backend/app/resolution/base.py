@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import uuid
 from abc import ABC, abstractmethod
-from typing import ClassVar
+from typing import ClassVar, Optional
 
 from .layer import LayerView
 from .types import HierarchyResult, Resolution
@@ -33,13 +33,18 @@ class LanguageResolver(ABC):
         self.view = view
 
     @abstractmethod
-    def resolve_imports(self) -> dict[uuid.UUID, Resolution]:
-        """One Resolution per import row of the view, keyed by `import_id`."""
+    def resolve_imports(self, files: Optional[set[uuid.UUID]] = None) -> dict[uuid.UUID, Resolution]:
+        """
+        One Resolution per import row of the view, keyed by `import_id`. `files` restricts the result to rows whose
+        SOURCE file is in the set (incremental resolution); the whole view is still the evidence. Results must be a
+        pure function of the view: the same facts give the same results whatever subset is asked for.
+        """
 
-    def resolve_calls(self) -> dict[uuid.UUID, Resolution]:
-        """One Resolution per call row of the view, keyed by `call_id`. Optional."""
+    def resolve_calls(self, files: Optional[set[uuid.UUID]] = None) -> dict[uuid.UUID, Resolution]:
+        """One Resolution per call row (restricted to source `files` when given), keyed by `call_id`. Optional."""
         return {}
 
-    def resolve_hierarchy(self) -> HierarchyResult:
-        """What every base class / interface reference denotes, and which methods override which. Optional."""
+    def resolve_hierarchy(self, files: Optional[set[uuid.UUID]] = None) -> HierarchyResult:
+        """What every base class / interface reference denotes (and which methods override which) for classes defined
+        in `files` (all when None). Optional."""
         return HierarchyResult()

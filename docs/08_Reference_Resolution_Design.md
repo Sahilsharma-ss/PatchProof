@@ -997,6 +997,53 @@ approval.
   * Tests: 24 pure type-inference tests plus updates to the call tests. Full backend suite: 713 passed locally; `alembic check`
     clean.
 
+* **R6 (incremental resolution, scan wiring) — done, local database only:** resolver version 4 (typed receivers re-resolve on first run).
+  * **Wired into the scan (D3):** `run_parse_stage` now runs persist -> resolve -> publish in ONE transaction. Resolution runs
+    in a savepoint: if it fails, its writes are rolled back, the facts are still published (READY), references stay PENDING, the
+    scan is `COMPLETED_WITH_ERRORS` with "reference resolution failed ..." and `resolution_stats.error`; the next scan heals
+    it without any file changing (PENDING rows alone make files dirty). Tested incl. a failure after the imports were written.
+    `scans.calls_resolved` = EXACT+INFERRED, `calls_unresolved` = UNRESOLVED+AMBIGUOUS+PENDING for the WHOLE snapshot (EXTERNAL
+    is neither; the breakdown is in `resolution_stats.snapshot`).
+  * **Planner (`planner.py`, language-independent, reads only stored rows):** dirty = changed files + files with PENDING /
+    older-version / candidate-inconsistent rows; stage A (file set changed): re-resolve ALL imports first and add the files whose
+    import result changed; then the reverse closure over dependency edges: import targets, ambiguity candidates (import and
+    call), call targets, hierarchy edges, and every file in the stored `evidence.completeness.consulted`. A result whose
+    consulted list was truncated (> 12 files) puts its file in an `unbounded` set that is re-resolved whenever anything is.
+    A language resolver stays a pure function of the view, so incremental correctness reduces to "dirty covers every file whose
+    stored result would differ". `LanguageResolver.resolve_imports/calls/hierarchy(files)` take an optional source-file subset.
+  * **The guard is differential:** after random edit sequences (edits, PARTIAL/FAILED variants, added/removed/moved modules, a
+    second import root making `import utils` ambiguous), the stored state of INCREMENTAL resolution must equal a from-scratch scan
+    plus FULL resolution (compared by paths, names, lines, statuses, methods, reasons, evidence, candidates, edges, bases). 14
+    seeds x 6 steps pass. It found a real bug on its first run (`write_hierarchy` rejected a base pointing into an untouched file;
+    the sink now separates symbols a result may point at from symbols whose stored facts it owns).
+  * **Mutation check of the planner:** 8 of 8 deliberate breaks caught (no closure, no stage A, stale rows ignored, changed files
+    ignored, consulted files ignored, and each structural source — import targets, import candidates, call targets, call
+    candidates, hierarchy edges — ignored). Five of those were first MISSED because the sources overlap; a per-source test
+    (each source alone, evidence lists emptied, the others removed) was added.
+  * **Deviation from D2:** call evidence no longer stores `overridden_in`. The list of overriding subclasses depends on files that
+    IMPORT the base's file, i.e. the reverse of every dependency edge, so a stored list would go stale without the base file
+    changing and incremental would differ from full. It is derivable from the stored OVERRIDES edges; evidence keeps the caveat
+    `runtime_class_may_be_subclass`.
+  * **Performance finding (measured, not assumed):** after a bulk insert PostgreSQL's planner statistics are stale and a 110-row
+    `UPDATE function_calls` took 12 s on a 20k-call repository (1.7 ms after `ANALYZE`); persistence of a one-file edit took
+    13.6 s. Bulk scans (>= 10 files added/removed, or >= 50 rewritten) now `ANALYZE` the resolution tables inside the scan.
+    `tests/perf/resolution_perf.py` (synthetic 300-file layered repo: 3,300 symbols, 20,400 calls, 1,500 imports; one machine,
+    local PostgreSQL 17, indicative only): scan incl. analyze 7.3 s; FULL resolution 14.2 s (peak 101 MB Python allocations,
+    process RSS 312 MB); incremental with nothing changed 1.3 s; leaf edit: persist 0.14 s + resolve 1.6 s (1 of 300 files dirty);
+    hub edit: resolve 3.2 s (36 of 300 dirty). Parsing the whole repository (3.1 s) is now the largest part of an edit's cost.
+    Not measured: Supabase (about 70 ms per statement, so expect roughly 100x more statement time for per-row work and rely on
+    the batched statements), repositories above this size, concurrent scans.
+  * **Known limits:** the language layer is always loaded whole (memory is linear in the repository; an incremental run saves
+    compute and writes, not loading); dependency edges are read from the whole snapshot on every incremental run; a file that
+    gains an `__init__.py` or a new root changes module names globally, which stage A handles by re-resolving all imports;
+    TESTS edges and non-call references are still not produced.
+  * **Deployment note:** this branch's code needs migration 0006 (and its columns). It is NOT applied to Supabase; applying it
+    is a separate step needing your explicit approval, and the app must not run against the 0005 schema (it already could not
+    since R1 added `files.parser_version`).
+  * Tests: 29 incremental/planner integration tests (differential x14, leaf/hub/new-module/ambiguity/version behaviour, planner
+    sources), 6 scan-pipeline tests (real clone-scan-resolve, failure and healing), retrieval tests updated (they asserted PENDING
+    before resolution existed). Full backend suite: 748 passed locally; `alembic check` clean.
+
 ## 18. Decisions requiring your approval
 
 | # | Decision | My recommendation | Alternatives |

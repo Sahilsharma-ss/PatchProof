@@ -64,7 +64,7 @@ def flags(call):
 
 # ------------------------------------------------------------------------- raw calls
 
-def test_calls_made_by_a_symbol_are_raw_and_unresolved(db, real, refs):
+def test_calls_made_by_a_symbol_keep_their_raw_facts_next_to_the_resolution(db, real, refs):
     with read_transaction(db):
         svc = service(db, real.alice, refs)
         env = svc.list_symbol_calls(sym(svc, "mod.py", "run"))
@@ -73,8 +73,13 @@ def test_calls_made_by_a_symbol_are_raw_and_unresolved(db, real, refs):
     assert [(c.line, c.source_symbol) for c in calls] == [(17, "run"), (18, "run"), (18, "run"), (18, "run")]
     assert [c.column_byte for c in calls] == [8, 11, 23, 41]
     for c in calls:
-        assert c.reference_kind == "RAW" and c.resolution == "PENDING"
-        assert c.resolved is False and c.target_symbol_id is None and c.resolution_method is None
+        assert c.reference_kind == "RAW"                                  # the raw facts above are unchanged by resolution
+        assert c.resolved is False and c.target_symbol_id is None         # nothing here resolves to a repository symbol
+    other, exit_, len_, helper = calls
+    # `other` comes from a relative import in a top-level script (beyond the top package); `system` is `import sys as system`;
+    # `len` and `helper` could come from `from ..up import *`, whose content is unknown, so neither is claimed
+    assert [(c.resolution, c.resolution_method) for c in calls] == [
+        ("UNRESOLVED", "import_from"), ("EXTERNAL", "stdlib"), ("UNRESOLVED", "call"), ("UNRESOLVED", "call")]
     other, exit_, _, helper = calls
     assert (other.call_kind, other.receiver, other.callee_expr) == ("NAME", None, "other")
     assert (exit_.call_kind, exit_.receiver, exit_.callee_expr) == ("ATTRIBUTE", "system", "system.exit")
@@ -166,7 +171,11 @@ def test_python_imports(db, real, refs):
     assert (by[("..up", "*")].is_star, by[("..up", "*")].relative_level) == (True, 2)
     assert by[("ujson", None)].is_conditional and by[("json", None)].is_conditional and not by[("os", None)].is_conditional
     assert by[(".models", "Invoice")].is_type_checking and not by[("typing", "TYPE_CHECKING")].is_type_checking
-    assert all(i.reference_kind == "RAW" and i.resolution == "PENDING" and i.resolved is False for i in imports)
+    assert all(i.reference_kind == "RAW" and i.resolved is False for i in imports)          # none links into the repository
+    assert {(i.module, i.imported_name): i.resolution for i in imports} == {
+        ("os", None): "EXTERNAL", ("sys", None): "EXTERNAL", (".", "sibling"): "UNRESOLVED", (".pkg", "thing"): "UNRESOLVED",
+        ("..up", "*"): "UNRESOLVED", ("typing", "TYPE_CHECKING"): "EXTERNAL", ("ujson", None): "EXTERNAL",
+        ("json", None): "EXTERNAL", (".models", "Invoice"): "UNRESOLVED"}
 
 
 def test_javascript_and_java_imports(db, real, refs):
@@ -203,7 +212,7 @@ def test_import_pagination_and_errors(db, real, refs):
 
 # ------------------------------------------------------- name-only call-site search
 
-def test_call_sites_are_name_only_and_never_resolved_by_name(db, real, dup):
+def test_call_site_search_is_name_only_while_stored_resolution_follows_the_import(db, real, dup):
     with read_transaction(db):
         svc = service(db, real.alice, dup)
         env = svc.find_call_sites_by_name("helper")
@@ -213,7 +222,11 @@ def test_call_sites_are_name_only_and_never_resolved_by_name(db, real, dup):
     assert d.name == "helper" and d.match_basis == "NAME_ONLY" and "not verified callers" in d.warning
     assert [(s.file_path, s.line, s.source_symbol) for s in d.sites] == [("c.py", 4, "use")]
     site = d.sites[0]
-    assert site.resolved is False and site.target_symbol_id is None and site.resolution == "PENDING"
+    # The search itself never resolves anything by name, but the stored resolution of that call site is right where a name
+    # match would not be: c.py imports helper from a.py, so it is a.py's helper, not b.py's.
+    assert site.resolved is True and site.resolution == "EXACT" and site.resolution_method == "import_from"
+    a_helper = [s.symbol_id for s in defs if s.file_path == "a.py"][0]
+    assert site.target_symbol_id == a_helper
 
 
 def test_call_site_search_details(db, real, refs, dup):

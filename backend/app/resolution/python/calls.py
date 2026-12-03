@@ -79,8 +79,8 @@ class CallResolver:
 
     # ------------------------------------------------------------------ public
 
-    def resolve_all(self) -> dict[uuid.UUID, Resolution]:
-        order = sorted(self.view.calls.values(), key=lambda c: (self.view.path_of(c.file_id), c.line or 0, str(c.call_id)))
+    def resolve_all(self, files: Optional[set[uuid.UUID]] = None) -> dict[uuid.UUID, Resolution]:
+        order = sorted((c for c in self.view.calls.values() if files is None or c.file_id in files), key=lambda c: (self.view.path_of(c.file_id), c.line or 0, str(c.call_id)))
         return {c.call_id: self.resolve(c) for c in order}
 
     def resolve(self, call: CallFacts) -> Resolution:
@@ -650,10 +650,9 @@ class CallResolver:
         ev.step("mro", cls=cls.qualified_name, **self.classes.describe(mro))
         m = self.classes.lookup(cls, attr, skip=skip)
         if mode != "named_class":
+            # Which subclasses override the name is NOT stored here: it depends on files that import this one, so a
+            # stored list would go stale without this file changing. It is derivable from the OVERRIDES edges.
             ev.downgrade("runtime_class_may_be_subclass" if mode != "super" else "super_follows_runtime_mro")
-            over = self.classes.overriders(cls, attr) if mode != "super" else []
-            if over:
-                ev.detail(overridden_in=over[:5], overridden_count=len(over))
         f = self.view.files[cls.file_id]
         ev.consulted(f.path, f.parse_status)
         for c in m.caveats:

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Iterable, Mapping
 
 from sqlalchemy import bindparam, delete, func, select, update
@@ -46,6 +46,7 @@ class WriteStats:
     changed: int = 0
     unchanged: int = 0
     candidates_written: int = 0
+    changed_ids: list = field(default_factory=list)        # ids of the rows whose stored result actually changed
 
 
 def _canon(evidence) -> str | None:
@@ -116,6 +117,7 @@ def write_results(db: Session, repo_id: uuid.UUID, spec: KindSpec, known_ids: It
         else:
             changed.append(rid)
     stats.changed = len(changed)
+    stats.changed_ids = list(changed)
 
     if changed:
         values = dict(resolution=bindparam("v_resolution"), target_symbol_id=bindparam("v_symbol"),
@@ -171,21 +173,25 @@ class HierarchyWriteStats:
 
 
 def write_hierarchy(db: Session, repo_id: uuid.UUID, known_symbol_ids: Iterable[uuid.UUID], result: HierarchyResult, *,
-                    version: int) -> HierarchyWriteStats:
+                    version: int, owned_symbol_ids: Iterable[uuid.UUID] | None = None) -> HierarchyWriteStats:
     """
     Make the stored class-hierarchy facts of the layer equal to `result`:
       * linked bases   -> `relationships` rows (INHERITS / IMPLEMENTS), overrides -> OVERRIDES rows
       * other bases    -> `unresolved_references` rows of type BASE_CLASS (relationships need both endpoints)
     Scoped to the symbols of the layer: rows whose source is not one of them are never read, changed or deleted.
+    `known_symbol_ids` is every symbol of the layer (what a result may point at); `owned_symbol_ids` (default: the same)
+    are the symbols whose stored facts this call replaces. An incremental run owns only the symbols of the files it
+    re-resolved, but their bases and overrides may point at symbols in files it did not touch.
     """
     known = set(known_symbol_ids)
+    owned = set(owned_symbol_ids) if owned_symbol_ids is not None else known
     stats = HierarchyWriteStats()
     types = ("INHERITS", "IMPLEMENTS", "OVERRIDES")
     for b in result.bases:
-        if b.class_symbol_id not in known or (b.resolution.target_symbol_id is not None and b.resolution.target_symbol_id not in known):
+        if b.class_symbol_id not in owned or (b.resolution.target_symbol_id is not None and b.resolution.target_symbol_id not in known):
             raise ValueError("a base resolution refers to a symbol outside the layer being resolved")
     for o in result.overrides:
-        if o.method_id not in known or o.overridden_id not in known:
+        if o.method_id not in owned or o.overridden_id not in known:
             raise ValueError("an override edge refers to a symbol outside the layer being resolved")
 
     desired: dict[tuple, dict] = {}
@@ -203,7 +209,7 @@ def write_hierarchy(db: Session, repo_id: uuid.UUID, known_symbol_ids: Iterable[
             resolution=o.status, resolution_method=o.method, evidence=o.evidence, line_number=o.line)
 
     rel = Relationship.__table__
-    ids = sorted(known, key=str)
+    ids = sorted(owned, key=str)
     current: dict[tuple, tuple] = {}
     for part in _chunks(ids):
         for row in db.execute(select(rel.c.relationship_id, rel.c.source_symbol_id, rel.c.target_symbol_id,

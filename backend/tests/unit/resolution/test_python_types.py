@@ -351,7 +351,7 @@ def test_union_attribute_and_blocked_unions(tmp_path):
 
 # ---------------------------------------------------------------------------- dispatch, evidence, stability
 
-def test_a_typed_receiver_lists_the_subclasses_that_may_override(tmp_path):
+def test_a_typed_receiver_of_a_base_class_is_inferred_because_a_subclass_may_override(tmp_path):
     w = world(tmp_path, {"m.py": """
         class Base:
             def run(self): ...
@@ -362,7 +362,7 @@ def test_a_typed_receiver_lists_the_subclasses_that_may_override(tmp_path):
     """})
     r = w.call("m.py", "b.run")
     assert_inferred(w, r, ("m.py", "Base.run"), "runtime_class_may_be_subclass")
-    assert r.evidence["details"]["overridden_in"] == ["Sub"]
+    assert "details" not in r.evidence
 
 
 def test_typed_receivers_with_incomplete_hierarchies_are_not_proven(tmp_path):

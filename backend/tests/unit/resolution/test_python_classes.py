@@ -128,7 +128,8 @@ def test_self_calls_follow_the_mro_and_are_inferred_with_the_overriding_subclass
     assert mro_step["chain"] == ["D", "B", "C", "A"] and mro_step["state"] == "COMPLETE"
 
 
-def test_overridden_in_lists_the_subclasses_that_may_receive_the_call(tmp_path):
+def test_overriding_subclasses_are_not_stored_in_call_evidence_but_are_derivable_from_the_edges(tmp_path):
+    """A stored list would depend on files that import this one and go stale without this file changing."""
     w = world(tmp_path, {"m.py": """
         class Base:
             def run(self):
@@ -142,7 +143,8 @@ def test_overridden_in_lists_the_subclasses_that_may_receive_the_call(tmp_path):
     """})
     r = w.call("m.py", "self.step")
     assert (r.status, w.sym(r), r.method) == ("INFERRED", ("m.py", "Base.step"), "self_method")
-    assert r.evidence["details"]["overridden_in"] == ["A", "B"] and r.evidence["details"]["overridden_count"] == 2
+    assert "runtime_class_may_be_subclass" in r.evidence["caveats"] and "details" not in r.evidence
+    assert w.overrides() == {("A.step", "Base.step"), ("B.step", "A.step")}
 
 
 def test_cls_calls_and_cls_constructor(tmp_path):

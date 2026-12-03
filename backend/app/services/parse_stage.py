@@ -15,6 +15,7 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.resolution.service import ChangeSet, coverage_counts, refresh_statistics, resolve_incremental
 from app.services.parser.parser_manager import ParseResult, ParserManager
 from app.services.repository_persistence import PersistStats, persist_parse_result
 from database.connection import SessionLocal
@@ -22,6 +23,9 @@ from database.models.file import File
 from database.models.snapshot import Scan, Snapshot
 
 logger = logging.getLogger(__name__)
+
+# A scan that adds/removes at least this many files (or rewrites 5x as many) refreshes planner statistics.
+BULK_CHANGE_FILES = 10
 
 # A RUNNING scan older than this is assumed to belong to a crashed worker.
 STALE_SCAN_AFTER = "1 hour"
@@ -43,8 +47,10 @@ def _git_head(workspace: Path) -> tuple[str, str | None]:
     return git("rev-parse", "HEAD") or "0" * 40, (None if branch == "HEAD" else branch)
 
 
-def _summary(stats: PersistStats, result: ParseResult) -> str | None:
+def _summary(stats: PersistStats, result: ParseResult, resolution_error: str | None = None) -> str | None:
     parts = []
+    if resolution_error:
+        parts.append(f"reference resolution failed (references stay unresolved until the next scan): {resolution_error}")
     if stats.failed:
         head = "; ".join(f"{p}: {r}" for p, r in stats.failed[:20])
         parts.append(f"{len(stats.failed)} file(s) failed. {head}")
@@ -112,14 +118,38 @@ def run_parse_stage(db: Session, *, repo_id, snapshot_id, workspace_path,
     try:
         result = ParserManager(repo_root=workspace_path).parse_repository()
         stats = persist_parse_result(db, repo_id, snapshot_id, result, Path(workspace_path))
-        status = "COMPLETED_WITH_ERRORS" if (stats.failed or stats.partial) else "COMPLETED"
+        if stats.added + stats.deleted >= BULK_CHANGE_FILES or len(stats.changed) >= BULK_CHANGE_FILES * 5:
+            refresh_statistics(db)          # a bulk change leaves the planner statistics stale (see refresh_statistics)
+
+        # Reference resolution runs inside the scan transaction, so the published snapshot never holds facts without
+        # their resolution state. A resolver failure must not fail the scan (design doc 08, D3): its writes are rolled
+        # back to a savepoint, the facts stay, the references stay PENDING and the next scan picks them up.
+        resolution_error, resolution_json = None, None
+        try:
+            with db.begin_nested():
+                resolution_json = resolve_incremental(
+                    db, repo_id, snapshot_id,
+                    changes=ChangeSet({fid for fid, _ in stats.changed}, bool(stats.added or stats.deleted))).as_json()
+        except Exception as exc:                                   # noqa: BLE001 - deliberately broad, see above
+            logger.exception("Reference resolution failed for snapshot %s", snapshot_id)
+            resolution_error = f"{type(exc).__name__}: {exc}"[:500]
+        counts = coverage_counts(db, repo_id, snapshot_id)
+        calls = counts.get("calls", {})
+        resolution_json = dict(resolution_json or {}, snapshot=counts,
+                               **({"error": resolution_error} if resolution_error else {}))
+        status = ("COMPLETED_WITH_ERRORS" if (stats.failed or stats.partial or resolution_error) else "COMPLETED")
 
         db.execute(update(Scan).where(Scan.scan_id == scan_id).values(
             status=status, completed_at=func.now(),
             files_added=stats.added, files_updated=stats.updated,
             files_unchanged=stats.unchanged, files_deleted=stats.deleted,
             files_failed=len(stats.failed),
-            error_message=_summary(stats, result)))
+            # resolved = linked to a symbol; unresolved = could not be decided or is ambiguous. EXTERNAL is neither
+            # (it is a definite classification); the full breakdown is in resolution_stats.
+            calls_resolved=calls.get("EXACT", 0) + calls.get("INFERRED", 0),
+            calls_unresolved=calls.get("UNRESOLVED", 0) + calls.get("AMBIGUOUS", 0) + calls.get("PENDING", 0),
+            resolution_stats=resolution_json,
+            error_message=_summary(stats, result, resolution_error)))
         # A scan with some failed files still publishes; failures are counted.
         db.execute(update(Snapshot).where(Snapshot.snapshot_id == snapshot_id).values(
             status="READY", commit_sha=commit_sha, ready_at=func.now(),

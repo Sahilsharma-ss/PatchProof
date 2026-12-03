@@ -14,9 +14,11 @@ def _is_property(sym) -> bool:
     return bool({_dec_name(d) for d in sym.decorators} & PROPERTY_DECORATORS)
 
 
-def resolve_hierarchy(view: LayerView, classes: ClassGraph) -> HierarchyResult:
+def resolve_hierarchy(view: LayerView, classes: ClassGraph, files=None) -> HierarchyResult:
     result = HierarchyResult()
     for cls in classes.classes():
+        if files is not None and cls.file_id not in files:
+            continue
         file = view.files[cls.file_id]
         for b in classes.bases(cls):
             ev = b.ev

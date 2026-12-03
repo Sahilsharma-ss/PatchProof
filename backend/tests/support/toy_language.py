@@ -81,9 +81,11 @@ class ToyResolver(LanguageResolver):
     def _import_target(self, imp):
         return self._by_stem.get(imp.module)
 
-    def resolve_imports(self) -> dict[uuid.UUID, Resolution]:
+    def resolve_imports(self, files=None) -> dict[uuid.UUID, Resolution]:
         out = {}
         for imp in self.view.imports.values():
+            if files is not None and imp.file_id not in files:
+                continue
             ev = EvidenceBuilder("toy_import").step("import", module=imp.module)
             target = self._import_target(imp)
             if target is None:
@@ -94,9 +96,11 @@ class ToyResolver(LanguageResolver):
                 out[imp.import_id] = Resolution(ev.status_if_linked(), "toy_import", ev.build(), target_file_id=target.file_id)
         return out
 
-    def resolve_calls(self) -> dict[uuid.UUID, Resolution]:
+    def resolve_calls(self, files=None) -> dict[uuid.UUID, Resolution]:
         out = {}
         for call in self.view.calls.values():
+            if files is not None and call.file_id not in files:
+                continue
             file = self.view.files[call.file_id]
             ev = EvidenceBuilder("toy_call").step("call", file=file.path, line=call.line, expr=call.callee_expr)
             imports = [i for i in self.view.imports_by_file.get(call.file_id, ())]
