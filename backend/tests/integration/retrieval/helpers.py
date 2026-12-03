@@ -71,3 +71,112 @@ def delete_users(session, user_ids) -> None:
     if user_ids:
         session.execute(delete(User).where(User.user_id.in_(user_ids)))
         session.commit()
+
+
+# ------------------------------------------------------------ real ingestion fixtures
+
+import subprocess
+import textwrap
+from dataclasses import dataclass
+from pathlib import Path
+
+
+def git(cwd: Path, *args: str) -> str:
+    r = subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", *args],
+        cwd=cwd, check=True, capture_output=True, text=True)
+    return r.stdout.strip()
+
+
+def write_files(root: Path, files: dict[str, str | bytes]) -> None:
+    for rel, content in files.items():
+        target = root / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(content, bytes):
+            target.write_bytes(content)
+        else:
+            target.write_text(textwrap.dedent(content), encoding="utf-8")
+
+
+def commit_all(root: Path, message: str = "c") -> str:
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", message)
+    return git(root, "rev-parse", "HEAD")
+
+
+@dataclass
+class Ingested:
+    user_id: uuid.UUID
+    repo: Repository
+    source: Path
+    workspace: Path
+
+    @property
+    def github_repo_id(self) -> int:
+        return self.repo.github_repo_id
+
+    @property
+    def repo_id(self):
+        return self.repo.repo_id
+
+    def head(self) -> str:
+        return git(self.source, "rev-parse", "HEAD")
+
+    def ingest_again(self) -> None:
+        from app.services import ingest
+        ingest.ingest_repository(self.repo_id, workspace=self.workspace)
+
+
+def ingest_repo(db, tmp_path: Path, user_id, files: dict, name: str = "demo", *, clone_url: str | None = None) -> Ingested:
+    """Create a local git 'remote', register it for the user, and run the real ingestion pipeline."""
+    from app.services import git_workspace, ingest
+
+    source = tmp_path / f"src-{name}-{uniq()}"
+    source.mkdir(parents=True)
+    git(source, "init", "-q", "-b", "main")
+    write_files(source, files)
+    commit_all(source, "initial")
+
+    repo = add_repo(db, name)
+    repo.clone_url = clone_url if clone_url is not None else str(source)
+    link(db, user_id, repo, "OWNER")
+    db.commit()
+
+    workspace = git_workspace.repo_path(repo.full_name)
+    ingest.ingest_repository(repo.repo_id, workspace=workspace)
+    return Ingested(user_id=user_id, repo=repo, source=source, workspace=workspace)
+
+
+# Files with known parse outcomes: 3 clean, 2 PARTIAL (recovered), 1 FAILED.
+ALPHA_TREE = {
+    "pricing.py": """
+        def apply_discount(price, pct):
+            return price * (1 - pct / 100)
+
+        class Cart:
+            def total(self, items):
+                return sum(items)
+    """,
+    "checkout.py": """
+        from pricing import apply_discount
+
+        def checkout(price):
+            return apply_discount(price, 10)
+    """,
+    "tests/test_pricing.py": """
+        from pricing import apply_discount
+
+        def test_discount():
+            assert apply_discount(100, 10) == 90
+    """,
+    "legacy.py": "def old():\n    print 'hello'\n    return 1\n\ndef after_old():\n    return helper()\n",
+    "view.jsx": (
+        "export function Ok() { return 1; }\n"
+        "export function Label() {\n  return <div>Distance & Travel</div>;\n}\n"
+        "export function AfterBroken() { return helper(); }\n"
+    ),
+    "bad.py": "def (:\n",
+}
+
+# Same file name as ALPHA's, different content (for cross-repository isolation tests).
+BETA_TREE = {"pricing.py": "def other_function():\n    return 0\n"}
