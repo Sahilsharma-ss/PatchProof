@@ -296,5 +296,7 @@ def _call(repo_id, file_id, symbol_id, c) -> dict[str, Any]:
             is_constructor=c.is_constructor,
             is_method_ref=c.is_method_ref,
             in_lambda=c.in_lambda,
+            lambda_params=c.lambda_params,
+            comprehension_vars=c.comprehension_vars,
         )),
     )

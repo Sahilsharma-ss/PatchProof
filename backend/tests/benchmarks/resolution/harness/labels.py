@@ -1,5 +1,6 @@
 """
-Hand-written labels live inside the fixture sources as trailing comments:
+Hand-written labels live inside the fixture sources as trailing comments. The marker is the language's comment
+syntax followed by `=>` (Python `#=>`, a C-like language `//=>`); it comes from the language descriptor.
 
     call:    load()  #=> load | internal a.py::load exact | tags=a,b
     import:  from a import load  #=> import a:load | internal a.py::load exact
@@ -21,7 +22,6 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-MARK = "#=>"
 VERDICTS = {"internal", "external", "ambiguous", "unresolvable"}
 ORIGINS = {"builtin", "stdlib", "third_party"}
 
@@ -123,15 +123,19 @@ def _parse_entry(fixture: str, path: str, line: int, entry: str, seen: dict) -> 
     return Label(fixture, path, line, ref_kind, key, index, verdict, tags=tags, gap=gap, **kw)
 
 
-def parse_fixture_labels(fixture_dir: Path) -> list[Label]:
+def parse_fixture_labels(fixture_dir: Path, lang=None) -> list[Label]:
+    from .languages import language_of_fixture
+    lang = lang or language_of_fixture(fixture_dir)
+    mark = lang.comment_marker
     labels: list[Label] = []
-    for file in sorted(fixture_dir.rglob("*.py")):
+    files = sorted(f for ext in lang.extensions for f in fixture_dir.rglob(f"*{ext}"))
+    for file in files:
         rel = file.relative_to(fixture_dir).as_posix()
         seen: dict = {}
         for n, text in enumerate(file.read_text(encoding="utf-8").splitlines(), start=1):
-            if MARK not in text:
+            if mark not in text:
                 continue
-            body = text.split(MARK, 1)[1].strip()
+            body = text.split(mark, 1)[1].strip()
             for entry in body.split(" ;; "):
                 labels.append(_parse_entry(fixture_dir.name, rel, n, entry.strip(), seen))
     return labels

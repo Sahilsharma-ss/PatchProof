@@ -40,6 +40,11 @@ def import_row(db, repo, path, module, name=None):
                             Import.imported_name.is_(name) if name is None else Import.imported_name == name))
 
 
+def py(stats):
+    """The Python resolver's part of a ResolutionStats."""
+    return stats.resolvers["python"]
+
+
 def reload(db, model, pk):
     db.expire_all()
     return db.get(model, pk)
@@ -61,17 +66,17 @@ def test_load_layer_refuses_foreign_and_pr_snapshots(db, make_repo, write_tree):
     repo, main, _ = indexed(db, make_repo, write_tree, SAMPLE_TREE)
     other, other_main, _ = indexed(db, make_repo, write_tree, SAMPLE_TREE)
     with pytest.raises(ValueError):
-        load_layer(db, repo, other_main.snapshot_id)                       # another repository's snapshot
+        load_layer(db, repo, other_main.snapshot_id, "python")                       # another repository's snapshot
     pr = make_pr_layer(db, repo, main)
     with pytest.raises(NotImplementedError):
-        load_layer(db, repo, pr.snapshot_id)
+        load_layer(db, repo, pr.snapshot_id, "python")
 
 
 # ------------------------------------------------------------------ resolving and storing
 
 def test_resolve_snapshot_stores_results_with_evidence(db, make_repo, write_tree):
     repo, main, _ = indexed(db, make_repo, write_tree)
-    stats = resolve_snapshot(db, repo, main.snapshot_id)
+    stats = py(resolve_snapshot(db, repo, main.snapshot_id))
     db.flush()
 
     row = import_row(db, repo, "checkout.py", "pricing", "apply_discount")
@@ -88,12 +93,11 @@ def test_resolve_snapshot_stores_results_with_evidence(db, make_repo, write_tree
     gone = import_row(db, repo, "user.py", "dead", "gone")
     assert (gone.resolution, gone.reason_code, gone.target_file_id) == ("UNRESOLVED", "module_failed", None)
 
-    # no import is left PENDING, no evidence is a JSON null, calls are untouched
+    # no import is left PENDING and no evidence is a JSON null; calls are resolved too (R3)
     assert count(db, Import, repo_id=repo, resolution="PENDING") == 0
     assert db.scalar(text("SELECT count(*) FROM imports WHERE repo_id = :r AND jsonb_typeof(evidence) <> 'object'"),
                      {"r": repo}) == 0
-    assert db.scalar(select(func.count()).select_from(FunctionCall).where(
-        FunctionCall.repo_id == repo, FunctionCall.resolution != "PENDING")) == 0
+    assert count(db, FunctionCall, repo_id=repo, resolution="PENDING") == 0
     assert sum(stats.imports.values()) == count(db, Import, repo_id=repo)
     assert stats.files_incomplete == 2 and stats.imports_write.changed == count(db, Import, repo_id=repo)
 
@@ -118,7 +122,7 @@ def test_second_run_changes_nothing_and_keeps_resolved_at(db, make_repo, write_t
                     key=lambda r: str(r[0]))
     cands = count(db, ReferenceCandidate, repo_id=repo)
 
-    stats = resolve_snapshot(db, repo, main.snapshot_id)
+    stats = py(resolve_snapshot(db, repo, main.snapshot_id))
     db.flush()
 
     assert stats.imports_write.changed == 0 and stats.imports_write.unchanged == count(db, Import, repo_id=repo)
@@ -140,7 +144,7 @@ def test_changes_to_facts_change_the_results_and_nothing_else(db, make_repo, wri
     (root / "pricing.py").write_text("def other():\n    return 1\n")
     scan(db, repo, main.snapshot_id, root)
     assert reload(db, Import, checkout).resolution == "PENDING"
-    stats = resolve_snapshot(db, repo, main.snapshot_id)
+    stats = py(resolve_snapshot(db, repo, main.snapshot_id))
     db.flush()
     row = reload(db, Import, checkout)
     assert (row.resolution, row.reason_code, row.target_symbol_id) == ("UNRESOLVED", "member_not_found", None)
@@ -184,10 +188,10 @@ def test_scan_row_receives_the_coverage_stats(db, make_repo, write_tree):
     s = Scan(repo_id=repo, snapshot_id=main.snapshot_id, scan_type="FULL", status="COMPLETED", to_commit_sha="a" * 40)
     db.add(s)
     db.flush()
-    stats = resolve_snapshot(db, repo, main.snapshot_id, scan_id=s.scan_id)
+    stats = py(resolve_snapshot(db, repo, main.snapshot_id, scan_id=s.scan_id))
     db.flush()
-    stored = reload(db, Scan, s.scan_id).resolution_stats
-    assert stored["language"] == "python" and stored["resolver_version"] == RESOLVER_VERSION
+    stored = reload(db, Scan, s.scan_id).resolution_stats["resolvers"]["python"]
+    assert stored["languages"] == ["python"] and stored["resolver_version"] == RESOLVER_VERSION
     assert sum(stored["imports"].values()) == sum(stats.imports.values()) and stored["files_incomplete"] == 2
     assert stored["import_reasons"]["module_failed"] == 1
 
@@ -220,15 +224,16 @@ def test_identical_repositories_never_link_into_each_other(db, make_repo, write_
 def test_the_sink_refuses_results_for_imports_outside_the_layer(db, make_repo, write_tree):
     repo, main, _ = indexed(db, make_repo, write_tree)
     other, other_main, _ = indexed(db, make_repo, write_tree)
-    view = load_layer(db, repo, main.snapshot_id)
-    foreign_view = load_layer(db, other, other_main.snapshot_id)
+    view = load_layer(db, repo, main.snapshot_id, "python")
+    foreign_view = load_layer(db, other, other_main.snapshot_id, "python")
     results = PythonResolver(foreign_view).resolve_imports()
     with pytest.raises(ValueError):
         write_import_results(db, repo, view.imports.keys(), results, version=RESOLVER_VERSION)
     assert count(db, Import, repo_id=repo, resolution="PENDING") == count(db, Import, repo_id=repo)
 
 
-def test_unknown_language_is_refused(db, make_repo, write_tree):
+def test_a_language_without_a_resolver_leaves_its_references_pending(db, make_repo, write_tree):
     repo, main, _ = indexed(db, make_repo, write_tree, SAMPLE_TREE)
-    with pytest.raises(ValueError):
-        resolve_snapshot(db, repo, main.snapshot_id, language="cobol")
+    stats = resolve_snapshot(db, repo, main.snapshot_id, languages=["cobol"])
+    assert stats.resolvers == {}
+    assert count(db, Import, repo_id=repo, resolution="PENDING") == count(db, Import, repo_id=repo)

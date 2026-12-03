@@ -11,14 +11,31 @@ from database.enums import RESOLUTIONS
 LINKED = ("EXACT", "INFERRED")
 ATTEMPTED = tuple(s for s in RESOLUTIONS if s != "PENDING")
 
-# Why a reference is UNRESOLVED or AMBIGUOUS (design doc 08, section 6). Stored in `reason_code`.
-REASONS = (
+# Why a reference is UNRESOLVED or AMBIGUOUS (design doc 08, section 6). Stored in `reason_code` (no CHECK: the
+# column is free text so a language can add reasons without a migration). COMMON reasons are shared vocabulary that
+# every language resolver may use and that coverage reports group by; a language registers extra reasons for
+# constructs only it has (see `register_reasons`), never by editing this tuple.
+COMMON_REASONS = (
     "dynamic_callee", "untyped_receiver", "callable_value", "rebound", "name_not_found", "member_not_found",
-    "module_not_found", "namespace_package", "module_incomplete", "module_failed", "partial_file",
-    "wildcard_unknown", "external_base", "mro_incomplete", "relative_beyond_root", "import_unresolved",
-    "cycle", "depth_limit", "conditional_definitions", "multiple_roots", "multiple_providers", "union_type",
-    "unsupported_construct", "unparseable_expression",
+    "module_not_found", "module_incomplete", "module_failed", "partial_file", "wildcard_unknown", "external_base",
+    "mro_incomplete", "import_unresolved", "cycle", "depth_limit", "conditional_definitions", "multiple_roots",
+    "multiple_providers", "union_type", "unsupported_construct", "unparseable_expression",
 )
+_extra_reasons: dict[str, tuple[str, ...]] = {}
+
+
+def register_reasons(owner: str, reasons: tuple[str, ...]) -> None:
+    """A language adds reason codes of its own. A code may not clash with a common one or another owner's."""
+    taken = set(COMMON_REASONS) | {r for o, rs in _extra_reasons.items() if o != owner for r in rs}
+    clash = taken & set(reasons)
+    if clash:
+        raise ValueError(f"reason code(s) already defined: {sorted(clash)}")
+    _extra_reasons[owner] = tuple(reasons)
+
+
+def known_reasons() -> frozenset[str]:
+    return frozenset(COMMON_REASONS).union(*_extra_reasons.values())
+
 
 EVIDENCE_VERSION = 1
 MAX_STEPS = 12
@@ -58,8 +75,8 @@ class Resolution:
         if linked != has_target:
             raise ValueError("a target is present exactly when the status is EXACT or INFERRED")
         if self.status in ("UNRESOLVED", "AMBIGUOUS"):
-            if self.reason not in REASONS:
-                raise ValueError(f"{self.status} needs a reason from REASONS, got {self.reason!r}")
+            if self.reason not in known_reasons():
+                raise ValueError(f"{self.status} needs a registered reason code, got {self.reason!r}")
         if self.status == "AMBIGUOUS":
             if len(self.candidates) < 2:
                 raise ValueError("AMBIGUOUS needs at least two candidates")

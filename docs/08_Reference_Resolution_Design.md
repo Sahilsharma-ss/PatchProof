@@ -871,6 +871,56 @@ approval.
     the diff fails 2 —, change handling, isolation, sink refusal, scan stats), the benchmark gate. Full backend suite:
     589 passed locally; `alembic check` clean.
 
+* **Language independence audit and refactor (before R3):** audited the shared code for language assumptions and fixed
+  what was found. See section 19 for the contract, the recipe for a new language, and the couplings that remain.
+  * Found and removed: `ImportFacts.level` / `.bound_name` (Python import semantics) in the shared fact types; reasons
+    `relative_beyond_root` / `namespace_package` in the shared vocabulary; a single hard-wired language in the loader,
+    service, sink and registry; a language name in the benchmark harness (`#=>`, `*.py`, ParserManager) and its predictor;
+    retrieval's line-splitting rule keyed on the string "python".
+  * Now: `LanguageResolver` base class (`name`, `languages`, `version`, `handles_calls`); registry keyed by the languages a
+    resolver declares (JavaScript and TypeScript could share one); `LayerView` takes several languages and keeps
+    language-only facts in `extra`; one generic sink for imports and calls; orchestration runs every registered resolver for
+    the languages present in a snapshot; reason codes are a shared vocabulary plus `register_reasons(owner, ...)`; the
+    benchmark has a `BenchmarkLanguage` descriptor (extensions, comment marker, extractor) and one `resolver` predictor;
+    line rules and parser versions are per-language registry data (`app/services/parser/versions.py`).
+  * Proven, not claimed: a fake language that exists only in tests (`tests/support/toy_language.py`: extractor, resolver,
+    benchmark descriptor, its own reason code) runs through the shared benchmark harness, persistence, orchestration,
+    sink, candidates and retrieval, side by side with Python in one snapshot, with no change to any shared module
+    (`test_extensibility.py`, `test_extensibility_toy.py`); static tests fail if a shared module imports a language
+    package or contains language-specific code.
+* **R3 (name-based call resolution) — done, local database only:** `python/calls.py`. Scope chain (function scopes, class
+  body only for code directly in it, module, wildcard providers, builtins) honouring `global`/`nonlocal`; definitions,
+  local and module imports, aliases (`g = f`, INFERRED), constructors (a name that denotes a class), module attributes
+  and attribute chains (`pkg.sub.f()`, `os.path.join`), external origin (`builtin`/`stdlib`/`third_party`), ambiguity
+  with candidate symbols (several roots, conditional definitions), unknown decorators and PARTIAL/FAILED files capping
+  or blocking results. Receivers that need a class hierarchy or a type (`self.m()`, `x.m()`, `Class.m()`, `super()`) are
+  `UNRESOLVED(unsupported_construct | untyped_receiver)`, never guessed. A name bound by an import that failed is
+  `import_unresolved` with the import's own reason kept in the evidence. Resolver version 2.
+  * Extractor additions found necessary by the benchmark (parser version 4): `lambda_params` (a lambda's own parameter
+    names), `comprehension_vars` (loop variables of enclosing comprehensions), and `case` captures stored as `MATCH`
+    variables. The comprehension case was a real false positive: `[real() for real in items]` resolved to a module function
+    because the extractor never recorded the loop variable. Still not modelled: PEP 695 type parameters, `del`, and names
+    bound only by `exec`/`globals()`; conditional bindings are flow-insensitive on purpose.
+  * **Measured on the Tier A corpus (labels by the same author; 116 call labels; not an accuracy claim, see section 16):**
+    resolver on all call labels: precision 100% (0 wrong links, 0 over-links; EXACT 50/50, INFERRED 6/6), recall 74.7%
+    (the 19 misses are all class/type constructs owed to R4/R5 and all come out UNRESOLVED, asserted by a test);
+    on the 94 labels in R3's scope: precision 100%, recall 100%, 14 of 14 externals classified with the right origin.
+    The name-only baseline on the same labels: precision 85% (1 wrong target, 8 over-links), recall 68%, 0 of 14
+    externals classified. Gate tests assert zero wrong/over-links, EXACT never wrong, and that every remaining miss is a
+    known deferred construct that came out unresolved.
+  * Mutation check: 7 of 8 deliberate breaks of rules in `calls.py` were caught (class-scope visibility, `global`, unknown
+    decorators, PARTIAL distrust, unknown wildcard, parameter shadowing, lambda shadowing). The eighth (ignore `nonlocal`)
+    is an equivalent mutant: `NONLOCAL_WRITE` variables are already excluded from local bindings.
+  * New fixture `scopes2` (29 labels: class body vs method scope, `global`/`nonlocal`, local imports, aliases, lambda and
+    comprehension shadowing, `case` capture, decorators, submodule attributes, recursion, definition order) was labelled from
+    Python's rules after the first resolver run on the older fixtures, so it is not blind either.
+  * Tests: 29 pure call tests, 9 integration tests (stored status/method/evidence, candidates, DB-loader versus in-memory
+    equivalence, idempotence, change handling, isolation, sink refusal, scan stats), 5 extractor tests. Full backend suite:
+    650 passed locally; `alembic check` clean.
+  * Known and visible: a caller file that did not change keeps its old result until the resolver runs again (shown by
+    `test_resolving_again_corrects_calls_whose_own_file_never_changed`); R6 makes that incremental and wires resolution
+    into the scan. `resolve_snapshot` is not called by the scan yet.
+
 ## 18. Decisions requiring your approval
 
 | # | Decision | My recommendation | Alternatives |
@@ -892,3 +942,49 @@ approval.
 | D15 | Test database | create a local scratch database `patchproof_test` (local only, never Supabase) at the start of R1 | use a Docker Postgres; or skip DB tests (not recommended) |
 
 Nothing will be implemented until you reply on these decisions (at minimum D1–D5, D7–D10, D15 to start R0/R1).
+
+---
+
+## 19. Adding a language (contract, recipe, remaining couplings)
+
+### 19.1 What is shared and what a language owns
+
+| Shared, language-independent (must not change for a new language) | A language provides |
+|---|---|
+| Schema, migrations, composite FKs, CHECKs, candidates table, `reason_code` (free text) | an **extractor** emitting `FileInfo`/`SymbolInfo`/`CallInfo`/`ImportInfo` (existing models) |
+| `row_mapper`, `repository_persistence`, incremental scans, `parser_version` re-extraction | one line in `EXTRACTOR_CLASSES`; its entry in `versions.py` (`PARSER_VERSIONS`, `LINE_RULES` if lines are counted differently) |
+| `app/resolution`: `types`, `layer`, `base`, `registry`, `loader`, `sink`, `service` | a **resolver**: subclass of `LanguageResolver`, registered in `registry.RESOLVER_CLASSES`; reads only `LayerView` facts, language-only facts via each fact's `extra` |
+| Retrieval layer and its `resolved` semantics; graph views `symbol_edges`, `file_dependencies`, `broken_call_references` | extra **reason codes** via `register_reasons(owner, ...)` (optional) |
+| Benchmark harness: label grammar, validator, metrics, baseline, `resolver` predictor, runner | a **benchmark descriptor** (`BenchmarkLanguage`: extensions, comment marker, extractor) and labelled fixtures under `fixtures/<name>/` |
+| Evidence format, status semantics, confidence = status, caps for PARTIAL/FAILED | the language's own rules for scopes, modules, receivers, and which caveats lower a status |
+
+Contract details a resolver relies on (documented in `layer.py` / `base.py`):
+`LanguageResolver.languages` are values of `files.language`; the view holds only those files; `resolve_imports()` and
+(optionally) `resolve_calls()` return one `Resolution` per row keyed by `import_id` / `call_id`; a call links to a symbol
+only, an import to a file and/or a symbol; evidence is built with `EvidenceBuilder` (no ids, no timestamps) so re-runs
+are byte-identical; `version` is bumped when behaviour changes.
+
+### 19.2 Recipe (in this order, as for Python)
+
+1. **Benchmark first:** register a `BenchmarkLanguage`, write fixtures and hand labels (the validator checks every raw
+   reference is labelled), commit them before any resolver code.
+2. **Extractor** (or reuse the existing one): add to `EXTRACTOR_CLASSES`, `PARSER_VERSIONS` (and `LINE_RULES`).
+3. **Resolver:** subclass `LanguageResolver`, register it; put language reasons in the package `__init__`.
+4. Run `pytest tests/benchmarks tests/unit/resolution`: `test_extensibility.py` fails if a shared module imports a language
+   package or names a language, and the toy-language tests show what the shared infrastructure must keep supporting.
+5. No migration, no change to persistence, orchestration, retrieval, views or the harness.
+
+### 19.3 Couplings that remain (honest list)
+
+* **Extractor conventions are shared vocabulary**, documented in `parser_models.py`: `imported_name == "*"` for a star
+  import, import `scope == "MODULE"`, call kinds `NAME`/`ATTRIBUTE`/`DYNAMIC`, symbol types, variable scopes. A new extractor
+  must follow them (or the shared mapper/loader needs a documented extension, once, for everyone).
+* **Retrieval** reports `line_rule: "python"` in its API for the universal-newline rule (a compatibility value; the rule
+  itself is registry data). Renaming it is an API change for a later step.
+* **Derived edges** (`INHERITS`, `OVERRIDES`, `TESTS`) have no resolver hook yet: R4 adds one hierarchy result type and sink
+  once, generically; until then only imports and calls are part of the contract.
+* **Languages that share a module system** (JavaScript/TypeScript) are expected to share one resolver through
+  `LanguageResolver.languages`; the mechanism exists and is tested only with single-language resolvers.
+* **PR layers**: the loader refuses non-MAIN snapshots (Step 5); the resolver interface is layer-parameterised already.
+* Nothing in this section is implemented for any language other than Python and the test-only toy language.
+

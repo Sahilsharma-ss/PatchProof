@@ -929,6 +929,7 @@ class PythonExtractor(BaseExtractor):
             scope=scope, self_name=self_name, attr_scope=attr_scope, owner=owner
         )
         awaited: set[int] = set()
+        comps = self._comprehension_spans(body)
 
         for node in self._walk_scope(body):
 
@@ -944,9 +945,9 @@ class PythonExtractor(BaseExtractor):
 
             # ---- statements / expressions ---------------------------------
             if isinstance(node, ast.Call):
-                scan.calls.append(
-                    self._call_info(node, id(node) in awaited, self_name)
-                )
+                info = self._call_info(node, id(node) in awaited, self_name)
+                info.comprehension_vars = self._comprehension_vars_at(comps, node)
+                scan.calls.append(info)
 
             elif isinstance(node, ast.Await):
                 if isinstance(node.value, ast.Call):
@@ -1026,6 +1027,8 @@ class PythonExtractor(BaseExtractor):
             elif _MATCH_BINDERS and isinstance(node, _MATCH_BINDERS):
                 if getattr(node, "name", None):
                     scan.stores.add(node.name)
+                    scan.variables.append(
+                        self._variable(scan, node.name, None, node, "MATCH", None, scan.scope))
 
             elif isinstance(node, ast.Name):
                 if isinstance(node.ctx, ast.Load):
@@ -1046,18 +1049,49 @@ class PythonExtractor(BaseExtractor):
 
     # ------------------------------------------------------------------ calls
 
-    def _lambda_calls(self, node: ast.Lambda, scan: _ScopeScan, self_name: Optional[str]) -> None:
+    _COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+
+    def _comprehension_spans(self, nodes: Sequence[ast.AST]) -> list[tuple[tuple, tuple, list[str]]]:
+        """(start, end, loop-variable names) of every comprehension directly in this scope."""
+        spans = []
+        for n in self._walk_scope(nodes):
+            if isinstance(n, self._COMPREHENSIONS):
+                names = sorted({t.id for g in n.generators for t in ast.walk(g.target)
+                                if isinstance(t, ast.Name)})
+                spans.append(((n.lineno, n.col_offset), (n.end_lineno or n.lineno, n.end_col_offset or 0), names))
+        return spans
+
+    @staticmethod
+    def _comprehension_vars_at(spans, call: ast.AST) -> list[str]:
+        """Loop variables of the comprehensions that enclose this call (they shadow outer names inside it)."""
+        start = (call.lineno, call.col_offset)                              # type: ignore[attr-defined]
+        end = (getattr(call, "end_lineno", None) or call.lineno, getattr(call, "end_col_offset", None) or 0)  # type: ignore[attr-defined]
+        out: set[str] = set()
+        for s, e, names in spans:
+            if s <= start and end <= e:
+                out.update(names)
+        return sorted(out)
+
+    def _lambda_calls(self, node: ast.Lambda, scan: _ScopeScan, self_name: Optional[str],
+                      outer_params: Sequence[str] = ()) -> None:
         """
         Calls in a lambda body. A lambda is not a symbol, so they belong to the enclosing scope, flagged
-        `in_lambda`. (Its defaults are evaluated in the enclosing scope and are walked by the caller.)
+        `in_lambda`, together with the lambda's own parameter names (which shadow outer names inside the body).
+        (Its defaults are evaluated in the enclosing scope and are walked by the caller.)
         """
+        a = node.args
+        params = sorted({*outer_params, *(x.arg for x in (*a.posonlyargs, *a.args, *a.kwonlyargs))}
+                        | {x.arg for x in (a.vararg, a.kwarg) if x is not None})
+        comps = self._comprehension_spans([node.body])
         for sub in self._walk_scope([node.body]):
             if isinstance(sub, ast.Call):
                 info = self._call_info(sub, False, self_name)
                 info.in_lambda = True
+                info.lambda_params = params
+                info.comprehension_vars = self._comprehension_vars_at(comps, sub)
                 scan.calls.append(info)
             elif isinstance(sub, ast.Lambda):
-                self._lambda_calls(sub, scan, self_name)
+                self._lambda_calls(sub, scan, self_name, params)
 
     def _call_info(
         self, node: ast.Call, is_await: bool, self_name: Optional[str]

@@ -8,6 +8,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 
 from ..layer import FileFacts, ImportFacts, LayerView, SymbolFacts, VariableFacts
+from .facts import bound_name
 
 DEFINITION_TYPES = ("CLASS", "FUNCTION")
 
@@ -47,6 +48,6 @@ def build_namespace(view: LayerView, file: FileFacts) -> ModuleNamespace:
             continue
         if i.is_star:
             ns.stars.append(i)
-        elif i.bound_name:
-            ns.imports[i.bound_name].append(i)
+        elif bound_name(i):
+            ns.imports[bound_name(i)].append(i)
     return ns

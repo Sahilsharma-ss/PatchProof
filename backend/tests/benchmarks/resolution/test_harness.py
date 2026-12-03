@@ -7,12 +7,14 @@ import pytest
 
 from .harness.baseline import name_only
 from .harness.labels import Label, LabelError, Target, parse_fixture_labels, _parse_entry
+from .harness.languages import LANGUAGES
 from .harness.metrics import Prediction, breakdown, score, wilson
 from .harness.raw import load_facts
 from .harness.validate import validate
-from .run import FIXTURES, collect
+from .run import collect, fixture_dirs
 
-FIXTURE_DIRS = sorted(p for p in FIXTURES.iterdir() if p.is_dir())
+PYTHON = LANGUAGES["python"]
+FIXTURE_DIRS = fixture_dirs(PYTHON)
 
 
 def lab(verdict, **kw) -> Label:
@@ -145,7 +147,7 @@ def make_fixture(tmp_path: Path, source: str) -> Path:
 
 def problems(tmp_path, source):
     d = make_fixture(tmp_path, source)
-    return validate(load_facts(d), parse_fixture_labels(d)).problems
+    return validate(load_facts(d, PYTHON), parse_fixture_labels(d, PYTHON)).problems
 
 
 def test_validator_accepts_a_fully_labelled_fixture(tmp_path):
@@ -178,7 +180,7 @@ def test_validator_flags_a_stale_gap_tag(tmp_path):
 
 @pytest.mark.parametrize("fixture", FIXTURE_DIRS, ids=lambda p: p.name)
 def test_every_fixture_is_consistent_with_the_extractor(fixture):
-    rep = validate(load_facts(fixture), parse_fixture_labels(fixture))
+    rep = validate(load_facts(fixture, PYTHON), parse_fixture_labels(fixture, PYTHON))
     assert rep.problems == []
 
 
@@ -190,7 +192,7 @@ def test_no_label_depends_on_an_extractor_gap_any_more():
 
 
 def test_corpus_has_the_hazards_the_design_requires():
-    labels = [l for d in FIXTURE_DIRS for l in parse_fixture_labels(d)]
+    labels = [l for d in FIXTURE_DIRS for l in parse_fixture_labels(d, PYTHON)]
     tags = set().union(*(l.tags for l in labels))
     required = {"class_scope_not_visible", "closure", "own_root", "multiple_roots", "constructor", "self_method",
                 "super", "c3_mro", "inherited_method", "local_instance", "annotation", "union_type", "decorated",
