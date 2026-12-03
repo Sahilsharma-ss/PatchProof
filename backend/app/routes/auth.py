@@ -5,8 +5,15 @@ import hmac
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, JSONResponse
+from sqlalchemy.orm import Session
+
+from app.deps import SESSION_COOKIE, current_user, get_db
+from app.services.session_store import create_session, delete_session, upsert_user
+from database.connection import SessionLocal
+from database.models.user import User
 
 load_dotenv()
 
@@ -20,10 +27,24 @@ GITHUB_CALLBACK_URL = os.getenv(
 )
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
 
-# Temporary in-memory storage for local development.
-# We will replace this with persistent encrypted database storage.
+# OAuth "state" values for the login redirect (short-lived CSRF tokens).
+# Still in memory: with more than one worker process this needs a shared store.
 oauth_states = set()
-user_sessions = {}
+
+
+def _start_session(github_user: dict) -> str:
+    """Create/refresh the user and a login session; returns the cookie token."""
+    with SessionLocal() as db:
+        user = upsert_user(
+            db,
+            github_id=github_user["id"],
+            login=github_user["login"],
+            avatar_url=github_user.get("avatar_url"),
+            email=github_user.get("email"),
+        )
+        token = create_session(db, user)
+        db.commit()
+        return token
 
 
 @router.get("/github/login")
@@ -150,18 +171,9 @@ async def github_callback(
 
         github_user = user_response.json()
 
-    # Create an opaque application session.
-    session_id = secrets.token_urlsafe(32)
-
-    user_sessions[session_id] = {
-        "access_token": access_token,
-        "github_user": {
-            "id": github_user["id"],
-            "login": github_user["login"],
-            "name": github_user.get("name"),
-            "avatar_url": github_user.get("avatar_url")
-        }
-    }
+    # Create an opaque application session in the database. The GitHub user
+    # access token is not kept: nothing uses it after this point.
+    session_id = await run_in_threadpool(_start_session, github_user)
 
     response = RedirectResponse(
         url=f"{FRONTEND_URL}/dashboard",
@@ -184,29 +196,22 @@ async def github_callback(
 
 
 @router.get("/me")
-async def get_current_user(request: Request):
-    session_id = request.cookies.get("patchproof_session")
-
-    session = user_sessions.get(session_id)
-
-    if not session:
-        raise HTTPException(
-            status_code=401,
-            detail="Not authenticated"
-        )
-
+def get_current_user(user: User = Depends(current_user)):
     return {
         "authenticated": True,
-        "user": session["github_user"]
+        "user": {
+            "id": user.github_id,
+            "login": user.github_username,
+            "name": user.github_username,
+            "avatar_url": user.avatar_url
+        }
     }
 
 
 @router.post("/logout")
-async def logout(request: Request):
-    session_id = request.cookies.get("patchproof_session")
-
-    if session_id:
-        user_sessions.pop(session_id, None)
+def logout(request: Request, db: Session = Depends(get_db)):
+    delete_session(db, request.cookies.get(SESSION_COOKIE))
+    db.commit()
 
     response = JSONResponse({
         "message": "Logged out successfully"
