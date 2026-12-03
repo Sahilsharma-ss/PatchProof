@@ -399,7 +399,7 @@ class TypeScriptExtractor(JavaScriptExtractor):
         if source is not None:
             self._add_import(
                 ctx, scan, node, self._string_value(source, ctx), [], {},
-                self._t(ident, ctx) if ident is not None else None, False, cond,
+                self._t(ident, ctx) if ident is not None else None, False, cond, kind="require",
             )
 
     def _collect_exports(self, root: Node, ctx: _Ctx) -> tuple[list[str], dict[str, str], bool]:

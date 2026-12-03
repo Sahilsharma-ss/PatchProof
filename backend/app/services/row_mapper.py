@@ -87,6 +87,8 @@ def map_file_row(
             export_targets=info.export_targets,
             directives=info.directives,
             has_main=info.has_main_guard,
+            module_system=info.module_system,
+            exports_opaque=info.exports_opaque or None,
             encoding=info.encoding,
             start_line=info.start_line,
             end_line=info.end_line,
@@ -127,7 +129,7 @@ def map_contents(
                 file_id=file_id,
                 module_name=module,
                 imported_name=n,
-                alias=imp.name_aliases.get(n) if n else imp.alias,
+                alias=imp.name_aliases.get(n) if n and n != "*" else imp.alias,
                 line_number=imp.start_line,
                 extra=_clean(dict(
                     level=imp.level,
@@ -137,6 +139,7 @@ def map_contents(
                     resolved_module=imp.resolved_module,
                     is_conditional=imp.is_conditional,
                     is_type_checking=imp.is_type_checking,
+                    kind=imp.kind if imp.kind != "import" else None,
                 )),
             ))
 
@@ -221,7 +224,7 @@ def map_contents(
         seen: set[tuple] = set()
 
         for v in (*s.variables, *attrs):
-            key = (v.name, v.scope, v.start_line)
+            key = (v.name, v.scope, v.start_line, v.value)
 
             if key not in seen:
                 seen.add(key)

@@ -9,6 +9,11 @@ language adds a line here and in `EXTRACTOR_CLASSES`, nothing else in the shared
 
 Version of the facts each extractor emits, per language.
 
+  javascript, typescript  2   J0 of JavaScript reference resolution: imports carry `kind` (import, reexport, require,
+              dynamic); namespace imports keep their alias (`import * as ns`, `export * as ns from`); files carry
+              `module_system` (esm, cjs, mixed) and `exports_opaque`; calls inside inline callbacks record the
+              callbacks' parameter names in `lambda_params` (they hide outer names).
+
 Bump a language's number whenever its extractor starts emitting different or additional facts (a new
 field, a fixed attribution, a changed classification). The scan then re-extracts every stored file of that
 language whose `files.parser_version` is lower, even though its content hash is unchanged; without this a
@@ -29,8 +34,8 @@ BASELINE_VERSION = 1
 
 PARSER_VERSIONS: dict[str, int] = {
     "python": 4,
-    "javascript": 1,
-    "typescript": 1,
+    "javascript": 2,
+    "typescript": 2,
     "java": 1,
     # registered in the parser manager but without an extractor yet
     "cpp": 1,

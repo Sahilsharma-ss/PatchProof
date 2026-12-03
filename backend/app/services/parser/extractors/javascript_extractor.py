@@ -169,6 +169,8 @@ class _Ctx:
     export_map: dict[str, str] = field(default_factory=dict)   # local -> public
     export_targets: dict[str, str] = field(default_factory=dict)   # public -> local name
     exports_opaque: bool = False
+    esm_exports: bool = False
+    cjs_exports: bool = False
     chain: list = field(default_factory=list)   # enclosing (kind, declared-names) scopes
     import_names: set[str] = field(default_factory=set)   # names bound by module-level imports
 
@@ -247,6 +249,7 @@ class JavaScriptExtractor(BaseExtractor):
         info.has_main_guard = bool(_MAIN_GUARD.search(source))
         info.exports, ctx.export_map, ctx.exports_opaque = self._collect_exports(root, ctx)
         info.export_targets = dict(ctx.export_targets)
+        info.exports_opaque = ctx.exports_opaque
 
         scan = _Scan(scope="GLOBAL")
         self._scan(list(root.children), scan, ctx, this_ok=False)
@@ -257,6 +260,8 @@ class JavaScriptExtractor(BaseExtractor):
         for decl in scan.decls:
             info.symbols.append(self._build(decl, ctx, None))
         info.imports = sorted(ctx.imports, key=lambda i: i.start_line)
+        info.module_system = ("mixed" if ctx.esm_exports and ctx.cjs_exports else "esm" if ctx.esm_exports
+                              else "cjs" if ctx.cjs_exports else None)
         return info
 
     def _directives(self, root: Node, ctx: _Ctx) -> list[str]:
@@ -277,9 +282,9 @@ class JavaScriptExtractor(BaseExtractor):
     # ==================================================================
 
     def _scan(self, roots: list[Node], scan: _Scan, ctx: _Ctx, this_ok: bool) -> None:
-        stack = [(n, this_ok, False) for n in reversed(roots)]
+        stack = [(n, this_ok, False, ()) for n in reversed(roots)]
         while stack:
-            node, this_ok, cond = stack.pop()
+            node, this_ok, cond, shadow = stack.pop()
             t = node.type
 
             if t in _BRANCH_TYPES or t == "switch_case":
@@ -298,7 +303,7 @@ class JavaScriptExtractor(BaseExtractor):
                     scan.declared.add(decl.name)
                 for child in reversed(node.children):
                     if child.type in ("decorator", "class_heritage"):
-                        stack.append((child, this_ok, cond))
+                        stack.append((child, this_ok, cond, shadow))
                 continue
 
             if t == "import_statement":
@@ -309,9 +314,9 @@ class JavaScriptExtractor(BaseExtractor):
             elif t == "variable_declarator":
                 self._declarator(node, scan, ctx, cond)
             elif t in ("call_expression", "new_expression"):
-                self._call(node, scan, ctx, this_ok, cond)
+                self._call(node, scan, ctx, this_ok, cond, shadow)
             elif t in ("jsx_opening_element", "jsx_self_closing_element"):
-                self._jsx(node, scan, ctx)
+                self._jsx(node, scan, ctx, shadow)
             elif t in ("assignment_expression", "augmented_assignment_expression"):
                 self._record_assignment(node, scan, ctx)
                 self._this_assignment(node, scan, ctx, this_ok)
@@ -322,8 +327,13 @@ class JavaScriptExtractor(BaseExtractor):
             elif t == "shorthand_property_identifier":
                 scan.loads.add(self._t(node, ctx))
             elif t in _FUNC_EXPRS or t == "method_definition":      # inline callback
-                for b in self._param_bindings(node):
+                bound = self._param_bindings(node)
+                for b in bound:
                     self._declare(b, scan, ctx)
+                names = {self._t(b, ctx) for b in bound}
+                if t != "arrow_function":
+                    names.add("this")                          # a function expression / method rebinds `this`
+                shadow = shadow + tuple(sorted(names - set(shadow)))
             elif t == "member_expression":
                 obj = node.child_by_field_name("object")
                 prop = node.child_by_field_name("property")
@@ -347,7 +357,7 @@ class JavaScriptExtractor(BaseExtractor):
             child_this = this_ok and t not in _NON_ARROW_THIS
             child_cond = cond or t in _COND_TYPES
             for child in reversed(node.children):
-                stack.append((child, child_this, child_cond))
+                stack.append((child, child_this, child_cond, shadow))
 
     # ------------------------------------------------------------ boundaries
 
@@ -623,12 +633,12 @@ class JavaScriptExtractor(BaseExtractor):
                 ident = next((c for c in ns.named_children if c.type == "identifier"), None)
                 alias = self._t(ident, ctx) if ident is not None else None
         type_only = any(c.type == "type" for c in node.children)
-        self._add_import(ctx, scan, node, spec, names, aliases, alias, star, cond, type_only, bind=False)
+        self._add_import(ctx, scan, node, spec, names, aliases, alias, star, cond, type_only, bind=False, kind="reexport")
 
     def _add_import(
         self, ctx: _Ctx, scan: _Scan, node: Node, spec: str, names: list[str],
         aliases: dict[str, str], alias: Optional[str], star: bool, cond: bool,
-        type_only: bool = False, bind: bool = True,
+        type_only: bool = False, bind: bool = True, kind: str = "import",
     ) -> None:
         if bind:   # local names this import introduces
             bound = (
@@ -654,6 +664,7 @@ class JavaScriptExtractor(BaseExtractor):
                 scope=scan.owner or "MODULE",
                 is_conditional=cond,
                 is_type_checking=type_only,
+                kind=kind,
                 start_line=node.start_point.row + 1,
                 end_line=node.end_point.row + 1,
             )
@@ -705,6 +716,7 @@ class JavaScriptExtractor(BaseExtractor):
 
         for node in root.named_children:
             if node.type == "export_statement":
+                ctx.esm_exports = True
                 decl = node.child_by_field_name("declaration")
                 value = node.child_by_field_name("value")
                 if decl is not None:
@@ -743,6 +755,8 @@ class JavaScriptExtractor(BaseExtractor):
                 if left is None or right is None:
                     continue
                 ltext = self._t(left, ctx)
+                if ltext == "module.exports" or re.fullmatch(r"(?:module\.)?exports\.[A-Za-z_$][\w$]*", ltext):
+                    ctx.cjs_exports = True
                 if ltext == "module.exports":
                     if right.type == "identifier":
                         add("default", self._t(right, ctx))
@@ -848,7 +862,7 @@ class JavaScriptExtractor(BaseExtractor):
                         names.append(self._t(k, ctx))
                         if v is not None and v.type == "identifier":
                             aliases[self._t(k, ctx)] = self._t(v, ctx)
-        self._add_import(ctx, scan, node, spec, names, aliases, alias, False, cond)
+        self._add_import(ctx, scan, node, spec, names, aliases, alias, False, cond, kind="require")
 
     def _require_spec(self, call: Node, ctx: _Ctx) -> Optional[str]:
         if call.type != "call_expression":
@@ -901,7 +915,7 @@ class JavaScriptExtractor(BaseExtractor):
 
     # ----------------------------------------------------------------- calls
 
-    def _call(self, node: Node, scan: _Scan, ctx: _Ctx, this_ok: bool, cond: bool) -> None:
+    def _call(self, node: Node, scan: _Scan, ctx: _Ctx, this_ok: bool, cond: bool, shadow: tuple = ()) -> None:
         is_new = node.type == "new_expression"
         fn = node.child_by_field_name("constructor" if is_new else "function")
         args = node.child_by_field_name("arguments")
@@ -923,12 +937,12 @@ class JavaScriptExtractor(BaseExtractor):
                 first = args.named_children[0] if args is not None and args.named_children else None
                 spec = self._static_string(first, ctx)
                 if spec is not None:
-                    self._add_import(ctx, scan, node, spec, [], {}, None, False, True)
+                    self._add_import(ctx, scan, node, spec, [], {}, None, False, True, kind="dynamic")
                 return
             spec = self._require_spec(node, ctx)
             if spec is not None:
                 if (node.start_byte, node.end_byte) not in ctx.handled_requires:
-                    self._add_import(ctx, scan, node, spec, [], {}, None, False, cond)
+                    self._add_import(ctx, scan, node, spec, [], {}, None, False, cond, kind="require")
                 return
 
         called: Optional[str] = None
@@ -975,6 +989,7 @@ class JavaScriptExtractor(BaseExtractor):
                 is_self_call=is_self,
                 is_super_call=is_super,
                 is_constructor=is_new,
+                lambda_params=list(shadow),
             )
         )
 
@@ -998,7 +1013,7 @@ class JavaScriptExtractor(BaseExtractor):
                 out.append(self._cap(_WS.sub(" ", self._t(c, ctx)), self.max_argument_length))
         return out
 
-    def _jsx(self, node: Node, scan: _Scan, ctx: _Ctx) -> None:
+    def _jsx(self, node: Node, scan: _Scan, ctx: _Ctx, shadow: tuple = ()) -> None:
         """`<Card title="x" {...rest}>` -> component usage (intrinsic tags like <div> skipped)."""
         name = node.child_by_field_name("name")
         if name is None:
@@ -1031,6 +1046,7 @@ class JavaScriptExtractor(BaseExtractor):
                 column=node.start_point.column,
                 callee_expr=text,
                 call_kind="JSX",
+                lambda_params=list(shadow),
                 arg_count=len(props),
                 keyword_names=props,
             )

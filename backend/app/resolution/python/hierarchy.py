@@ -4,7 +4,7 @@ from __future__ import annotations
 from ..layer import LayerView
 from ..types import BaseResolution, EvidenceBuilder, HierarchyResult, OverrideEdge
 from .classes import PROPERTY_DECORATORS, ClassGraph, _dec_name
-from .outcomes import make_resolution
+from ..outcomes import make_resolution
 
 def _mangled(name: str) -> bool:
     return name.startswith("__") and not name.endswith("__")

@@ -20,7 +20,7 @@ from ..layer import FileFacts, ImportFacts, LayerView
 from ..types import Candidate, EvidenceBuilder, Resolution
 from .facts import relative_level
 from .modules import ModuleEntry, ModuleIndex
-from .outcomes import Outcome, make_resolution
+from ..outcomes import Outcome, make_resolution
 from .namespace import ModuleNamespace, build_namespace
 
 STDLIB = frozenset(sys.stdlib_module_names)

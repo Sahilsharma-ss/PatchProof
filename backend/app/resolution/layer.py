@@ -75,6 +75,7 @@ class VariableFacts:
     value: Optional[str] = None
     value_callee: Optional[str] = None
     type_hint: Optional[str] = None
+    extra: Mapping[str, Any] = _extra()     # language flags: is_constant, ...
 
 
 @dataclass(frozen=True)
@@ -201,7 +202,7 @@ class LayerView:
             x = _x(r)
             return VariableFacts(r["file_id"], r.get("symbol_id"), r["variable_name"], r.get("scope"),
                                  r.get("line_number"), x.get("kind"), x.get("value"), x.get("value_callee"),
-                                 r.get("variable_type"))
+                                 r.get("variable_type"), x)
 
         def import_facts(r):
             x = _x(r)
