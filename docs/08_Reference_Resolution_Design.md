@@ -1077,7 +1077,8 @@ approval.
     (route-count guard updated), 1 toy-language test. Full backend suite: 785 passed locally; `alembic check` clean; the frontend suite
     (59) still passes unchanged. The frontend does not use these endpoints yet and still renders the old summary fields.
 
-* **R8 (evaluation) — done, provisional:** Tier B tooling (`tests/benchmarks/resolution/tier_b/`: blind sampling, sheets, label I/O, agreement, evaluator, CLI, 11 tests), three MIT packages (anyio, alembic, mako; corpus choice is the assistant's, D10 still open), 128 blind sites labelled by two independent model agents per package (kappa 1.0). Held-out result: 47 correct, 0 wrong, 0 over-links, 3 missed (precision 100 % [92.4, 100], recall 94.0 % [83.8, 97.9]); name-only baseline 78.6 % / 64.7 %. Misses: call-result receivers and `with ... as` bindings (backlog). No resolver change in R8. Full report: `docs/09_Python_Resolution_Evaluation.md`.
+* **2026-12-04 — D10 approved:** anyio, alembic and mako accepted as the Tier B corpus; R8 closed.
+* **R8 (evaluation) — done (corpus approved; accuracy figures remain provisional until labels are human-reviewed):** Tier B tooling (`tests/benchmarks/resolution/tier_b/`: blind sampling, sheets, label I/O, agreement, evaluator, CLI, 11 tests), three MIT packages (anyio, alembic, mako; corpus approved by the project owner 2026-12-04 as D10), 128 blind sites labelled by two independent model agents per package (kappa 1.0). Held-out result: 47 correct, 0 wrong, 0 over-links, 3 missed (precision 100 % [92.4, 100], recall 94.0 % [83.8, 97.9]); name-only baseline 78.6 % / 64.7 %. Misses: call-result receivers and `with ... as` bindings (backlog). No resolver change in R8. Full report: `docs/09_Python_Resolution_Evaluation.md`.
 
 ## 18. Decisions requiring your approval
 
