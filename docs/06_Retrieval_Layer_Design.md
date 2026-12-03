@@ -469,3 +469,48 @@ Endpoints: `GET /file/source?path&start_line&end_line`, `GET /symbols/{id}/sourc
   indexed commit; clones deleted from disk cannot be recovered (re-ingest restores them).
 - **Not done / known:** file source for PR overlays (R-later); git subprocess per request (about 3 calls: probe,
   size, blob); no caching.
+
+## R6 hardening: measurements, review and open proposals
+
+Harness: `backend/tests/perf/retrieval_perf.py` (not collected by pytest; refuses databases without "test"/"perf" in
+the name). Synthetic repository: 5,000 files, 100,000 symbols, 300,000 raw calls, loaded with SQL, `ANALYZE`d, then
+every query run 4 times (median of 4 shown). Local PostgreSQL 17, warm cache, one connection, no network:
+**the numbers show query shape and index use, not production latency** (Supabase adds network round trips and
+shared hardware).
+
+| Case (one request) | median ms | statements | notes |
+|---|---|---|---|
+| summary (counts over 300k calls) | 96-128 | 10 | grouped count, sequential scan; the slowest endpoint |
+| tree root / directory | 4-7 | 5 | |
+| files page / `q` / prefix | 2-4 | 5 | |
+| files at offset 4,800 | 26 | 5 | cost grows with offset (cap 10,000) |
+| file detail, outline, symbol detail, by-name | 2-3 | 5-7 | |
+| search exact / prefix | 12-19 (48 with a second 100k-symbol repository present) | 5 | |
+| search substring / fuzzy | 16-48 / 65-94 | 5 / 7 | fuzzy is bounded by a 1,000-candidate cap |
+| symbol calls, file calls, call sites by name | 2-4 | 5-6 | |
+
+With a **second** 100,000-symbol repository in the same database every search stayed under 100 ms median (max
+160 ms), well below the 5 s statement timeout. Statement counts are constant per endpoint (no per-row queries);
+this is asserted in the R2-R5 tests.
+
+Review findings and decisions:
+
+- **No N+1:** counts above do not depend on page size or data volume.
+- **`summary` is the most expensive request** because it counts calls and imports by resolution. Acceptable now
+  (about 0.1 s at 300k calls); if repositories grow 10x, store per-snapshot counters at scan time (schema change:
+  proposal only, not applied).
+- **Trigram indexes are not scoped by repository** (`ix_symbols_*_trgm`, `ix_files_path_trgm`). With one or two
+  repositories this is invisible; with many large repositories a substring/fuzzy search scans trigram matches of
+  other repositories before the `repo_id` filter. Proposal (needs explicit approval, not applied): a composite
+  `btree_gin` index `(repo_id, symbol_name gin_trgm_ops)`, or partitioning by repository.
+- **Ordering uses the database collation**; a `COLLATE "C"` index would make ordering index-driven and stable
+  across servers (proposal only).
+- **Authorization:** a test walks every route of the retrieval router (18, all GET): anonymous requests are
+  refused; another user's repository gives the same 404 body as a repository that does not exist; every route uses
+  the guarded dependency (a new route fails the route-table test until it is covered). Error bodies were checked
+  for stack traces, SQL, driver names and server paths. `system_access` is still never imported by routes.
+- **Concurrency:** four reader threads call summary, file, source, tree and search while the repository is
+  re-ingested three times with changed content; no 5xx, and every source response matches its snapshot's commit.
+  This is a smoke test (few threads, few scans), not a load test.
+- **Not measured:** many concurrent users, a pooled connection limit under load, Supabase latency, repositories
+  above 100k symbols in one snapshot, cold-cache behaviour.
