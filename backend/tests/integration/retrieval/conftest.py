@@ -1,12 +1,41 @@
+import sys
+import types
+
 import pytest
 from sqlalchemy.orm import Session
 
-from tests.integration.retrieval.helpers import add_main_snapshot, add_repo, add_user, delete_users, link
+# routes/repositories.py imports the GitHub App module, which needs real credentials; tests only need it to exist.
+if "app.services.github_app" not in sys.modules:
+    _stub = types.ModuleType("app.services.github_app")
+
+    async def _unused(*a, **k):
+        raise AssertionError("GitHub must not be called in tests")
+
+    _stub.get_user_installation_repositories = _unused
+    _stub.create_installation_token = _unused
+    sys.modules["app.services.github_app"] = _stub
+
+from tests.integration.conftest import TEST_URL  # noqa: E402
+from tests.integration.retrieval.helpers import (ALPHA_TREE, BETA_TREE, add_main_snapshot, add_repo,  # noqa: E402
+                                                 add_user, delete_users, ingest_repo, link)
+
+
+@pytest.fixture(autouse=True)
+def _app_engine_is_the_test_database():
+    import database.connection as conn
+    assert conn.DATABASE_URL == TEST_URL, "app engine is not using DATABASE_URL_TEST"
+
+
+@pytest.fixture()
+def workspace_root(monkeypatch, tmp_path):
+    root = tmp_path / "workspaces"
+    monkeypatch.setenv("WORKSPACE_ROOT", str(root))
+    return root
 
 
 @pytest.fixture()
 def world(db, engine):
-    """Two users, each with their own repository; alice's repository has a READY MAIN snapshot."""
+    """Two users, each with their own repository; alice's repository has a READY MAIN snapshot (no files)."""
     made_users = []
 
     class World:
@@ -26,4 +55,26 @@ def world(db, engine):
     db.rollback()
     cleanup = Session(engine)
     delete_users(cleanup, made_users)       # repositories are removed by the parent `db` fixture
+    cleanup.close()
+
+
+@pytest.fixture()
+def real(db, engine, workspace_root, tmp_path):
+    """alice owns ALPHA (real ingestion), bob owns BETA; both scanned by the real pipeline."""
+    made_users = []
+
+    class Real:
+        pass
+
+    r = Real()
+    r.alice = add_user(db, "alice")
+    r.bob = add_user(db, "bob")
+    made_users += [r.alice, r.bob]
+    db.commit()
+    r.alpha = ingest_repo(db, tmp_path, r.alice, ALPHA_TREE, "alpha")
+    r.beta = ingest_repo(db, tmp_path, r.bob, BETA_TREE, "beta")
+    yield r
+    db.rollback()
+    cleanup = Session(engine)
+    delete_users(cleanup, made_users)
     cleanup.close()

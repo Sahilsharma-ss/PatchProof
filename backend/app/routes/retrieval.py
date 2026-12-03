@@ -1,0 +1,61 @@
+"""
+Read-only retrieval endpoints. Thin on purpose: parse parameters, call RetrievalService, return its models.
+Authorization, scoping, limits and consistency all live in app/retrieval; nothing here queries the database.
+All paths are under /api/repositories/{repository_id} where repository_id is the GitHub repository id.
+"""
+from typing import Optional
+
+from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import JSONResponse
+from sqlalchemy.orm import Session
+
+from app.deps import current_user, get_db
+from app.retrieval import RetrievalError, RetrievalService, authorize_repository, begin_read_transaction
+from app.retrieval.schemas import (Envelope, ParseProblem, RepositorySummary, ScanDetail, ScanSummary,
+                                   SnapshotInfo)
+from database.models.user import User
+
+router = APIRouter(prefix="/api/repositories/{repository_id}", tags=["Retrieval"])
+
+
+def get_retrieval(repository_id: int, user: User = Depends(current_user),
+                  db: Session = Depends(get_db)) -> RetrievalService:
+    """One REPEATABLE READ, READ ONLY transaction per request, then authorize inside it."""
+    begin_read_transaction(db)
+    access = authorize_repository(db, user.user_id, repository_id)
+    return RetrievalService(db, access)
+
+
+async def retrieval_error_handler(request: Request, exc: RetrievalError) -> JSONResponse:
+    return JSONResponse(status_code=exc.http_status, content=exc.to_dict())
+
+
+def install_error_handlers(app) -> None:
+    app.add_exception_handler(RetrievalError, retrieval_error_handler)
+
+
+@router.get("/summary", response_model=Envelope[RepositorySummary])
+def summary(svc: RetrievalService = Depends(get_retrieval)):
+    return svc.get_repository_summary()
+
+
+@router.get("/snapshot", response_model=Envelope[SnapshotInfo])
+def snapshot(svc: RetrievalService = Depends(get_retrieval)):
+    return svc.get_snapshot_info()
+
+
+@router.get("/scans", response_model=Envelope[list[ScanSummary]])
+def scans(limit: Optional[int] = Query(None), offset: Optional[int] = Query(None),
+          status: Optional[str] = Query(None), svc: RetrievalService = Depends(get_retrieval)):
+    return svc.list_scans(limit=limit, offset=offset, status=status)
+
+
+@router.get("/scans/{scan_id}", response_model=Envelope[ScanDetail])
+def scan_detail(scan_id: str, svc: RetrievalService = Depends(get_retrieval)):
+    return svc.get_scan(scan_id)
+
+
+@router.get("/parse-problems", response_model=Envelope[list[ParseProblem]])
+def parse_problems(status: Optional[str] = Query(None), limit: Optional[int] = Query(None),
+                   offset: Optional[int] = Query(None), svc: RetrievalService = Depends(get_retrieval)):
+    return svc.list_parse_problems(status=status, limit=limit, offset=offset)

@@ -51,6 +51,98 @@ class ParseQuality(_Model):
 
 
 class Envelope(_Model, Generic[T]):
-    snapshot: SnapshotRef
+    """`snapshot` is null only for repository-level answers when no snapshot exists yet."""
+    snapshot: Optional[SnapshotRef] = None
     data: T
     page: Optional[PageInfo] = None
+
+
+# ----------------------------------------------------------------------------- R1
+
+
+class RepositoryInfo(_Model):
+    github_repo_id: int
+    full_name: str
+    name: str
+    description: Optional[str] = None
+    default_branch: Optional[str] = None
+    visibility: Optional[str] = None
+    last_fetched_at: Optional[datetime] = None
+
+
+class Counts(_Model):
+    """What the knowledge base holds for the snapshot. Calls and imports are raw extracted references."""
+    files_total: int
+    files_by_language: dict[str, int]
+    files_by_parse_status: dict[str, int]
+    symbols_total: int
+    symbols_by_type: dict[str, int]
+    calls_total: int
+    calls_by_resolution: dict[str, int]
+    imports_total: int
+    imports_by_resolution: dict[str, int]
+
+
+class SourceProbe(_Model):
+    """
+    Whether Git can currently provide source for the snapshot. Not checked unless asked: it is a request-time
+    probe of the clone, not part of the database transaction, and can change at any moment.
+    """
+    checked: bool = False
+    available: Optional[bool] = None
+    reason: Optional[str] = None
+
+
+class ScanSummary(_Model):
+    scan_id: str
+    scan_type: str
+    status: str
+    snapshot_kind: str
+    pr_number: Optional[int] = None
+    from_commit_sha: Optional[str] = None
+    to_commit_sha: Optional[str] = None
+    started_at: datetime
+    completed_at: Optional[datetime] = None
+    duration_seconds: Optional[float] = None
+    files_added: int
+    files_updated: int
+    files_unchanged: int
+    files_deleted: int
+    files_failed: int
+    error_message: Optional[str] = None
+
+
+class ParseProblem(_Model):
+    file_path: str
+    language: Optional[str] = None
+    parse_status: ParseStatus
+    quality: ParseQuality
+    line_count: Optional[int] = None
+
+
+class ScanDetail(_Model):
+    scan: ScanSummary
+    # Per-scan file results are not stored; these describe the snapshot as it is NOW, not as of this scan.
+    problems_scope: Literal["CURRENT_SNAPSHOT"] = "CURRENT_SNAPSHOT"
+    current_problem_counts: dict[str, int]
+    current_problem_files: list[ParseProblem]
+    current_problem_files_truncated: bool
+
+
+class RepositorySummary(_Model):
+    repository: RepositoryInfo
+    snapshot_state: str                   # NOT_STARTED | BUILDING | READY | FAILED | DISCARDED
+    counts: Optional[Counts] = None       # only for a READY snapshot
+    last_scan: Optional[ScanSummary] = None
+
+
+class SnapshotInfo(_Model):
+    snapshot_id: str
+    kind: str
+    status: str
+    commit_sha: Optional[str] = None
+    branch_name: Optional[str] = None
+    created_at: Optional[datetime] = None
+    ready_at: Optional[datetime] = None
+    last_scan: Optional[ScanSummary] = None
+    source: SourceProbe
