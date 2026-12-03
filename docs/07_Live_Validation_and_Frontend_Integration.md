@@ -41,3 +41,66 @@ All four indexed commits were present in their local clones but unpinned (indexe
 `backend/scripts/backfill_pins.py` (dry run by default, `--apply` writes one git ref per clone, reads the database
 read-only) was applied: the four commits are now pinned under `refs/patchproof/indexed/`. Nothing in the database
 changed. Any clone created on another machine needs the script run there; new scans pin automatically.
+
+# Step 2B, Phase B: frontend integration
+
+Scope: the existing React app now reads the retrieval API. No backend code changed in this phase. Reference
+resolution, dependency graphs, AI agents, embeddings, PR review, hypotheses, sandboxing and test generation remain
+visibly unavailable (the planned pages and disabled buttons are unchanged).
+
+## What is connected
+
+| Area | Where | Backend |
+|---|---|---|
+| Repository overview: files, symbols, raw calls/imports, parsing quality, languages, symbol kinds, resolution state, parsing problems, on-demand source availability, last scan | `ProjectOverview.jsx`, `components/retrieval/Stats.jsx` | `/summary`, `/snapshot?check_source=true` (only on click) |
+| Knowledge Base explorer: lazy tree, file info, source viewer, symbol outline (nested), raw calls, imports, parse warnings | `pages/knowledge/KnowledgeBase.jsx` | `/tree`, `/file`, `/file/source`, `/file/symbols`, `/file/calls`, `/file/imports` |
+| Symbol explorer: debounced search, mode/kind/language/test/path filters, pagination, detail, parameters, parent/children, language metadata, ambiguity list, source, raw calls, name-only call sites | `pages/knowledge/Symbols.jsx`, `components/retrieval/SymbolDetail.jsx` | `/symbols/search`, `/symbols/{id}`, `/symbols/by-name`, `/symbols/{id}/calls`, `/symbols/{id}/source`, `/references/call-sites` |
+| Scan history and scan detail | `ProjectScans.jsx`, `ProjectScanDetail.jsx` | `/scans`, `/scans/{id}` |
+| Snapshot information | `SnapshotCard.jsx` (Versions page) | `/snapshot`, `/summary` |
+
+## Design decisions
+
+- **Cache:** TanStack Query (new dependency, also `highlight.js`; dev: vitest, jsdom, testing-library). Every key is
+  `["retrieval", repositoryId, generation, endpoint, ...args]`, where `generation = commit_sha@ready_at` of the
+  onboarding status. A different repository or a newly published snapshot cannot reuse another's data; old
+  generations are removed when the status changes; a rescan invalidates the repository's keys immediately; logout or
+  a 401 clears the whole cache so the next user sees nothing of the previous one.
+- **Stale requests:** query functions receive the AbortSignal, so navigating away cancels the request and results of
+  superseded queries are ignored. Search keeps the previous page visible while the next loads.
+- **Lazy loading:** a directory is requested only when opened (100 entries per page with "Load more"); source is read
+  in 300-line windows; symbol source, raw calls and name-only call sites load on demand; the source-availability
+  probe runs only when the button is clicked (a unit test found it firing on page load before this was fixed).
+- **No business logic in the browser:** resolved/unresolved comes from the backend `resolved` flag; the UI never infers
+  a relationship from a name. Filter options come from the repository's own counts.
+- **Honesty labels:** references are badged "Raw · pending, not resolved", "Ambiguous · not verified", "External ·
+  not verified", "Unresolved" or, only when the backend says `resolved`, "Resolved (...)". Name-only call sites carry a
+  permanent warning and are never titled "callers". Source shows the indexed commit, integrity (matches / differs /
+  not verified), requested versus returned lines, "line-granular" note, truncation, lossy decoding and PARTIAL warnings.
+  Source errors (clone/object missing, shallow clone, path not in commit, binary, too large) render as an unavailable
+  state; there is no working-tree fallback anywhere. Scan detail states plainly that problems shown are the current
+  snapshot's, not per-scan results.
+- **Syntax highlighting** is local (`highlight.js` core, Python/JS/TS/Java), builds React text segments rather than
+  HTML (repository content cannot inject markup), and is split per line using the backend's line rule. A window that
+  starts inside a block comment or string can be colored wrongly at its start.
+- **Bundle:** the explorer and symbol pages are lazy-loaded, so the highlighter does not enlarge the main chunk.
+
+## Verification
+
+- `npm run lint` clean; `npm run build` succeeds; `npm test`: 59 tests in 7 files (overview and honest-unavailable
+  states, source-availability on demand, rescan cache invalidation, lazy tree, source windows, requested/returned
+  ranges, PARTIAL/FAILED warnings, truncation/lossy/mismatch notices, source-unavailable and binary states, raw
+  reference labelling, name-only warning, debounce, pagination, filters, fuzzy minimum length, ambiguity selection,
+  scan history/detail, repository switching and cache isolation, snapshot generation pruning, 401/404/500 handling,
+  loading and empty states, line-splitting and highlighter safety).
+- Backend regression suite was not affected (no backend changes in this phase); last full run 454 passed.
+- **Not yet verified in a browser against the live backend.** The built-in browser has no signed-in session, and
+  signing in with GitHub is the user's action. HTTP-level 401/404 behaviour against Supabase is therefore still
+  covered only by the local integration suite. Demo mode (`VITE_API_MOCK=true`) has no retrieval mock, so retrieval
+  pages show a "not found" error there.
+
+## Known limitations
+
+- Symbol search and the file tree are paged by offset (backend cap 10,000).
+- No in-file text search and no jump-to-symbol line highlighting inside windows beyond the first window containing it.
+- Frontend components are plain JSX with no type checking; backend contracts are documented in
+  `backend/app/retrieval/schemas.py` and copied into fixtures by hand.
