@@ -26,8 +26,8 @@ def test_summary_of_a_scanned_repository(db, real):
     assert c.files_by_parse_status == {"PARSED": 3, "PARTIAL": 2, "FAILED": 1}
     assert c.symbols_total >= 10 and c.symbols_by_type["FUNCTION"] >= 7 and c.symbols_by_type["CLASS"] == 1
     assert c.symbols_total == sum(c.symbols_by_type.values())
-    # Python references are resolved by the scan; the one JavaScript call has no resolver and stays PENDING
-    assert c.calls_total == 5 and c.calls_by_resolution == {"EXACT": 2, "EXTERNAL": 1, "UNRESOLVED": 1, "PENDING": 1}
+    # Python and JavaScript references are resolved by the scan (the JavaScript call names nothing declared)
+    assert c.calls_total == 5 and c.calls_by_resolution == {"EXACT": 2, "EXTERNAL": 1, "UNRESOLVED": 2}
     assert c.imports_total == 2 and c.imports_by_resolution == {"EXACT": 2}
     assert d.last_scan.status == "COMPLETED_WITH_ERRORS" and d.last_scan.files_failed == 1
 
@@ -272,7 +272,7 @@ def test_http_summary_contract(client, real):
     body = r.json()
     assert set(body) == {"snapshot", "data", "page"} and body["page"] is None
     assert body["snapshot"]["commit_sha"] == real.alpha.head()
-    assert body["data"]["counts"]["calls_by_resolution"] == {"EXACT": 2, "EXTERNAL": 1, "UNRESOLVED": 1, "PENDING": 1}
+    assert body["data"]["counts"]["calls_by_resolution"] == {"EXACT": 2, "EXTERNAL": 1, "UNRESOLVED": 2}
     assert sum(body["data"]["counts"]["calls_by_resolution"].values()) == body["data"]["counts"]["calls_total"]
     assert body["data"]["repository"]["github_repo_id"] == real.alpha.github_repo_id
 

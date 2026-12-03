@@ -185,8 +185,8 @@ def test_javascript_and_java_imports(db, real, refs):
         java = svc.list_file_imports("Main.java").data
     assert [(i.module, i.imported_name, i.alias) for i in js] == [
         ("./lib.js", "a", "b"), ("./lib.js", "c", None), ("./lib.js", "default", "def"),
-        ("../x.js", "*", None), ("./side.js", None, None)]
-    assert js[3].is_star and js[3].alias is None and js[4].imported_name is None             # side-effect import
+        ("../x.js", "*", "ns"), ("./side.js", None, None)]
+    assert js[3].is_star and js[3].alias == "ns" and js[4].imported_name is None             # side-effect import
     assert all(i.is_relative for i in js)
     static = {i.module: i for i in java if i.is_static}
     assert set(static) == {"java.lang.Math", "java.util.Collections"} and static["java.util.Collections"].is_star

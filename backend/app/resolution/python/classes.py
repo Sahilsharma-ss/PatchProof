@@ -22,7 +22,7 @@ from typing import Callable, Optional
 
 from ..layer import FileFacts, LayerView, SymbolFacts
 from ..types import EvidenceBuilder
-from .outcomes import Outcome
+from ..outcomes import Outcome
 
 OBJECT_ATTRS = frozenset(dir(object))
 FUNCTION_TYPES = ("FUNCTION", "METHOD")

@@ -56,3 +56,8 @@ def parser_manager_parse(*file_languages: str) -> Callable[[Path], list[FileInfo
 PYTHON = register_language(BenchmarkLanguage(
     name="python", file_languages=("python",), extensions=(".py",), comment_marker="#=>",
     parse=parser_manager_parse("python")))
+
+
+JAVASCRIPT = register_language(BenchmarkLanguage(
+    name="javascript", file_languages=("javascript",), extensions=(".js", ".jsx", ".mjs", ".cjs"), comment_marker="//=>",
+    parse=parser_manager_parse("javascript")))

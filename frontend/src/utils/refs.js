@@ -59,6 +59,9 @@ const REASONS = {
   unparseable_expression: "The expression could not be analysed",
   relative_beyond_root: "A relative import leaves the repository",
   namespace_package: "Namespace package without a defining module",
+  asset_module: "A non-code file (JSON, CSS, image): there is no code to link to",
+  alias_unsupported: "A path alias (such as @/ or ~/) that depends on bundler or TypeScript configuration, which is not read",
+  opaque_exports: "The module builds its exports at run time (spread or computed), so a missing name cannot be ruled out",
 };
 export const reasonText = (code) => (code ? REASONS[code] || code.replace(/_/g, " ") : null);
 

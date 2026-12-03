@@ -24,7 +24,7 @@ from ..types import Candidate, EvidenceBuilder, Resolution
 from .classes import ClassGraph, Member, PROPERTY_DECORATORS
 from .facts import bound_name, global_declarations, nonlocal_declarations
 from .imports import MAX_DEPTH, PYTHON_VERSION, ImportResolver
-from .outcomes import Outcome, make_resolution
+from ..outcomes import Outcome, make_resolution
 
 BUILTINS = frozenset(dir(builtins))                          # the server's Python (design doc 08, D12)
 CLASS_TYPES = ("CLASS",)

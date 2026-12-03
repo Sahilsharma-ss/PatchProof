@@ -5,7 +5,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Optional
 
-from ..types import Candidate, EvidenceBuilder, MAX_CANDIDATES, Resolution
+from .types import Candidate, EvidenceBuilder, MAX_CANDIDATES, Resolution
 
 
 @dataclass

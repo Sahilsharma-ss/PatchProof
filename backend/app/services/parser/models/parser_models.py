@@ -97,7 +97,9 @@ class CallInfo:
     # Python: the call sits inside a lambda body. It is attributed to the enclosing symbol (a lambda has
     # no symbol of its own) and runs only when the lambda is called.
     in_lambda: bool = False
-    # Python: the parameter names bound by the enclosing lambda(s). A name that is one of them is NOT the module or
+    # Python: the parameter names bound by the enclosing lambda(s). JS/TS: the parameter names of the inline
+    # callbacks (arrow functions / function expressions that are not symbols) around the call, plus "this" when a
+    # non-arrow one rebinds it. A name that is one of them is NOT the module or
     # enclosing-function name of the same spelling, so a resolver must not look it up in those scopes.
     lambda_params: list[str] = field(default_factory=list)
     # Python: the loop-variable names of the comprehensions/generator expressions the call sits inside (they shadow
@@ -132,6 +134,10 @@ class ImportInfo:
     is_conditional: bool = False
     # Inside "if TYPE_CHECKING:".
     is_type_checking: bool = False
+    # JS/TS: how the module is named here. "import" = ESM `import`, "reexport" = `export ... from` (binds nothing
+    # locally; `alias` / `name_aliases` are the EXPORTED names), "require" = CommonJS require(), "dynamic" = import().
+    # Python and Java leave the default.
+    kind: str = "import"
     start_line: int = 0
     end_line: int = 0
 
@@ -248,6 +254,11 @@ class FileInfo:
     has_main_guard: bool = False
     # Leading directive prologue strings, e.g. ["use strict"] / ["use client"] (JS/TS).
     directives: list[str] = field(default_factory=list)
+    # JS/TS: how this file exports. "esm" (export statements only), "cjs" (module.exports / exports.x only),
+    # "mixed" (both), None (no exports). A require() of a cjs file yields module.exports; of an esm file its namespace.
+    module_system: Optional[str] = None
+    # JS/TS: the export list cannot be fully known statically (`module.exports = {...spread}`, `= someCall()`).
+    exports_opaque: bool = False
     encoding: str = "utf-8"
     content_hash: str = ""
     # Set when the file could not be read/parsed; other fields are partial.
