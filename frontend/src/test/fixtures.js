@@ -59,3 +59,32 @@ export const counts = (over = {}) => ({
   symbols_total: 5, symbols_by_type: { FUNCTION: 4, CLASS: 1 }, calls_total: 10, calls_by_resolution: { PENDING: 10 },
   imports_total: 4, imports_by_resolution: { PENDING: 3, EXTERNAL: 1 }, ...over,
 });
+
+// ------------------------------------------------------------------- resolved relationships (R7)
+export const symRef = (id, qualified, over = {}) => ({ symbol_id: id, qualified_name: qualified, type: "FUNCTION", file_path: "src/a.py", start_line: 3, ...over });
+
+export const resolvedCall = (id, over = {}) => ({
+  reference_kind: "RESOLVED_CALL", call_id: id, line: 12, column_byte: 4, callee_expr: "run", call_kind: "NAME", caller: symRef("c-" + id, "main"),
+  caller_file_path: "src/b.py", caller_is_test: false, resolution: "EXACT", method: "import_from", caveats: [], parse: parse(), ...over,
+});
+
+export const callers = (list, over = {}) => ({
+  symbol: symRef("s0", "mod.match_0"), basis: "RESOLVED", callers: list,
+  totals: { EXACT: list.filter((c) => c.resolution === "EXACT").length, INFERRED: list.filter((c) => c.resolution === "INFERRED").length },
+  overridden_by: [], overrides: [], note: "n", ...over,
+});
+
+export const evidence = (over = {}) => ({
+  reference_kind: "CALL", reference_id: "r1", file_path: "src/b.py", line: 12, expression: "run", source_symbol: symRef("m", "main"),
+  resolution: "EXACT", resolved: true, reason_code: null, method: "import_from", resolver_version: 4, resolved_at: "2026-01-01T00:00:00Z",
+  target: { symbol: symRef("s0", "mod.match_0"), file_path: null }, candidate_count: null, candidates: [],
+  evidence: { version: 1, proof: [{ lookup: "import", name: "run" }] }, parse: parse(), ...over,
+});
+
+export const coverage = (over = {}) => ({
+  calls: { total: 100, by_status: { EXACT: 10, INFERRED: 5, AMBIGUOUS: 2, EXTERNAL: 40, UNRESOLVED: 30, PENDING: 13 }, reasons: { untyped_receiver: 25, mro_incomplete: 5 },
+    classified_fraction: 0.63, affected_by_incomplete_files: 0, pending_by_language: { javascript: 13 } },
+  imports: { total: 20, by_status: { EXACT: 8, EXTERNAL: 12 }, reasons: {}, classified_fraction: 1, affected_by_incomplete_files: 0, pending_by_language: {} },
+  hierarchy: { edges_by_type: { INHERITS: 3 }, bases_not_linked_by_status: { UNRESOLVED: 2 } },
+  resolver_versions: { 4: 133 }, ...over,
+});

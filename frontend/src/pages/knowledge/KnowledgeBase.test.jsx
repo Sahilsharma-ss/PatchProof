@@ -144,11 +144,13 @@ describe("symbols, raw calls and imports of a file", () => {
       ], page({ returned: 4 })) }),
     }));
     render("?path=src/a.py&tab=calls");
-    expect(await screen.findByText("Raw · pending, not resolved")).toBeInTheDocument();
-    expect(screen.getByText(/Ambiguous \(2 candidates\) · not verified/)).toBeInTheDocument();
-    expect(screen.getByText(/Resolved \(EXACT, import\)/)).toBeInTheDocument();
-    expect(screen.getByText(/External · not verified/)).toBeInTheDocument();
-    expect(screen.getAllByText(/^Resolved \(/)).toHaveLength(1);       // only the stored-result call is called resolved
+    const table = within(await screen.findByRole("table"));
+    expect(table.getByText("Pending")).toBeInTheDocument();
+    expect(table.getByText("Ambiguous (2 candidates)")).toBeInTheDocument();
+    expect(table.getByText("Resolved · exact")).toBeInTheDocument();
+    expect(table.getByText("External")).toBeInTheDocument();
+    expect(table.queryByText("Unresolved")).not.toBeInTheDocument();
+    expect(table.getAllByText(/^Resolved ·/)).toHaveLength(1);        // only the stored-result call is called resolved
     expect(screen.queryByText(/verified call/i)).not.toBeInTheDocument();
   });
 
@@ -157,7 +159,7 @@ describe("symbols, raw calls and imports of a file", () => {
     render("?path=src/a.py&tab=imports");
     expect(await screen.findByText("..pkg")).toBeInTheDocument();
     expect(screen.getByText(/type-checking only/)).toBeInTheDocument();
-    expect(screen.getByText("Raw · pending, not resolved")).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).getByText("Pending")).toBeInTheDocument();
   });
 
   it("shows empty states", async () => {

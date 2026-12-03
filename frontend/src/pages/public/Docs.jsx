@@ -40,8 +40,9 @@ export default function Docs() {
             into the database.
           </p>
           <p>
-            Calls and imports start out unresolved. Linking each one to the definition it refers to is a separate
-            step that is still in development, so relationship views stay empty until it exists.
+            Calls and imports are first stored as extracted. A resolver then links each one to the definition it refers
+            to, only when it can show evidence: otherwise the reference is kept as ambiguous, external, unresolved or
+            pending. Python has a resolver today; other languages stay pending until theirs exists.
           </p>
         </Doc>
 

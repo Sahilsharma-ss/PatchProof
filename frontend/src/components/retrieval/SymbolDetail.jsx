@@ -9,6 +9,7 @@ import { Notice } from "../common/feedback";
 import { ParseBadge } from "./Badges";
 import { Pager } from "./Pager";
 import { QueryState } from "./QueryState";
+import { CalleesPanel, CallersPanel, HierarchyPanel, OnDemandCard, PossibleCallersPanel, StatusLegend } from "./Resolution";
 import { RawCallsTable, RawNotice } from "./RefTables";
 import { SourceViewer } from "./SourceViewer";
 import { TypeBadge } from "./SymbolViews";
@@ -138,11 +139,33 @@ function Loaded({ symbol: s, projectBase, onSelectSymbol }) {
         {source.data && <SourceViewer slice={source.data.data} highlight={[source.data.data.symbol_start_line, source.data.data.symbol_end_line]} />}
       </Card>
 
+      <StatusLegend />
+
+      <OnDemandCard id={`callers-${s.symbol_id}`} title="Callers (verified)" openLabel="Show callers"
+        hint="Calls that a resolver tied to this exact symbol, with stored evidence. Name matches are not included.">
+        <CallersPanel symbolId={s.symbol_id} base={projectBase} />
+      </OnDemandCard>
+
+      <OnDemandCard id={`possible-${s.symbol_id}`} title="Possible callers (ambiguous, not verified)" openLabel="Show possible callers"
+        hint="Calls that could reach this symbol among several candidates. They are not counted as callers.">
+        <PossibleCallersPanel symbolId={s.symbol_id} base={projectBase} />
+      </OnDemandCard>
+
+      <OnDemandCard id={`callees-${s.symbol_id}`} title="Callees" openLabel="Show callees"
+        hint="What this symbol calls: resolved, external, ambiguous, unresolved and pending calls, kept apart.">
+        <CalleesPanel symbolId={s.symbol_id} base={projectBase} />
+      </OnDemandCard>
+
+      <OnDemandCard id={`hierarchy-${s.symbol_id}`} title="Class hierarchy and overrides" openLabel="Show hierarchy"
+        hint="Base classes, subclasses and method overrides found by the resolver.">
+        <HierarchyPanel symbolId={s.symbol_id} base={projectBase} />
+      </OnDemandCard>
+
       <Card id={`calls-${s.symbol_id}`} title="Raw calls made inside this symbol" action={<Button size="sm" onClick={() => setShowCalls((v) => !v)}>{showCalls ? "Hide" : `Show (${s.raw_call_count})`}</Button>}>
         {showCalls ? (
           <div className="space-y-3"><RawNotice />
             <QueryState query={calls} isEmpty={(e) => e.data.length === 0} empty={{ title: "No calls inside this symbol" }}>
-              {(env) => <><RawCallsTable calls={env.data} /><Pager page={env.page} onOffset={setCallsOffset} busy={calls.isFetching} /></>}
+              {(env) => <><RawCallsTable calls={env.data} base={projectBase} /><Pager page={env.page} onOffset={setCallsOffset} busy={calls.isFetching} /></>}
             </QueryState></div>
         ) : <p className="text-sm text-muted">Calls as written in the source. Not resolved to other symbols.</p>}
       </Card>
@@ -150,12 +173,12 @@ function Loaded({ symbol: s, projectBase, onSelectSymbol }) {
       <Card id={`sites-${s.symbol_id}`} title={`Call sites that use the name “${s.name}”`} action={<Button size="sm" onClick={() => setShowSites((v) => !v)}>{showSites ? "Hide" : "Search"}</Button>}>
         <Notice tone="warning" title="Name match only">
           These are places where a call uses the same text. They are <strong>not</strong> verified callers of this symbol: other functions
-          can share the name, and PatchProof has not resolved references yet.
+          can share the name. Verified callers are listed under &quot;Callers&quot; above, and only for calls a resolver proved.
         </Notice>
         {showSites && (
           <div className="mt-3 space-y-3">
             <QueryState query={sites} isEmpty={(e) => e.data.sites.length === 0} empty={{ title: "No call sites use this name" }}>
-              {(env) => <><RawCallsTable calls={env.data.sites} showFile fileLink={(path, line) => fileLink(projectBase, path, { tab: "source", line: line ?? "" })} />
+              {(env) => <><RawCallsTable calls={env.data.sites} showFile base={projectBase} fileLink={(path, line) => fileLink(projectBase, path, { tab: "source", line: line ?? "" })} />
                 <Pager page={env.page} onOffset={setSitesOffset} busy={sites.isFetching} /></>}
             </QueryState>
           </div>

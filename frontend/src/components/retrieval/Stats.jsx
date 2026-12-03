@@ -7,7 +7,7 @@ import { Card, Row, Rows } from "../common/Card";
 import { StatusBadge } from "../common/StatusBadge";
 import { nf } from "../../utils/format";
 import { RESOLVED, sumKeys } from "../../utils/refs";
-import { ParseBadge } from "./Badges";
+import { ParseBadge, StatusPill } from "./Badges";
 
 /** Breakdown of a { label: count } map, largest first. */
 export function Breakdown({ title, data, render = (k) => k }) {
@@ -36,15 +36,15 @@ export function KnowledgeStats({ counts }) {
         <Breakdown title="Languages (files)" data={counts.files_by_language} />
         <Breakdown title="Symbol kinds" data={counts.symbols_by_type} render={(k) => k.toLowerCase()} />
         <div className="space-y-4">
-          <Breakdown title="Raw calls by resolution" data={counts.calls_by_resolution} render={(k) => (k === "PENDING" ? "Pending (raw)" : k.toLowerCase())} />
-          <Breakdown title="Imports by resolution" data={counts.imports_by_resolution} render={(k) => (k === "PENDING" ? "Pending (raw)" : k.toLowerCase())} />
+          <Breakdown title="Raw calls by resolution" data={counts.calls_by_resolution} render={(k) => <StatusPill status={k} />} />
+          <Breakdown title="Imports by resolution" data={counts.imports_by_resolution} render={(k) => <StatusPill status={k} />} />
         </div>
       </div>
       <p className="mt-4 text-xs text-subtle">
         {problems > 0 ? `${problems} file${problems === 1 ? "" : "s"} could not be parsed completely. ` : ""}
         {resolvedCalls + resolvedImports === 0
-          ? "No call or import has been resolved: reference resolution is not implemented yet, so these are raw extracted references."
-          : `${resolvedCalls} calls and ${resolvedImports} imports carry a stored resolution.`}
+          ? "No call or import is resolved to a symbol or file. Each is ambiguous, external, unresolved or still pending; see the resolution breakdown for why."
+          : `${nf.format(resolvedCalls)} calls and ${nf.format(resolvedImports)} imports are resolved (exact or inferred). All other references are ambiguous, external, unresolved or pending, and are not links.`}
       </p>
     </Card>
   );

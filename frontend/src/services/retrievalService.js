@@ -49,3 +49,18 @@ export const getSymbolSource = (id, symbolId, { contextLines } = {}, signal) =>
 
 export const getCallSites = (id, { name, pathPrefix, limit, offset }, signal) =>
   get(id, "references/call-sites", { name, path_prefix: pathPrefix, limit, offset }, signal);
+
+// ------------------------------------------------------------------------- resolved relationships (R7)
+const sym = (symbolId) => `symbols/${encodeURIComponent(symbolId)}`;
+export const getCallers = (id, symbolId, { status, isTest, pathPrefix, limit, offset } = {}, signal) =>
+  get(id, `${sym(symbolId)}/callers`, { status, is_test: isTest, path_prefix: pathPrefix, limit, offset }, signal);
+export const getPossibleCallers = (id, symbolId, { limit, offset } = {}, signal) =>
+  get(id, `${sym(symbolId)}/possible-callers`, { limit, offset }, signal);
+export const getCallees = (id, symbolId, signal) => get(id, `${sym(symbolId)}/callees`, null, signal);
+export const getHierarchy = (id, symbolId, signal) => get(id, `${sym(symbolId)}/hierarchy`, null, signal);
+export const getFileDependencies = (id, path, { limit, offset } = {}, signal) =>
+  get(id, "file/dependencies", { path, limit, offset }, signal);
+export const getFileDependents = (id, path, { limit, offset } = {}, signal) =>
+  get(id, "file/dependents", { path, limit, offset }, signal);
+export const getCallEvidence = (id, callId, signal) => get(id, `references/calls/${encodeURIComponent(callId)}/evidence`, null, signal);
+export const getImportEvidence = (id, importId, signal) => get(id, `references/imports/${encodeURIComponent(importId)}/evidence`, null, signal);

@@ -1,5 +1,6 @@
-import { CircleHelp, FileWarning, ShieldCheck, ShieldAlert, Shuffle } from "lucide-react";
+import { CircleHelp, CircleSlash, Clock, FileWarning, Globe, Link2, ShieldCheck, Shuffle } from "lucide-react";
 
+import { REF_STATUS } from "../../utils/refs";
 import { StatusBadge } from "../common/StatusBadge";
 
 const PARSE = {
@@ -16,24 +17,31 @@ export function ParseBadge({ status }) {
   return <StatusBadge tone={tone}>{label}</StatusBadge>;
 }
 
+const ICONS = { EXACT: ShieldCheck, INFERRED: Link2, AMBIGUOUS: Shuffle, EXTERNAL: Globe, UNRESOLVED: CircleSlash, PENDING: Clock };
+
+/** One of the six reference states (see REF_STATUS). `count` adds a number, `children` overrides the label. */
+export function StatusPill({ status, count, children }) {
+  const def = REF_STATUS[status] || { label: status || "Unknown", tone: "neutral", meaning: "" };
+  return (
+    <span title={def.meaning}>
+      <StatusBadge tone={def.tone} icon={ICONS[status] || CircleHelp}>{children ?? def.label}{count != null ? ` · ${count}` : ""}</StatusBadge>
+    </span>
+  );
+}
+
 /**
- * How trustworthy a reference is. A reference is shown as resolved ONLY when the backend says `resolved`
- * (a resolver stored a result and a target). Everything else is an extracted, unverified reference.
+ * How trustworthy a stored reference is. A reference is shown as resolved ONLY when the backend says `resolved`
+ * (a resolver stored a result and a target). Everything else is reported as what it is: ambiguous, external,
+ * unresolved or pending. Names matching a symbol never make a reference resolved.
  */
 export function ReferenceBadge({ item }) {
-  if (item.resolved) {
-    return <StatusBadge tone="success" icon={ShieldCheck}>Resolved ({item.resolution}{item.resolution_method ? `, ${item.resolution_method}` : ""})</StatusBadge>;
-  }
-  switch (item.resolution) {
-    case "AMBIGUOUS":
-      return <StatusBadge tone="warning" icon={Shuffle}>Ambiguous{item.candidate_count ? ` (${item.candidate_count} candidates)` : ""} · not verified</StatusBadge>;
-    case "EXTERNAL":
-      return <StatusBadge tone="neutral" icon={CircleHelp}>External · not verified</StatusBadge>;
-    case "UNRESOLVED":
-      return <StatusBadge tone="neutral" icon={ShieldAlert}>Unresolved</StatusBadge>;
-    default:
-      return <StatusBadge tone="neutral" icon={CircleHelp}>Raw · pending, not resolved</StatusBadge>;
-  }
+  const status = item.resolved ? item.resolution : (item.resolution in REF_STATUS ? item.resolution : "PENDING");
+  const label = status === "AMBIGUOUS" && item.candidate_count ? `Ambiguous (${item.candidate_count} candidates)` : undefined;
+  return (
+    <span title={item.resolution_method ? `method: ${item.resolution_method}` : undefined}>
+      <StatusPill status={status}>{label}</StatusPill>
+    </span>
+  );
 }
 
 const INTEGRITY = {

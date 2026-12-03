@@ -93,6 +93,27 @@ export const useCallSites = (name, offset = 0, limit = 20, enabled = true) =>
   useRetrieval("call-sites", [name, offset, limit], (id, s) => api.getCallSites(id, { name, limit, offset }, s),
     { enabled: !!name && enabled, placeholderData: keepPreviousData });
 
+// ------------------------------------------------------------------------- resolved relationships (R7)
+// All of these are on demand (`enabled`): the pages ask only after the user opens a section.
+export const useCallers = (symbolId, { status, offset = 0, limit = 25 } = {}, enabled = true) =>
+  useRetrieval("callers", [symbolId, status ?? null, offset, limit],
+    (id, s) => api.getCallers(id, symbolId, { status, limit, offset }, s), { enabled: !!symbolId && enabled, placeholderData: keepPreviousData });
+export const usePossibleCallers = (symbolId, offset = 0, limit = 25, enabled = true) =>
+  useRetrieval("possible-callers", [symbolId, offset, limit],
+    (id, s) => api.getPossibleCallers(id, symbolId, { limit, offset }, s), { enabled: !!symbolId && enabled, placeholderData: keepPreviousData });
+export const useCallees = (symbolId, enabled = true) =>
+  useRetrieval("callees", [symbolId], (id, s) => api.getCallees(id, symbolId, s), { enabled: !!symbolId && enabled });
+export const useHierarchy = (symbolId, enabled = true) =>
+  useRetrieval("hierarchy", [symbolId], (id, s) => api.getHierarchy(id, symbolId, s), { enabled: !!symbolId && enabled });
+export const useFileDependencies = (path, enabled = true) =>
+  useRetrieval("file-dependencies", [path], (id, s) => api.getFileDependencies(id, path, {}, s), { enabled: !!path && enabled });
+export const useFileDependents = (path, enabled = true) =>
+  useRetrieval("file-dependents", [path], (id, s) => api.getFileDependents(id, path, {}, s), { enabled: !!path && enabled });
+export const useReferenceEvidence = (kind, referenceId, enabled = true) =>
+  useRetrieval("evidence", [kind, referenceId],
+    (id, s) => (kind === "import" ? api.getImportEvidence(id, referenceId, s) : api.getCallEvidence(id, referenceId, s)),
+    { enabled: !!referenceId && enabled });
+
 // ------------------------------------------------------------------------------------ cache control
 /** Forget everything cached for this repository (used when a rescan starts or finishes). */
 export function useInvalidateRepository() {

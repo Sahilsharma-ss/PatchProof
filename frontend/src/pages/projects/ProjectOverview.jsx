@@ -14,6 +14,7 @@ import { MetricCard } from "../../components/common/MetricCard";
 import { IndexStatusBadge, StatusBadge } from "../../components/common/StatusBadge";
 import { useProject } from "../../components/layout/ProjectLayout";
 import { SCAN_TONES } from "../../constants/scan";
+import { ResolutionCoverageCard } from "../../components/retrieval/Resolution";
 import { KnowledgeStats, SourceAvailability } from "../../components/retrieval/Stats";
 import { RESOLVED, sumKeys } from "../../utils/refs";
 import { useSummary } from "../../hooks/retrieval";
@@ -32,6 +33,8 @@ export default function ProjectOverview() {
   const counts = summaryQuery.data?.data.counts ?? null;
   const summaryError = summaryQuery.isError ? describeError(summaryQuery.error) : null;
   const resolved = counts ? sumKeys(counts.calls_by_resolution, RESOLVED) + sumKeys(counts.imports_by_resolution, RESOLVED) : null;
+  const both = (k) => (counts ? (counts.calls_by_resolution[k] || 0) + (counts.imports_by_resolution[k] || 0) : 0);
+  const [external, unresolved, pending, ambiguous] = ["EXTERNAL", "UNRESOLVED", "PENDING", "AMBIGUOUS"].map(both);
   const refCount = counts ? counts.calls_total + counts.imports_total : null;
   const loading = summaryQuery.isPending;
 
@@ -90,7 +93,7 @@ export default function ProjectOverview() {
           <MetricCard label="Extracted references" icon={Network} loading={loading} value={counts ? nf.format(refCount) : null}
             hint={counts ? `${nf.format(counts.calls_total)} raw calls · ${nf.format(counts.imports_total)} imports` : undefined} />
           <MetricCard label="Resolved references" icon={Network} loading={loading} value={counts ? nf.format(resolved) : null}
-            hint={counts && resolved === 0 ? "Reference resolution is in development" : undefined} />
+            hint={counts ? `exact or inferred · ${nf.format(external)} external · ${nf.format(unresolved)} unresolved · ${nf.format(pending)} pending${ambiguous ? ` · ${nf.format(ambiguous)} ambiguous` : ""}` : undefined} />
           <MetricCard label="Open pull requests" icon={GitPullRequest} />
           <MetricCard label="Completed reviews" icon={FlaskConical} />
           <MetricCard label="Verified findings" icon={Bug} />
@@ -100,6 +103,7 @@ export default function ProjectOverview() {
 
       {summaryError && <ErrorState title="Could not load repository statistics" message={summaryError.message} onRetry={() => summaryQuery.refetch()} />}
       {counts && <KnowledgeStats counts={counts} />}
+      <ResolutionCoverageCard coverage={summaryQuery.data?.data.resolution} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section aria-labelledby="health" className="rounded-lg border border-line bg-surface p-5">
@@ -117,7 +121,7 @@ export default function ProjectOverview() {
             <Row label="Last fetched from GitHub">
               {status?.last_fetched_at ? <span title={fullDate(status.last_fetched_at)}>{timeAgo(status.last_fetched_at)}</span> : <Unavailable why="Never" />}
             </Row>
-            <Row label="Raw references not resolved">{counts ? nf.format(refCount - resolved) : <Unavailable />}</Row>
+            <Row label="References not resolved to a target">{counts ? nf.format(refCount - resolved) : <Unavailable />}</Row>
             <Row label="Parsing problems">{counts ? nf.format((counts.files_by_parse_status.PARTIAL || 0) + (counts.files_by_parse_status.FAILED || 0)) : <Unavailable />}</Row>
             <Row label="Source readable from Git">{state === "READY" ? <SourceAvailability /> : <Unavailable why="Not indexed yet" />}</Row>
             <Row label="Parser languages">Python, JavaScript, TypeScript, Java</Row>
