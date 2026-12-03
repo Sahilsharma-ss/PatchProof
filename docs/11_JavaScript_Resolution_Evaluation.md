@@ -1,7 +1,7 @@
 # JavaScript resolution: Tier B evaluation
 
-Status: **provisional.** Small sample; the corpus was chosen by the assistant and awaits the project owner's approval (the JavaScript
-counterpart of decision D10); the labels were written by model agents, not people. Method is the one of `docs/09`.
+Status: **provisional.** Small sample; the corpus was proposed by the assistant and approved by the project owner on 2026-12-04 (the
+JavaScript counterpart of decision D10); the labels were written by model agents, not people. Method is the one of `docs/09`.
 
 ## 1. Method
 
@@ -63,4 +63,4 @@ Resolution of undici (7,439 sites) takes 0.2 s. Synthetic performance numbers: d
    `unresolvable` labels is needed before any external accuracy claim.
 3. Four server/CLI-style packages written in a modern, mostly untyped style; React/JSX applications, browser code, bundled or
    compiled output and large dynamic frameworks are not represented. Tier A fixtures remain same-author.
-4. Corpus chosen by the assistant, not yet approved. Only JavaScript; TypeScript has no resolver. No live data scanned.
+4. Corpus proposed by the assistant, approved by the project owner on 2026-12-04. Only JavaScript; TypeScript has no resolver. No live data scanned.
