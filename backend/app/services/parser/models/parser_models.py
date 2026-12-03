@@ -62,6 +62,8 @@ class CallInfo:
     receiver: Optional[str] = None
     start_line: int = 0
     end_line: int = 0
+    # 0-based offset of the call within its line, counted in UTF-8 BYTES (what tree-sitter and
+    # Python's ast report), not in characters. They differ on lines with non-ASCII text.
     column: int = 0
     # Full source text of the callee expression, e.g. "os.path.join".
     callee_expr: str = ""
@@ -137,7 +139,11 @@ class SymbolInfo:
     # Generic type parameters with their bounds as written, e.g.
     # ["T", "ID", "R extends Comparable<R>"] (Java/TS/C++ ...).
     type_parameters: list[str] = field(default_factory=list)
+    # What this type EXTENDS (superclass; for an interface, its parent interfaces).
     base_classes: list[str] = field(default_factory=list)
+    # What a class IMPLEMENTS (TS/Java `implements`). Kept apart from base_classes so an
+    # `implements` clause cannot later be mistaken for inheritance.
+    interfaces: list[str] = field(default_factory=list)
     variables: list[VariableInfo] = field(default_factory=list)
     calls: list[CallInfo] = field(default_factory=list)
     children: list["SymbolInfo"] = field(default_factory=list)
@@ -217,6 +223,9 @@ class FileInfo:
     # Names listed in __all__, if statically determinable.
     # (Java: names of public top-level types.)
     exports: list[str] = field(default_factory=list)
+    # Exported (public) name -> the local name it refers to, when statically known:
+    # {"helper": "internalHelper", "default": "Shape"}. JS/TS only; empty elsewhere.
+    export_targets: dict[str, str] = field(default_factory=dict)
     # Calls executed at import time (module level, incl. __main__ guard).
     # (Always empty for Java.)
     module_calls: list[CallInfo] = field(default_factory=list)

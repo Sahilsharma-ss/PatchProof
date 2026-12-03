@@ -167,6 +167,7 @@ class _Ctx:
     seen_ids: dict[str, int] = field(default_factory=dict)
     handled_requires: set[tuple[int, int]] = field(default_factory=set)
     export_map: dict[str, str] = field(default_factory=dict)   # local -> public
+    export_targets: dict[str, str] = field(default_factory=dict)   # public -> local name
     exports_opaque: bool = False
     chain: list = field(default_factory=list)   # enclosing (kind, declared-names) scopes
     import_names: set[str] = field(default_factory=set)   # names bound by module-level imports
@@ -245,6 +246,7 @@ class JavaScriptExtractor(BaseExtractor):
         info.directives = self._directives(root, ctx)
         info.has_main_guard = bool(_MAIN_GUARD.search(source))
         info.exports, ctx.export_map, ctx.exports_opaque = self._collect_exports(root, ctx)
+        info.export_targets = dict(ctx.export_targets)
 
         scan = _Scan(scope="GLOBAL")
         self._scan(list(root.children), scan, ctx, this_ok=False)
@@ -422,7 +424,11 @@ class JavaScriptExtractor(BaseExtractor):
             if left.type == "member_expression":
                 text = self._t(left, ctx)
                 if text == "module.exports":
-                    return _Decl(node, "default", kind, outer, tags=tags)
+                    # `module.exports = function handler() {}` keeps its own name, like
+                    # `export default function handler() {}` does.
+                    own = node.child_by_field_name("name")
+                    return _Decl(node, self._t(own, ctx) if own is not None else "default",
+                                 kind, outer, tags=tags)
                 m = re.fullmatch(r"(?:module\.)?exports\.([A-Za-z_$][\w$]*)", text)
                 if m:
                     return _Decl(node, m.group(1), kind, outer, tags=tags)
@@ -430,6 +436,13 @@ class JavaScriptExtractor(BaseExtractor):
                 if m:
                     return _Decl(node, m.group(2), "method", outer, owner=m.group(1),
                                  tags=tags + ["prototype_method"])
+                # `Person.create = function () {}` / `lib.helper = () => {}`: a function stored on
+                # an object. Without this its calls were attributed to the module.
+                m = re.fullmatch(
+                    r"([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\.([A-Za-z_$][\w$]*)", text)
+                if m and m.group(1).split(".")[0] not in ("this", "module", "exports"):
+                    return _Decl(node, m.group(2), "method", outer, owner=m.group(1),
+                                 tags=tags + ["static_assignment"])
             return None
 
         # `{ getUser: async (req, res) => {...} }` in an assigned object literal
@@ -685,6 +698,10 @@ class JavaScriptExtractor(BaseExtractor):
                 public.append(pub)
             if local and local not in locals_map:
                 locals_map[local] = pub
+            # public -> local, kept separately: one local can be exported under
+            # several names (`export class A`, `export default A`).
+            if local and pub not in ctx.export_targets:
+                ctx.export_targets[pub] = local
 
         for node in root.named_children:
             if node.type == "export_statement":
@@ -747,7 +764,9 @@ class JavaScriptExtractor(BaseExtractor):
                             elif m.type == "spread_element":
                                 opaque = True
                     else:
-                        add("default", "default" if right.type in _FUNC_EXPRS | _CLASS_EXPRS else None)
+                        own = right.child_by_field_name("name") if right.type in _FUNC_EXPRS | _CLASS_EXPRS else None
+                        add("default", (self._t(own, ctx) if own is not None else "default")
+                            if right.type in _FUNC_EXPRS | _CLASS_EXPRS else None)
                         if right.type not in _FUNC_EXPRS | _CLASS_EXPRS:
                             opaque = True
                 else:
@@ -891,6 +910,14 @@ class JavaScriptExtractor(BaseExtractor):
         if node.parent is not None and node.parent.type == "decorator":
             return      # decorator application = metadata (see `decorators`), not a call edge
 
+        # TypeScript parses `await x.y<T>(a)` as a call whose callee is `await x.y`. Unwrap it so
+        # the call keeps its name and receiver, and remember that it is awaited.
+        awaited_callee = False
+        if fn.type == "await_expression":
+            inner = [c for c in fn.named_children if c.type != "comment"]
+            if inner:
+                fn, awaited_callee = inner[-1], True
+
         if not is_new:
             if fn.type == "import":                       # dynamic import("x")
                 first = args.named_children[0] if args is not None and args.named_children else None
@@ -944,7 +971,7 @@ class JavaScriptExtractor(BaseExtractor):
                 arg_count=arg_count,
                 arguments=self._arguments(args, ctx),
                 keyword_names=[],
-                is_await=parent is not None and parent.type == "await_expression",
+                is_await=awaited_callee or (parent is not None and parent.type == "await_expression"),
                 is_self_call=is_self,
                 is_super_call=is_super,
                 is_constructor=is_new,
@@ -1075,7 +1102,10 @@ class JavaScriptExtractor(BaseExtractor):
             public = ctx.export_map.get(decl.name)
             if public is not None or "default_export" in decl.tags:
                 sym.tags.append("exported")
-                if public == "default" or "default_export" in decl.tags:
+                # `export default class Account {}` is exported twice (as "Account" and as
+                # "default"); the default marker comes from the default -> local map.
+                if (public == "default" or "default_export" in decl.tags
+                        or ctx.export_targets.get("default") == decl.name):
                     sym.tags.append("default_export")
                 sym.visibility = "public"
             elif not ctx.exports_opaque and "anonymous" not in decl.tags:
@@ -1088,7 +1118,7 @@ class JavaScriptExtractor(BaseExtractor):
         self, decl: _Decl, ctx: _Ctx, qualified: str, owner: Optional[str]
     ) -> SymbolInfo:
         node = decl.node
-        bases, keywords = self._heritage(node, ctx)
+        bases, interfaces, keywords = self._heritage(node, ctx)
         body = node.child_by_field_name("body")
         members: list[_Decl] = []
         scan = _Scan(scope="CLASS", owner=qualified)
@@ -1137,6 +1167,7 @@ class JavaScriptExtractor(BaseExtractor):
             parent_name=owner,
             decorators=[self._cap(self._t(d, ctx).lstrip("@"), 200) for d in self._class_decorators(node)],
             base_classes=bases,
+            interfaces=interfaces,
             class_keywords=keywords,
             variables=[v for v in fields if v.scope == "CLASS"],
             calls=sorted(scan.calls, key=lambda c: (c.start_line, c.column)),
@@ -1182,14 +1213,15 @@ class JavaScriptExtractor(BaseExtractor):
             out += [c for c in wrapper.children if c.type == "decorator"]
         return out + [c for c in node.children if c.type == "decorator"]
 
-    def _heritage(self, node: Node, ctx: _Ctx) -> tuple[list[str], dict[str, str]]:
+    def _heritage(self, node: Node, ctx: _Ctx) -> tuple[list[str], list[str], dict[str, str]]:
+        """(extended types, implemented interfaces, raw clause text). JS has no `implements`."""
         for c in node.children:
             if c.type == "class_heritage":
                 expr = next((n for n in c.named_children if n.type != "comment"), None)
                 if expr is not None:
                     text = self._cap(_WS.sub(" ", self._t(expr, ctx)), 200)
-                    return [text], {"extends": text}
-        return [], {}
+                    return [text], [], {"extends": text}
+        return [], [], {}
 
     def _method_decl(self, m: Node, ctx: _Ctx) -> _Decl:
         name_node = m.child_by_field_name("name")
@@ -1337,6 +1369,8 @@ class JavaScriptExtractor(BaseExtractor):
                 inner = p.child_by_field_name("left") or p
                 d = p.child_by_field_name("right")
                 default = self._cap(self._t(d, ctx)) if d is not None else None
+            if inner.type == "this" or (inner.type == "identifier" and self._t(inner, ctx) == "this"):
+                continue                       # TypeScript `this: T` pseudo-parameter, not a real one
             kind = "POSITIONAL_OR_KEYWORD"
             if inner.type == "rest_pattern":
                 kind = "VAR_POSITIONAL"
