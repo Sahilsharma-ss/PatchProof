@@ -90,8 +90,11 @@ class TestAuditFindings(unittest.TestCase):
         cls.s = by_name(parse_fixture("py", "mod.py"))
 
     def test_global_and_nonlocal_writes_do_not_create_locals(self):          # audit: PY-3
-        self.assertEqual([v.name for v in self.s["outer"].variables], ["count"])
-        self.assertEqual(self.s["outer.inner"].variables, [])
+        # `count` is a real local of outer; the writes in inner rebind outer names and are recorded as such.
+        self.assertEqual([v.name for v in self.s["outer"].variables if v.kind not in ("GLOBAL_WRITE", "NONLOCAL_WRITE")],
+                         ["count"])
+        self.assertEqual([v.kind for v in self.s["outer.inner"].variables if v.scope == "LOCAL"
+                          and v.kind not in ("GLOBAL_WRITE", "NONLOCAL_WRITE")], [])
 
     def test_a_real_local_is_still_a_local(self):
         info = parse_source("py", "def f():\n    x = 1\n    return x\n", "a.py")

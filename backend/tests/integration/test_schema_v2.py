@@ -140,10 +140,11 @@ def test_modified_file_marks_inbound_links_pending(db, make_repo, write_tree):
     call = db.scalar(select(FunctionCall).where(
         FunctionCall.repo_id == repo, FunctionCall.called_name == "apply_discount",
         FunctionCall.source_file_id == file_id(db, main.snapshot_id, "checkout.py")))
-    call.target_symbol_id, call.resolution = target, "EXACT"
+    call.target_symbol_id, call.resolution, call.evidence = target, "EXACT", {"v": 1, "method": "test"}
     imp = db.scalar(select(Import).where(
         Import.repo_id == repo, Import.file_id == file_id(db, main.snapshot_id, "checkout.py")))
-    imp.target_file_id, imp.resolution = file_id(db, main.snapshot_id, "pricing.py"), "EXACT"
+    imp.target_file_id, imp.resolution, imp.evidence = (
+        file_id(db, main.snapshot_id, "pricing.py"), "EXACT", {"v": 1, "method": "test"})
     db.flush()
 
     # Change pricing.py.
@@ -379,7 +380,7 @@ def test_broken_call_references_flags_removed_symbol(db, make_repo, write_tree):
     db.execute(update(FunctionCall).where(
         FunctionCall.repo_id == repo, FunctionCall.source_file_id == test_file,
         FunctionCall.called_name == "apply_discount",
-    ).values(target_symbol_id=target, resolution="EXACT"))
+    ).values(target_symbol_id=target, resolution="EXACT", evidence={"v": 1, "method": "test"}))
     db.flush()
 
     broken = db.execute(text("SELECT called_name, missing_file_path, missing_qualified_name "
@@ -422,10 +423,11 @@ def test_symbol_edges_and_file_dependencies_views(db, make_repo, write_tree):
     call = db.scalar(select(FunctionCall).where(
         FunctionCall.repo_id == repo, FunctionCall.called_name == "apply_discount",
         FunctionCall.source_symbol_id.is_not(None)))
-    call.target_symbol_id, call.resolution = target, "EXACT"
+    call.target_symbol_id, call.resolution, call.evidence = target, "EXACT", {"v": 1, "method": "test"}
     imp = db.scalar(select(Import).where(
         Import.repo_id == repo, Import.file_id == file_id(db, main.snapshot_id, "checkout.py")))
-    imp.target_file_id, imp.resolution = file_id(db, main.snapshot_id, "pricing.py"), "EXACT"
+    imp.target_file_id, imp.resolution, imp.evidence = (
+        file_id(db, main.snapshot_id, "pricing.py"), "EXACT", {"v": 1, "method": "test"})
     db.flush()
 
     callers = db.execute(text("SELECT src_symbol_id FROM symbol_edges "

@@ -3,6 +3,7 @@ import uuid
 
 import pytest
 from sqlalchemy import select as sa_select, update
+from sqlalchemy.exc import IntegrityError
 
 from app.retrieval import InvalidArgument, NotFound, limits, read_transaction
 from database.models.function_call import FunctionCall
@@ -264,6 +265,9 @@ def set_resolution(db, call_id, **values):
     db.commit()
 
 
+EVIDENCE = {"v": 1, "method": "test", "steps": []}
+
+
 def test_resolved_flag_reflects_stored_resolver_results_only(db, real, dup):
     with read_transaction(db):
         svc = service(db, real.alice, dup)
@@ -275,20 +279,48 @@ def test_resolved_flag_reflects_stored_resolver_results_only(db, real, dup):
         (dict(resolution="AMBIGUOUS", target_symbol_id=None, candidate_count=2), False),
         (dict(resolution="EXTERNAL", target_symbol_id=None), False),
         (dict(resolution="UNRESOLVED", target_symbol_id=None), False),
-        # A resolver that stores its first candidate for an ambiguous or external result must still not read as resolved.
-        (dict(resolution="AMBIGUOUS", target_symbol_id=uuid.UUID(target), candidate_count=2), False),
-        (dict(resolution="EXTERNAL", target_symbol_id=uuid.UUID(target)), False),
-        (dict(resolution="UNRESOLVED", target_symbol_id=uuid.UUID(target)), False),
-        (dict(resolution="EXACT", target_symbol_id=None), False),                           # claims exact but names no target
-        (dict(resolution="PENDING", target_symbol_id=uuid.UUID(target), resolution_method=None), False),  # stale target
+        (dict(resolution="PENDING", target_symbol_id=None, resolution_method=None), False),
     ]
     for values, expected in cases:
-        set_resolution(db, site.call_id, **{"resolution_method": None, "candidate_count": None, **values})
+        evidence = None if values["resolution"] == "PENDING" else EVIDENCE
+        set_resolution(db, site.call_id, **{"resolution_method": None, "candidate_count": None,
+                                            "evidence": evidence, **values})
         with read_transaction(db):
             got = service(db, real.alice, dup).find_call_sites_by_name("helper").data.sites[0]
         assert got.resolved is expected, values
         assert (got.target_symbol_id == target) is expected, values                       # target only shown when resolved
         assert got.resolution == values["resolution"]
+
+
+def test_database_rejects_a_link_that_contradicts_its_status(db, real, dup):
+    """Since migration 0006 these states cannot be stored at all (they used to be only 'not shown as resolved')."""
+    with read_transaction(db):
+        svc = service(db, real.alice, dup)
+        site = svc.find_call_sites_by_name("helper").data.sites[0]
+        target = uuid.UUID(sym(svc, "a.py", "helper"))
+    illegal = [
+        dict(resolution="AMBIGUOUS", target_symbol_id=target, candidate_count=2, evidence=EVIDENCE),
+        dict(resolution="EXTERNAL", target_symbol_id=target, evidence=EVIDENCE),
+        dict(resolution="UNRESOLVED", target_symbol_id=target, evidence=EVIDENCE),
+        dict(resolution="EXACT", target_symbol_id=None, evidence=EVIDENCE),               # claims exact, names no target
+        dict(resolution="PENDING", target_symbol_id=target, evidence=None),               # stale target
+        dict(resolution="EXACT", target_symbol_id=target, evidence=None),                 # a link without evidence
+        dict(resolution="UNRESOLVED", target_symbol_id=None, evidence=None),              # a verdict without evidence
+    ]
+    for values in illegal:
+        with pytest.raises(IntegrityError):
+            set_resolution(db, site.call_id, **values)
+        db.rollback()
+
+
+def test_reader_never_shows_a_contradictory_row_as_resolved():
+    """Defence in depth: the reader's own rule, for rows a future bug or a manual edit could produce."""
+    from app.retrieval.queries.references import _is_resolved
+    t = uuid.uuid4()
+    assert _is_resolved("EXACT", t) and _is_resolved("INFERRED", t)
+    assert not _is_resolved("EXACT", None)
+    for status in ("AMBIGUOUS", "EXTERNAL", "UNRESOLVED", "PENDING"):
+        assert not _is_resolved(status, t) and not _is_resolved(status, None)
 
 
 # --------------------------------------------------------------- isolation and scoping

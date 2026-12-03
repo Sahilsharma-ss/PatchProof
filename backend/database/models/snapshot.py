@@ -13,7 +13,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from database.base import Base
@@ -120,6 +120,8 @@ class Scan(Base):
     files_failed: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     calls_resolved: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     calls_unresolved: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    # Reference-resolution coverage of this scan (counts by status and reason; doc 08, section 8.5).
+    resolution_stats: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
     error_message: Mapped[str | None] = mapped_column(Text)
     started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=text("now()"), nullable=False

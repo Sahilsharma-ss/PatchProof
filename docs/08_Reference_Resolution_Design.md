@@ -464,7 +464,7 @@ Proposed migration `0006_reference_resolution` (**drafted only after approval; n
 
 ### 8.2 Invariant CHECKs
 
-`function_calls`: `(resolution IN ('EXACT','INFERRED')) = (target_symbol_id IS NOT NULL)`; evidence required when
+`function_calls`: `(resolution IN ('EXACT','INFERRED')) = (target_symbol_id IS NOT NULL)`; evidence (a JSON object) required when
 `resolution <> 'PENDING'`. `imports`: `(resolution IN ('EXACT','INFERRED')) = (target_file_id IS NOT NULL OR
 target_symbol_id IS NOT NULL)`. These make a wrong state unrepresentable instead of relying on code review.
 Adding a CHECK on a table with existing `PENDING` rows is safe because `PENDING` satisfies both sides.
@@ -811,6 +811,30 @@ approval.
 * Labelling rule added: labels reflect what is determinable from sources + language rules + knowledge of which
   modules are builtin/stdlib/third-party, not the contents of external modules (benchmark README).
 * New reason code `import_unresolved` added to §6.
+* **R1 (prerequisites) — done, local database only (migration 0006 is NOT applied to Supabase):**
+  * E1 lambda-body calls (`CallInfo.in_lambda`, attributed to the enclosing symbol), E2 global/nonlocal writes
+    (`GLOBAL_WRITE`/`NONLOCAL_WRITE` variables, `global_declarations`/`nonlocal_declarations` stored), E3 `class_keywords`
+    stored, E4 `VariableInfo.value_callee`. 16 new extractor tests; undoing the extractor change fails 12 of them.
+    The benchmark label that depended on E1 lost its `gap` tag (no label depends on an extractor gap now).
+  * E5 `files.parser_version` + `app/services/parser/versions.py` (python = 2, others 1; NULL = 1). A scan re-extracts
+    unchanged files of a language whose stored version is older. `PersistStats` now returns `changed`
+    (file id, path), `removed` (path, module name) and `reparsed_for_parser`.
+  * Migration `0006`: evidence / reason_code / resolver_version / resolved_at on calls and imports (+ `candidate_count`
+    on imports), evidence + resolver_version on relationships, `reference_candidates`, `scans.resolution_stats`,
+    CHECKs (link ⇔ EXACT/INFERRED; evidence required unless PENDING), RLS and revoked anon rights on the new table.
+    `upgrade → downgrade → upgrade` and `alembic check` are clean on PostgreSQL 17.7.
+  * **Deviations from §8, found by tests:** (1) the "link lost its target" repair trigger fires only for the foreign
+    key's own `SET NULL` action (`pg_trigger_depth() > 1`); my first version also repaired client writes and so hid a
+    buggy "EXACT without target" write. (2) SQLAlchemy stores Python `None` in JSONB as JSON `null`, which passed
+    `evidence IS NOT NULL`; the evidence columns now use `JSONB(none_as_null=True)` and the CHECK additionally requires
+    `jsonb_typeof(evidence) = 'object'`. A resolver sink must therefore never write `evidence=None` for a verdict.
+    (3) `_clear_file_children` now clears every resolution field together (link, evidence, reason, version, time).
+  * Existing tests that stored impossible states (EXACT without target, a stale target on PENDING, links without
+    evidence) were changed: the database now rejects those states (tested), and the reader's own defensive rule is
+    unit-tested separately.
+  * Tests: 18 new integration tests (`test_resolution_foundations.py`) incl. the trigger (disabling it fails the two
+    tests that need it), candidates (constraints, cascades, cross-repository rejection), parser-version behaviour,
+    change lists. Full backend suite: 528 passed locally.
 
 ## 18. Decisions requiring your approval
 

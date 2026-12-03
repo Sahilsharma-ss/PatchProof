@@ -182,10 +182,11 @@ def test_every_fixture_is_consistent_with_the_extractor(fixture):
     assert rep.problems == []
 
 
-def test_known_extractor_gaps_are_the_only_missing_references():
+def test_no_label_depends_on_an_extractor_gap_any_more():
+    """E1 (lambda bodies) was the only gap; new gaps must be tagged gap=EN and listed here."""
     _, problems_, missing = collect(name_only)
     assert problems_ == []
-    assert {(l.gap, l.path) for l in missing} == {("E1", "lambda_calls.py")}
+    assert missing == []
 
 
 def test_corpus_has_the_hazards_the_design_requires():

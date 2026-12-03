@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.services.parser.models.parser_models import FileInfo
 from app.services.parser.parser_manager import ParseResult
+from app.services.parser.versions import is_stale
 from app.services.row_mapper import is_recovered, map_contents, map_file_row
 from database.models.file import File
 from database.models.function_call import FunctionCall
@@ -41,6 +42,13 @@ class PersistStats:
     failed: list[tuple[str, str]] = field(default_factory=list)
     # Files stored as PARTIAL: the parser hit a syntax error but recovered the rest.
     partial: list[tuple[str, str]] = field(default_factory=list)
+    # What the reference resolver needs to plan its work (design doc 08, section 9):
+    # (file_id, path) of every file that was added or rewritten (including re-extraction by a newer
+    # parser), and (path, module_name) of every file removed from the snapshot.
+    changed: list[tuple[uuid.UUID, str]] = field(default_factory=list)
+    removed: list[tuple[str, str | None]] = field(default_factory=list)
+    # Of `updated`: files rewritten only because their parser_version was older (content unchanged).
+    reparsed_for_parser: int = 0
 
 
 def _bulk(db: Session, model: type, rows: list[dict[str, Any]]) -> None:
@@ -65,6 +73,14 @@ def _read_file_facts(path: Path) -> tuple[int | None, str | None]:
     return len(data), git_blob_sha(data)
 
 
+# Back to "not resolved yet": the link, its evidence and every resolver field are cleared together,
+# so the database invariants (a link exists only with EXACT/INFERRED and evidence) keep holding.
+_PENDING_CALL = dict(target_symbol_id=None, resolution="PENDING", resolution_method=None, candidate_count=None,
+                     evidence=None, reason_code=None, resolver_version=None, resolved_at=None)
+_PENDING_IMPORT = dict(target_symbol_id=None, resolution="PENDING", resolution_method=None, candidate_count=None,
+                       evidence=None, reason_code=None, resolver_version=None, resolved_at=None)
+
+
 def _clear_file_children(db: Session, repo_id, file_id) -> None:
     """
     Remove everything derived from one file's old contents, and mark the rows
@@ -81,16 +97,14 @@ def _clear_file_children(db: Session, repo_id, file_id) -> None:
     db.execute(update(FunctionCall).where(
         FunctionCall.repo_id == repo_id,
         FunctionCall.target_symbol_id.in_(sym_ids),
-    ).values(target_symbol_id=None, resolution="PENDING",
-             resolution_method=None, candidate_count=None))
+    ).values(**_PENDING_CALL))
 
     # Inbound imports: the imported file's contents are changing.
     db.execute(update(Import).where(
         Import.repo_id == repo_id,
         or_(Import.target_file_id == file_id,
             Import.target_symbol_id.in_(sym_ids)),
-    ).values(target_file_id=None, target_symbol_id=None, resolution="PENDING",
-             resolution_method=None))
+    ).values(target_file_id=None, **_PENDING_IMPORT))
 
     # Derived edges touching this file. (Symbol-level edges would also be
     # removed by ON DELETE CASCADE; file-level edges need this.)
@@ -130,8 +144,13 @@ def _persist_one(
     symbol_id_map: dict[str, uuid.UUID],
     *,
     snapshot_id=None,
+    touched: list | None = None,
 ) -> str:
-    """Persist one file. Returns added / updated / unchanged / "failed:<reason>"."""
+    """
+    Persist one file. Returns added / updated / unchanged / "failed:<reason>".
+    `cur` is (file_id, content_hash[, parser_version]). `touched`, when given, receives (file_id, path) of
+    a file that was added or rewritten.
+    """
 
     # A file that failed parsing never modifies existing records. A brand-new
     # file is still recorded (parse_status = FAILED, no children) so that the
@@ -142,7 +161,8 @@ def _persist_one(
             db.execute(insert(File), [frow])
         return "failed:" + info.parse_error
 
-    if cur is not None and cur[1] == info.content_hash:
+    stored_version = cur[2] if cur is not None and len(cur) > 2 and isinstance(cur[2], int) else None
+    if cur is not None and cur[1] == info.content_hash and not is_stale(stored_version, info.language):
         return "unchanged"
 
     size, blob_sha = _read_file_facts(root / info.relative_path)
@@ -180,6 +200,8 @@ def _persist_one(
     _bulk(db, FunctionCall, c.function_calls)
     _bulk(db, UnresolvedReference, c.unresolved_references)
 
+    if touched is not None:
+        touched.append((file_id, info.relative_path))
     return status
 
 
@@ -191,7 +213,7 @@ def _persist_new_batch(
     persist_free_names: bool,
     symbol_id_map: dict[str, uuid.UUID],
     snapshot_id,
-) -> None:
+) -> list[tuple[uuid.UUID, str]]:
     """
     Insert many brand-new files at once: one INSERT per table instead of
     roughly ten statements per file. Matters when the database is far away
@@ -228,6 +250,7 @@ def _persist_new_batch(
         _bulk(db, UnresolvedReference, per_table["unresolved_references"])
 
     symbol_id_map.update(working)
+    return [(row["file_id"], row["file_path"]) for row in file_rows]
 
 
 def persist_parse_result(
@@ -250,11 +273,12 @@ def persist_parse_result(
     root = Path(workspace_root).resolve()
     stats = PersistStats()
 
-    # 1. Files already stored in this snapshot: path -> (file_id, content_hash)
+    # 1. Files already stored in this snapshot: path -> (file_id, content_hash, parser_version, module_name)
     existing = {
-        path: (fid, h)
-        for path, fid, h in db.execute(
-            select(File.file_path, File.file_id, File.content_hash).where(
+        path: (fid, h, pv, mod)
+        for path, fid, h, pv, mod in db.execute(
+            select(File.file_path, File.file_id, File.content_hash, File.parser_version,
+                   File.module_name).where(
                 File.repo_id == repo_id,
                 File.snapshot_id == snapshot_id,
             )
@@ -281,8 +305,8 @@ def persist_parse_result(
     batched: set[str] = set()
     if len(new_files) > 1:
         try:
-            _persist_new_batch(db, repo_id, root, new_files, persist_free_names,
-                               symbol_id_map, snapshot_id)
+            stats.changed += _persist_new_batch(db, repo_id, root, new_files, persist_free_names,
+                                                symbol_id_map, snapshot_id)
             batched = {i.relative_path for i in new_files}
             stats.added += len(new_files)
             stats.partial += [(i.relative_path, i.parse_error) for i in new_files if i.parse_error]
@@ -302,13 +326,14 @@ def persist_parse_result(
 
         # A copy, so a failed file cannot contaminate the shared mapping.
         working_map = symbol_id_map.copy()
+        touched: list[tuple[uuid.UUID, str]] = []
 
         try:
             with db.begin_nested():
                 status = _persist_one(
                     db, repo_id, root, info, existing.get(path),
                     persist_free_names, working_map,
-                    snapshot_id=snapshot_id,
+                    snapshot_id=snapshot_id, touched=touched,
                 )
         except Exception as exc:
             logger.exception("Persisting %s failed", path)
@@ -320,12 +345,16 @@ def persist_parse_result(
         else:
             symbol_id_map.update(working_map)
             setattr(stats, status, getattr(stats, status) + 1)
+            stats.changed += touched
+            cur = existing.get(path)
+            if status == "updated" and cur is not None and cur[1] == info.content_hash:
+                stats.reparsed_for_parser += 1
             if info.parse_error and status in ("added", "updated"):
                 stats.partial.append((path, info.parse_error))
 
     # 4. Files that disappeared from the repository are removed (hard delete)
     if detect_deletions:
-        for path, (file_id, _hash) in existing.items():
+        for path, (file_id, _hash, _pv, module_name) in existing.items():
             if path in seen:
                 continue
             try:
@@ -334,6 +363,7 @@ def persist_parse_result(
                     db.execute(delete(File).where(
                         File.repo_id == repo_id, File.file_id == file_id))
                 stats.deleted += 1
+                stats.removed.append((path, module_name))
             except Exception as exc:
                 stats.failed.append((path, f"delete: {type(exc).__name__}: {exc}"))
 

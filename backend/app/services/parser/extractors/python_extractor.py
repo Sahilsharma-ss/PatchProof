@@ -952,6 +952,9 @@ class PythonExtractor(BaseExtractor):
                 if isinstance(node.value, ast.Call):
                     awaited.add(id(node.value))
 
+            elif isinstance(node, ast.Lambda):
+                self._lambda_calls(node, scan, self_name)
+
             elif isinstance(node, ast.Assign):
                 for target in node.targets:
                     self._bind(scan, target, node.value, node, "ASSIGN")
@@ -1043,6 +1046,19 @@ class PythonExtractor(BaseExtractor):
 
     # ------------------------------------------------------------------ calls
 
+    def _lambda_calls(self, node: ast.Lambda, scan: _ScopeScan, self_name: Optional[str]) -> None:
+        """
+        Calls in a lambda body. A lambda is not a symbol, so they belong to the enclosing scope, flagged
+        `in_lambda`. (Its defaults are evaluated in the enclosing scope and are walked by the caller.)
+        """
+        for sub in self._walk_scope([node.body]):
+            if isinstance(sub, ast.Call):
+                info = self._call_info(sub, False, self_name)
+                info.in_lambda = True
+                scan.calls.append(info)
+            elif isinstance(sub, ast.Lambda):
+                self._lambda_calls(sub, scan, self_name)
+
     def _call_info(
         self, node: ast.Call, is_await: bool, self_name: Optional[str]
     ) -> CallInfo:
@@ -1110,8 +1126,15 @@ class PythonExtractor(BaseExtractor):
         type_hint: Optional[str] = None,
     ) -> None:
         if isinstance(target, ast.Name):
-            if target.id in scan.globals_declared or target.id in scan.nonlocals_declared:
-                return          # writes an outer variable; it does not create a local one
+            is_global = target.id in scan.globals_declared
+            if is_global or target.id in scan.nonlocals_declared:
+                # Writes an OUTER variable; it does not create a local one. Recorded as a write so a
+                # resolver can see that the outer name is rebound here.
+                scan.variables.append(self._variable(
+                    scan, target.id, value, stmt,
+                    "GLOBAL_WRITE" if is_global else "NONLOCAL_WRITE", type_hint,
+                    "GLOBAL" if is_global else "LOCAL"))
+                return
             scan.variables.append(
                 self._variable(scan, target.id, value, stmt, kind, type_hint, scan.scope)
             )
@@ -1168,6 +1191,7 @@ class PythonExtractor(BaseExtractor):
             is_constant=name.isupper(),
             is_final=bool(type_hint and _FINAL_RE.match(type_hint)),
             defined_in=scan.owner,
+            value_callee=self._dotted(value.func) if isinstance(value, ast.Call) else None,
         )
 
     # ------------------------------------------------------- raise / except

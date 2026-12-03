@@ -39,6 +39,8 @@ class VariableInfo:
     end_line: int = 0
     # ASSIGN | ANNOTATED | AUGMENTED | UNPACK | WALRUS | LOOP | WITH
     # | EXCEPT | TYPE_ALIAS
+    # | GLOBAL_WRITE | NONLOCAL_WRITE  (Python: assignment to a name declared `global` / `nonlocal`;
+    #   it rebinds an OUTER name, it does not create a local. scope is GLOBAL for the former.)
     kind: str = "ASSIGN"
     is_constant: bool = False
     is_final: bool = False
@@ -53,6 +55,9 @@ class VariableInfo:
     default_value: Optional[str] = None
     # Declared optional in the source (TypeScript `phone?: string`).
     is_optional: bool = False
+    # Python: dotted callee of a value that is exactly one call (`x = pkg.Engine(cfg)` -> "pkg.Engine"),
+    # so receiver typing does not depend on the (truncated) `value` text. None otherwise.
+    value_callee: Optional[str] = None
 
 
 @dataclass
@@ -88,6 +93,9 @@ class CallInfo:
     # Call written as a method/constructor reference (`Foo::bar`, `Foo::new`),
     # not as an invocation. Constructor references also set is_constructor.
     is_method_ref: bool = False
+    # Python: the call sits inside a lambda body. It is attributed to the enclosing symbol (a lambda has
+    # no symbol of its own) and runs only when the lambda is called.
+    in_lambda: bool = False
 
 
 @dataclass

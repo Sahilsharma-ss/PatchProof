@@ -1,7 +1,8 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKeyConstraint, Index, Integer, String, Text, text
+from sqlalchemy import (CheckConstraint, DateTime, ForeignKeyConstraint, Index, Integer, SmallInteger, String, Text,
+                        UniqueConstraint, text)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -34,6 +35,12 @@ class Import(Base):
             name="fk_imports_target_symbol",
         ),
         in_check("resolution", RESOLUTIONS, "imports_resolution_check"),
+        UniqueConstraint("repo_id", "import_id", name="unique_repo_import_id"),  # composite FK target
+        CheckConstraint(
+            "(resolution IN ('EXACT', 'INFERRED')) = (target_file_id IS NOT NULL OR target_symbol_id IS NOT NULL)",
+            name="imports_linked_iff_target"),
+        CheckConstraint("resolution = 'PENDING' OR (evidence IS NOT NULL AND jsonb_typeof(evidence) = 'object')",
+                        name="imports_evidence_present"),
         Index("ix_imports_repo_file", "repo_id", "file_id"),
         Index("ix_imports_repo_target_file", "repo_id", "target_file_id"),
         Index("ix_imports_repo_target_symbol", "repo_id", "target_symbol_id"),
@@ -55,6 +62,11 @@ class Import(Base):
         String(20), nullable=False, server_default=text("'PENDING'")
     )
     resolution_method: Mapped[str | None] = mapped_column(String(50))
+    candidate_count: Mapped[int | None] = mapped_column(Integer)
+    evidence: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))   # None -> SQL NULL, never JSON null
+    reason_code: Mapped[str | None] = mapped_column(String(40))
+    resolver_version: Mapped[int | None] = mapped_column(SmallInteger)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     extra: Mapped[dict | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=text("now()"), nullable=False
