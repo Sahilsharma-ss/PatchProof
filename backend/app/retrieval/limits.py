@@ -21,6 +21,11 @@ DETAIL_MAX_VARIABLES = 500
 VARIABLE_VALUE_MAX_CHARS = 200
 SEARCH_MODES = ("auto", "exact", "prefix", "substring", "fuzzy", "text")
 
+# Raw references.
+CALL_ARGUMENT_MAX_COUNT = 50
+CALL_ARGUMENT_MAX_CHARS = 200
+CALL_NAME_MAX_CHARS = 200
+
 # Per-request database time limit.
 STATEMENT_TIMEOUT_MS = 5_000
 
