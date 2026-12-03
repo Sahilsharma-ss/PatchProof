@@ -1,7 +1,6 @@
 # Python reference resolution: Tier B evaluation (R8)
 
-Status: **provisional.** The sample is small, the corpus was chosen by the assistant (decision D10 is still open for the
-project owner), and the labels were produced by model agents, not people. Read the limitations before quoting any number.
+Status: **closed (R8), figures provisional.** The corpus (anyio, alembic, mako) was approved by the project owner on 2026-12-04 (D10). The sample is small and the labels were produced by model agents, not people. Read the limitations before quoting any number.
 
 ## 1. Method
 
@@ -70,7 +69,7 @@ The synthetic 300-file incremental timings are in doc 08 (R6).
 2. Labellers are model agents with identical instructions. Kappa 1.0 reflects shared reading of the protocol, not independent truth.
    A human review of the 128 labels (especially the 50 internal ones and every "unresolvable") is still needed before any accuracy claim is made externally.
 3. Three libraries by one style of Python (typed, mostly modern). Dynamic-heavy or untyped code (Django-style, metaprogramming) is not represented.
-4. Corpus selection was by the assistant; the project owner has not approved it (D10).
+4. The corpus was proposed by the assistant and approved by the project owner on 2026-12-04 (D10).
 5. The dev/test split is not a clean generalisation test for the resolver as a whole: Tier A fixtures were written by the resolver's author.
 6. Labelling of the same errors would have been different had the labellers not known the "withhold rather than guess" rule; the
    `unresolvable` labels follow the written protocol.
