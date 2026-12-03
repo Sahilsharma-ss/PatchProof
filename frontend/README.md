@@ -1,16 +1,55 @@
-# React + Vite
+# PatchProof frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 19 + Vite + Tailwind CSS v4 + React Router. Dark theme by default, light theme available.
 
-Currently, two official plugins are available:
+## Run
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```bash
+npm install
+npm run dev          # http://localhost:5173, talks to the backend at VITE_API_URL
+npm run lint
+npm run build
+```
 
-## React Compiler
+Environment variables (all optional, all public: never put secrets in `VITE_*`):
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+| Variable | Default | Purpose |
+|---|---|---|
+| `VITE_API_URL` | `http://localhost:8000` | FastAPI backend |
+| `VITE_API_MOCK` | off | `true` = demo mode with simulated API responses (`src/mocks`, clearly bannered) |
+| `VITE_GITHUB_APP_URL` | none | Enables the "Manage repository permissions" link |
+| `VITE_PROJECT_GITHUB_URL` | none | Footer GitHub link |
 
-## Expanding the ESLint configuration
+Demo mode lets you click through login, dashboard, onboarding (including a failing repository) and a project
+without a backend: `VITE_API_MOCK=true npm run dev`.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Layout
+
+```
+src/
+  config/        env
+  services/      api client + auth / repository / project services (the only code that calls the backend)
+  context/       AuthContext, ThemeContext
+  hooks/         useAsync, useDismiss
+  routes/        ProtectedRoute
+  components/    common (Button, StatusBadge, MetricCard, feedback...), layout, projects, landing
+  pages/         public, auth, dashboard, projects
+  constants/     navigation, plannedPages
+  mocks/         demo-mode data (never mixed with real responses)
+  utils/         format, activity
+docs/API_CONTRACTS.md   endpoints in use + endpoints the planned pages need
+```
+
+## Status
+
+Real (backend exists): landing, login via GitHub, dashboard, project list, create-project wizard with live status,
+project overview, repository scans (latest scan), versions (current MAIN snapshot), project settings (general,
+GitHub integration, indexing with manual rescan).
+
+Partly planned: each of those pages also has clearly labelled "Planned" sections for data the backend does not
+return yet (scan history, version history, PR overlays, review and verification configuration, danger zone).
+
+Fully planned (routed, show the API they need): pull requests, reviews, findings, knowledge base, dependency graph,
+scan detail, activity. See `docs/API_CONTRACTS.md`.
+
+Project pages share one status poll (`ProjectLayout`): while a clone or scan is running they refresh every 3 s.
