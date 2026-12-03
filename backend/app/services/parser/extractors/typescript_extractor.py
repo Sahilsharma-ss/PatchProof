@@ -122,6 +122,10 @@ class TypeScriptExtractor(JavaScriptExtractor):
         tparams = decl.node.child_by_field_name("type_parameters")
         if tparams is not None:
             sym.class_keywords.setdefault("type_parameters", self._cap(_WS.sub(" ", self._t(tparams, ctx)), 300))
+            sym.type_parameters = [
+                self._cap(_WS.sub(" ", self._t(c, ctx)), 120)
+                for c in tparams.named_children if c.type == "type_parameter"
+            ]
             if "generic" not in sym.tags:
                 sym.tags.append("generic")
         return sym
@@ -177,8 +181,9 @@ class TypeScriptExtractor(JavaScriptExtractor):
 
     # --------------------------------------------------------------- heritage
 
-    def _heritage(self, node: Node, ctx: _Ctx) -> tuple[list[str], dict[str, str]]:
+    def _heritage(self, node: Node, ctx: _Ctx) -> tuple[list[str], list[str], dict[str, str]]:
         bases: list[str] = []
+        interfaces: list[str] = []
         keywords: dict[str, str] = {}
         for heritage in node.children:
             if heritage.type != "class_heritage":
@@ -192,11 +197,11 @@ class TypeScriptExtractor(JavaScriptExtractor):
                         keywords["extends"] = self._cap(full.removeprefix("extends").strip(), 200)
                 elif clause.type == "implements_clause":
                     types = [c for c in clause.named_children if c.type != "comment"]
-                    bases += [self._type_name(c, ctx) for c in types]
+                    interfaces += [self._type_name(c, ctx) for c in types]
                     keywords["implements"] = ", ".join(
                         self._cap(_WS.sub(" ", self._t(c, ctx)), 120) for c in types
                     )
-        return bases, keywords
+        return bases, interfaces, keywords
 
     def _type_name(self, n: Node, ctx: _Ctx) -> str:
         if n.type == "generic_type":
@@ -238,6 +243,13 @@ class TypeScriptExtractor(JavaScriptExtractor):
                 sym.tags.append(m)
         if decl.name == "constructor":
             sym.instance_attributes += self._parameter_properties(decl.node, sym.qualified_name, ctx)
+        tparams = decl.node.child_by_field_name("type_parameters")
+        if tparams is not None:
+            sym.type_parameters = [
+                self._cap(_WS.sub(" ", self._t(c, ctx)), 120)
+                for c in tparams.named_children if c.type == "type_parameter"
+            ]
+            sym.tags.append("generic")
         sym.tags = list(dict.fromkeys(sym.tags))
         return sym
 
@@ -399,6 +411,7 @@ class TypeScriptExtractor(JavaScriptExtractor):
                     public.append("=")
                 if value is not None:
                     locals_map.setdefault(self._t(value, ctx), "=")
+                    ctx.export_targets.setdefault("=", self._t(value, ctx))
                 else:
                     opaque = True
         return public, locals_map, opaque

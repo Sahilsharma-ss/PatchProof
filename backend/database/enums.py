@@ -25,7 +25,11 @@ SCAN_STATUSES = (
 
 # BASE = a row of the MAIN layer. The others only appear in a PR layer.
 CHANGE_TYPES = ("BASE", "ADDED", "MODIFIED", "DELETED", "RENAMED")
-PARSE_STATUSES = ("PARSED", "FAILED", "UNSUPPORTED", "SKIPPED")
+# PARSED   parsed cleanly
+# PARTIAL  the parser reported a syntax error but still recovered symbols/imports from the rest
+#          of the file (parse_error holds the message); the data is usable but may be incomplete
+# FAILED   nothing could be extracted
+PARSE_STATUSES = ("PARSED", "PARTIAL", "FAILED", "UNSUPPORTED", "SKIPPED")
 
 # Confidence of a link between a reference and its target.
 #   PENDING    not resolved yet (new row, or its target was re-indexed)

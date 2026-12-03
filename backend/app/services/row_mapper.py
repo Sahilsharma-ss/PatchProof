@@ -37,6 +37,16 @@ def _walk(
         yield from _walk(s.children, s)
 
 
+def is_recovered(info: FileInfo) -> bool:
+    """
+    The parser reported an error but still extracted something from the file. Such a file is
+    stored as PARTIAL (its symbols are kept). A file with an error and nothing extracted is FAILED.
+    """
+    return bool(info.parse_error) and bool(
+        info.symbols or info.imports or info.global_variables or info.module_calls
+    )
+
+
 def map_file_row(
     info: FileInfo,
     repo_id: uuid.UUID,
@@ -63,15 +73,16 @@ def map_file_row(
         size_bytes=size_bytes,
         line_count=info.end_line or None,
         git_blob_sha=git_blob_sha,
-        content_hash=None if info.parse_error else info.content_hash,
+        content_hash=None if (info.parse_error and not is_recovered(info)) else info.content_hash,
         is_test=is_test_file(info.relative_path, info.language),
-        parse_status="FAILED" if info.parse_error else "PARSED",
+        parse_status="PARTIAL" if is_recovered(info) else "FAILED" if info.parse_error else "PARSED",
         parse_error=(info.parse_error or None),
         module_name=info.module_name,
         package_name=info.package_name,
         extra=_clean(dict(
             docstring=info.docstring,
             exports=info.exports,
+            export_targets=info.export_targets,
             directives=info.directives,
             has_main=info.has_main_guard,
             encoding=info.encoding,
@@ -127,6 +138,11 @@ def map_contents(
                 )),
             ))
 
+    # local name -> every public name it is exported under
+    exported_as: dict[str, list[str]] = {}
+    for public, local in info.export_targets.items():
+        exported_as.setdefault(local, []).append(public)
+
     # Maps parser object identity to database UUID for parent-child links.
     ids: dict[int, uuid.UUID] = {}
 
@@ -168,6 +184,12 @@ def map_contents(
                 tags=s.tags,
                 decorators=s.decorators,
                 base_classes=s.base_classes,
+                interfaces=s.interfaces,
+                free_names=s.free_names,
+                free_name_kinds=s.free_name_kinds,
+                free_name_candidates=s.free_name_candidates,
+                accessed_attributes=s.accessed_attributes,
+                exported_as=exported_as.get(s.name) if parent is None else None,
                 type_parameters=s.type_parameters,
                 raises=s.raises,
                 handled_exceptions=s.handled_exceptions,

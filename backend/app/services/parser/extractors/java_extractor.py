@@ -250,6 +250,7 @@ class JavaExtractor(BaseExtractor):
         for node in top_types:
             info.symbols.append(self._build_type(node, ctx, None, False, top_level=True))
 
+        info.package_name = package
         info.imports = sorted(ctx.imports, key=lambda i: i.start_line)
         info.exports = [s.name for s in info.symbols if s.visibility == "public"]
         info.has_main_guard = any(self._has_entrypoint(s) for s in info.symbols)
@@ -281,6 +282,7 @@ class JavaExtractor(BaseExtractor):
             module=module,
             imported_names=names,
             is_star=star,
+            is_static=bool(m.group(1)),
             resolved_module=module,
             candidate_modules=candidates or [qualified],
             scope="MODULE",
@@ -415,7 +417,7 @@ class JavaExtractor(BaseExtractor):
         self._scan(roots, scan, ctx)
 
         # ---- heritage
-        bases, keywords = self._heritage(node, ctx)
+        bases, interfaces, keywords = self._heritage(node, ctx)
 
         # ---- tags / visibility
         tags: list[str] = []
@@ -445,7 +447,9 @@ class JavaExtractor(BaseExtractor):
             parameters=self._params_from(components, ctx) if components is not None else [],
             decorators=[self._cap(_WS.sub(" ", self._t(a, ctx)).lstrip("@"), 200) for a in annos],
             base_classes=bases,
+            interfaces=interfaces,
             class_keywords=keywords,
+            type_parameters=self._type_param_list(node, ctx),
             variables=static_vars,
             calls=sorted(scan.calls, key=lambda c: (c.start_line, c.column)),
             tags=tags,
@@ -472,7 +476,10 @@ class JavaExtractor(BaseExtractor):
 
         seen: set[str] = set()
         attrs: list[VariableInfo] = []
-        for v in instance_vars + [a for c in sym.children for a in c.instance_attributes]:
+        # Only this class's own methods contribute; nested classes/enums/records keep theirs.
+        for v in instance_vars + [
+            a for c in sym.children if c.symbol_type == "METHOD" for a in c.instance_attributes
+        ]:
             if v.scope == "INSTANCE" and v.name not in seen:
                 seen.add(v.name)
                 attrs.append(v)
@@ -496,8 +503,10 @@ class JavaExtractor(BaseExtractor):
                 out.append(c)
         return out
 
-    def _heritage(self, node: Node, ctx: _Ctx) -> tuple[list[str], dict[str, str]]:
+    def _heritage(self, node: Node, ctx: _Ctx) -> tuple[list[str], list[str], dict[str, str]]:
+        """(extended types, implemented interfaces, raw clause text)."""
         bases: list[str] = []
+        interfaces: list[str] = []
         keywords: dict[str, str] = {}
         for c in node.children:
             if c.type == "superclass":
@@ -515,9 +524,11 @@ class JavaExtractor(BaseExtractor):
                 continue
             texts = [self._cap(_WS.sub(" ", self._t(i, ctx)), 200) for i in items]
             keywords[label] = ", ".join(texts)
-            if label != "permits":
-                bases += [self._strip_generics(x) for x in texts]
-        return bases, keywords
+            if label == "implements":
+                interfaces += [self._strip_generics(x) for x in texts]
+            elif label != "permits":
+                bases += [self._strip_generics(x) for x in texts]    # extends (class or interface)
+        return bases, interfaces, keywords
 
     def _type_list(self, n: Node) -> list[Node]:
         tl = next((c for c in n.named_children if c.type == "type_list"), n)
@@ -614,8 +625,9 @@ class JavaExtractor(BaseExtractor):
             visibility=visibility,
             modifiers=mods,
             complexity=scan.complexity,
-            raises=list(dict.fromkeys(declared_throws + scan.raises)),
+            raises=list(dict.fromkeys(declared_throws + self._thrown_types(scan))),
             handled_exceptions=list(dict.fromkeys(scan.handled)),
+            type_parameters=self._type_param_list(node, ctx),
             instance_attributes=scan.instance_attrs,
             signature=self._signature(node, body, ctx),
         )
@@ -1021,7 +1033,7 @@ class JavaExtractor(BaseExtractor):
         if last.type == "new":
             scan.calls.append(CallInfo(
                 called_name=self._strip_generics(_WS.sub(" ", self._t(first, ctx))),
-                call_kind="NAME", is_constructor=True, **base,
+                call_kind="NAME", is_constructor=True, is_method_ref=True, **base,
             ))
         else:
             scan.calls.append(CallInfo(
@@ -1030,8 +1042,25 @@ class JavaExtractor(BaseExtractor):
                 call_kind="ATTRIBUTE",
                 is_self_call=first.type == "this",
                 is_super_call=first.type == "super",
+                is_method_ref=True,
                 **base,
             ))
+
+    @staticmethod
+    def _thrown_types(scan: _Scan) -> list[str]:
+        """
+        What the body throws, as type names. `throw e;` names a variable: when `e` is a caught
+        exception, use its type(s); any other non-type expression (`throw build();`) is dropped
+        rather than reported as if it were an exception class.
+        """
+        caught = {v.name: v.type_hint for v in scan.variables if v.kind == "EXCEPT" and v.type_hint}
+        out: list[str] = []
+        for r in scan.raises:
+            if r in caught:
+                out += [t.strip() for t in caught[r].split("|")]
+            elif re.fullmatch(r"[A-Z][\w.]*", r):
+                out.append(r)
+        return out
 
     def _thrown(self, node: Node, ctx: _Ctx) -> str:
         expr = next((c for c in node.named_children if c.type not in _COMMENTS), None)
@@ -1141,6 +1170,14 @@ class JavaExtractor(BaseExtractor):
         if implicit_private:
             return "private"
         return "package"
+
+    def _type_param_list(self, node: Node, ctx: _Ctx) -> list[str]:
+        """Type parameters with their bounds as written, e.g. ["T extends Comparable<T>", "ID"]."""
+        tp = node.child_by_field_name("type_parameters")
+        if tp is None:
+            return []
+        return [self._cap(_WS.sub(" ", self._t(p, ctx)), 120)
+                for p in tp.named_children if p.type == "type_parameter"]
 
     def _type_param_names(self, node: Node, ctx: _Ctx) -> set[str]:
         tp = node.child_by_field_name("type_parameters")
