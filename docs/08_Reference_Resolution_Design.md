@@ -836,6 +836,41 @@ approval.
     tests that need it), candidates (constraints, cascades, cross-repository rejection), parser-version behaviour,
     change lists. Full backend suite: 528 passed locally.
 
+* **R2 (framework + imports) — done, local database only:** `backend/app/resolution/` — `types.py` (Resolution, Candidate,
+  EvidenceBuilder; the contract is enforced in the constructor), `layer.py` (immutable LayerView built from rows, shared by
+  the database loader and the tests), `loader.py` (bulk SELECTs; MAIN only, PR layers raise `NotImplementedError` until
+  Step 5), `python/modules.py` (module index from paths), `python/namespace.py`, `python/imports.py`, `registry.py`,
+  `sink.py` (scoped, diffing, flush-only), `service.py` (`resolve_snapshot`, fills `scans.resolution_stats` when given a
+  scan id). Calls stay `PENDING`; the resolver is not yet called from the scan (R6).
+  * **Measured:** on the 31 predicted import labels of the Tier A corpus: 20 internal links (18 EXACT, 2 INFERRED) all
+    correct, 8 of 8 externals with the right origin, the 1 ambiguous label with the exact candidate set, 0 over-links.
+    **This is a regression gate, not an accuracy result:** the same author wrote the labels (committed before the resolver)
+    and the resolver, the corpus is small, and the first run was perfect. Independent labels and Tier B are still needed.
+  * Label change after the resolver code existed (before its first run): the module `helpers` imported from
+    `suite/check_helpers.py` is found under exactly one root, so both labels became `exact` (the importer's own root only
+    matters when roots compete). The reasoning is in the rule of §4.2, not in the resolver's output.
+  * **Deviations / decisions made while building (please review):**
+    1. D9 is only partly delivered: roots are heuristic (repo root, every file's package base); `LayerView.extra_roots`
+       exists, but reading `pyproject.toml`/`setup.cfg` is not implemented (config files are not in the layer).
+    2. `target_file_id` of an import = the file the statement depends on: the module for a member (symbol) import, the
+       submodule file for `from pkg import submodule`, the module for a variable member. Re-exports adopt the final target.
+    3. Caveats that cap a link at INFERRED: `own_root`, `shadows_stdlib`, `stub_only`, `namespace_fallback`,
+       `partial_file`, `failed_file`, `wildcard_unknown`. A name found in a PARTIAL file is INFERRED, a name missing from one
+       is `UNRESOLVED(module_incomplete)`, a member of a FAILED file is `UNRESOLVED(module_failed)`.
+    4. Several `import *` providers: the later one wins (EXACT, caveat `star_order`) unless any provider is conditional
+       (AMBIGUOUS). This follows Python's rule and the benchmark label; it differs from the more conservative text of §4.3.
+    5. Results cut short by a cycle or the 8-hop limit are replaced by `UNRESOLVED(import_unresolved)` with fixed evidence and
+       are never memoized, so a result never depends on traversal order (a test found two such order effects; the order
+       test resolves the same imports in three orders and compares full evidence).
+    6. `module_not_found` (an internal package exists but not this submodule) is not `EXTERNAL`; `namespace_package`
+       (a directory without `__init__.py`) cannot be linked to a file and stays `UNRESOLVED`.
+  * **Known limitation shown by a test:** if a new module appears, an unchanged importing file keeps its old `UNRESOLVED`
+    row until the resolver runs again (persistence only resets rows whose target changed). A whole-snapshot run fixes it;
+    doing it incrementally is the R6 dirty-set planner.
+  * Tests: 47 resolver unit tests (pure), 11 integration tests (load, store, evidence, candidates, idempotence — disabling
+    the diff fails 2 —, change handling, isolation, sink refusal, scan stats), the benchmark gate. Full backend suite:
+    589 passed locally; `alembic check` clean.
+
 ## 18. Decisions requiring your approval
 
 | # | Decision | My recommendation | Alternatives |

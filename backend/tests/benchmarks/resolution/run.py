@@ -12,11 +12,12 @@ from pathlib import Path
 from .harness.baseline import name_only
 from .harness.labels import parse_fixture_labels
 from .harness.metrics import Metrics, breakdown, score
+from .harness.python_resolver import python_resolver
 from .harness.raw import load_facts
 from .harness.validate import validate
 
 FIXTURES = Path(__file__).parent / "fixtures" / "python"
-PREDICTORS = {"name-only": name_only}
+PREDICTORS = {"name-only": name_only, "python-resolver": python_resolver}
 
 
 def collect(predictor, only: str | None = None):
@@ -60,10 +61,12 @@ def report(pairs, missing) -> str:
                f"ambiguous labels {m.amb_labelled}: set equal {m.amb_equal}, contained {m.amb_contains}")
     out.append("\nby tag:")
     for tag, mt in breakdown(pairs, lambda l: l.tags).items():
-        out.append(_line(tag, mt))
+        if mt.n:
+            out.append(_line(tag, mt))
     out.append("\nby label verdict:")
     for v, mt in breakdown(pairs, lambda l: [l.verdict]).items():
-        out.append(_line(v, mt))
+        if mt.n:
+            out.append(_line(v, mt))
     return "\n".join(out)
 
 
