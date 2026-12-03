@@ -1,0 +1,55 @@
+"""
+Single source of truth for every controlled vocabulary stored in the database.
+
+The same tuples are used by the CHECK constraints in the models and by the
+Python code that writes the values, so the two cannot drift apart.
+"""
+from __future__ import annotations
+
+from sqlalchemy import CheckConstraint
+
+USER_ROLES = ("OWNER", "MEMBER")
+
+SNAPSHOT_KINDS = ("MAIN", "PR")
+SNAPSHOT_STATUSES = ("BUILDING", "READY", "FAILED", "DISCARDED")
+
+SCAN_TYPES = ("FULL", "INCREMENTAL", "PR_OVERLAY")
+SCAN_STATUSES = (
+    "QUEUED",
+    "RUNNING",
+    "COMPLETED",
+    "COMPLETED_WITH_ERRORS",
+    "FAILED",
+    "CANCELLED",
+)
+
+# BASE = a row of the MAIN layer. The others only appear in a PR layer.
+CHANGE_TYPES = ("BASE", "ADDED", "MODIFIED", "DELETED", "RENAMED")
+PARSE_STATUSES = ("PARSED", "FAILED", "UNSUPPORTED", "SKIPPED")
+
+# Confidence of a link between a reference and its target.
+#   PENDING    not resolved yet (new row, or its target was re-indexed)
+#   EXACT      proven by scope / import
+#   INFERRED   a single plausible target
+#   AMBIGUOUS  several candidates, none linked
+#   EXTERNAL   third-party or standard library
+#   UNRESOLVED could not be determined
+RESOLUTIONS = ("PENDING", "EXACT", "INFERRED", "AMBIGUOUS", "EXTERNAL", "UNRESOLVED")
+
+# Calls and imports have their own tables; these are the derived edges.
+RELATIONSHIP_TYPES = (
+    "INHERITS",
+    "IMPLEMENTS",
+    "OVERRIDES",
+    "TESTS",
+    "REFERENCES",
+    "EXPORTS",
+)
+
+UNRESOLVED_REFERENCE_STATUSES = ("UNRESOLVED", "AMBIGUOUS", "EXTERNAL", "RESOLVED")
+
+
+def in_check(column: str, values: tuple[str, ...], name: str) -> CheckConstraint:
+    """CHECK (column IN (...)) built from one of the tuples above."""
+    listed = ", ".join(f"'{v}'" for v in values)
+    return CheckConstraint(f"{column} IN ({listed})", name=name)

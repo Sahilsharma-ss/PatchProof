@@ -1,20 +1,34 @@
+"""
+Scan orchestration: parse a cloned repository and store it in a snapshot.
+
+One scan = one transaction. Readers keep seeing the previous state of the
+snapshot until the scan commits, and a failed scan rolls back to it, so a MAIN
+snapshot is never left half-updated.
+"""
 from __future__ import annotations
 
 import logging
 import subprocess
 from pathlib import Path
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.services.parser.parser_manager import ParseResult, ParserManager
 from app.services.repository_persistence import PersistStats, persist_parse_result
 from database.connection import SessionLocal
 from database.models.file import File
-from database.models.repository_version import RepositoryVersion
-from database.models.scan_history import ScanHistory
+from database.models.snapshot import Scan, Snapshot
 
 logger = logging.getLogger(__name__)
+
+# A RUNNING scan older than this is assumed to belong to a crashed worker.
+STALE_SCAN_AFTER = "1 hour"
+
+
+class ScanAlreadyRunning(RuntimeError):
+    """Another scan is already running on this snapshot."""
 
 
 def _git_head(workspace: Path) -> tuple[str, str | None]:
@@ -40,37 +54,73 @@ def _summary(stats: PersistStats, result: ParseResult) -> str | None:
     return " | ".join(parts)[:4000] or None
 
 
-def run_parse_stage(db: Session, *, repo_id, version_id, workspace_path,
+def ensure_main_snapshot(db: Session, repo_id, commit_sha: str,
+                         branch_name: str | None = None) -> Snapshot:
+    """The repository's MAIN snapshot, created (status BUILDING) on first use."""
+    snap = db.scalar(select(Snapshot).where(
+        Snapshot.repo_id == repo_id, Snapshot.kind == "MAIN"))
+    if snap is not None:
+        return snap
+    try:
+        with db.begin_nested():
+            snap = Snapshot(repo_id=repo_id, kind="MAIN", commit_sha=commit_sha,
+                            branch_name=branch_name, status="BUILDING")
+            db.add(snap)
+            db.flush()
+    except IntegrityError:
+        # Another worker created it first (one MAIN per repository is enforced).
+        snap = db.scalar(select(Snapshot).where(
+            Snapshot.repo_id == repo_id, Snapshot.kind == "MAIN"))
+    return snap
+
+
+def run_parse_stage(db: Session, *, repo_id, snapshot_id, workspace_path,
                     commit_sha: str, branch_name: str | None = None) -> PersistStats:
-    has_files = db.scalar(select(func.count()).select_from(File)
-                          .where(File.repo_id == repo_id)) > 0
-    scan = ScanHistory(repo_id=repo_id, version_id=version_id, commit_sha=commit_sha,
-                       branch_name=branch_name,
-                       scan_type="RESCAN" if has_files else "FULL",
-                       scan_status="RUNNING")
+    snapshot = db.scalar(select(Snapshot).where(
+        Snapshot.repo_id == repo_id, Snapshot.snapshot_id == snapshot_id))
+    if snapshot is None:
+        raise ValueError("snapshot does not belong to this repository")
+
+    has_files = db.scalar(select(func.count()).select_from(File).where(
+        File.repo_id == repo_id, File.snapshot_id == snapshot_id)) > 0
+    was_ready = snapshot.status == "READY"
+    from_commit = snapshot.commit_sha if was_ready else None
+
+    # Free the "one RUNNING scan per snapshot" slot if a worker died mid-scan.
+    db.execute(
+        update(Scan)
+        .where(Scan.snapshot_id == snapshot_id, Scan.status == "RUNNING",
+               Scan.started_at < func.now() - text(f"interval '{STALE_SCAN_AFTER}'"))
+        .values(status="FAILED", completed_at=func.now(),
+                error_message="abandoned: scan did not finish")
+    )
+
+    scan = Scan(repo_id=repo_id, snapshot_id=snapshot_id,
+                scan_type="INCREMENTAL" if has_files else "FULL",
+                status="RUNNING", from_commit_sha=from_commit, to_commit_sha=commit_sha)
     db.add(scan)
-    db.execute(update(RepositoryVersion)
-               .where(RepositoryVersion.repo_id == repo_id,
-                      RepositoryVersion.version_id == version_id)
-               .values(scan_status="RUNNING", started_at=func.now()))
-    db.commit()                       # RUNNING row survives a later crash
+    try:
+        db.commit()            # the RUNNING row survives a later crash
+    except IntegrityError as exc:
+        db.rollback()
+        raise ScanAlreadyRunning(f"snapshot {snapshot_id} is already being scanned") from exc
     scan_id = scan.scan_id
 
     try:
         result = ParserManager(repo_root=workspace_path).parse_repository()
-        stats = persist_parse_result(db, repo_id, result, Path(workspace_path))
+        stats = persist_parse_result(db, repo_id, snapshot_id, result, Path(workspace_path))
         status = "COMPLETED_WITH_ERRORS" if stats.failed else "COMPLETED"
 
-        db.execute(update(ScanHistory).where(ScanHistory.scan_id == scan_id).values(
-            scan_status=status, completed_at=func.now(),
+        db.execute(update(Scan).where(Scan.scan_id == scan_id).values(
+            status=status, completed_at=func.now(),
+            files_added=stats.added, files_updated=stats.updated,
+            files_unchanged=stats.unchanged, files_deleted=stats.deleted,
+            files_failed=len(stats.failed),
             error_message=_summary(stats, result)))
-        db.execute(update(RepositoryVersion)
-                   .where(RepositoryVersion.repo_id == repo_id)
-                   .values(is_active=False))
-        db.execute(update(RepositoryVersion)
-                   .where(RepositoryVersion.repo_id == repo_id,
-                          RepositoryVersion.version_id == version_id)
-                   .values(scan_status=status, is_active=True, completed_at=func.now()))
+        # A scan with some failed files still publishes; failures are counted.
+        db.execute(update(Snapshot).where(Snapshot.snapshot_id == snapshot_id).values(
+            status="READY", commit_sha=commit_sha, ready_at=func.now(),
+            **({"branch_name": branch_name} if branch_name else {})))
         db.commit()
         logger.info("Scan %s: %s files by language %s, +%d ~%d =%d -%d, %d failed",
                     scan_id, len(result.files), result.count_by_language(),
@@ -78,14 +128,13 @@ def run_parse_stage(db: Session, *, repo_id, version_id, workspace_path,
                     len(stats.failed))
         return stats
     except Exception as exc:
-        db.rollback()
-        db.execute(update(ScanHistory).where(ScanHistory.scan_id == scan_id).values(
-            scan_status="FAILED", completed_at=func.now(),
+        db.rollback()   # snapshot returns to its previous, consistent state
+        db.execute(update(Scan).where(Scan.scan_id == scan_id).values(
+            status="FAILED", completed_at=func.now(),
             error_message=f"{type(exc).__name__}: {exc}"[:4000]))
-        db.execute(update(RepositoryVersion)
-                   .where(RepositoryVersion.repo_id == repo_id,
-                          RepositoryVersion.version_id == version_id)
-                   .values(scan_status="FAILED", completed_at=func.now()))
+        if not was_ready:
+            db.execute(update(Snapshot).where(Snapshot.snapshot_id == snapshot_id)
+                       .values(status="FAILED"))
         db.commit()
         raise
 
@@ -95,18 +144,13 @@ def run_scan_job(repo_id, workspace_path: str | Path) -> None:
     workspace = Path(workspace_path).resolve()
     sha, branch = _git_head(workspace)
     with SessionLocal() as db:
-        version = db.scalar(select(RepositoryVersion).where(
-            RepositoryVersion.repo_id == repo_id,
-            RepositoryVersion.commit_sha == sha))
-        if version is None:
-            version = RepositoryVersion(repo_id=repo_id, commit_sha=sha,
-                                        branch_name=branch, scan_status="PENDING")
-            db.add(version)
-            db.flush()
-        version_id = version.version_id
+        snapshot = ensure_main_snapshot(db, repo_id, sha, branch)
+        snapshot_id = snapshot.snapshot_id
         db.commit()
         try:
-            run_parse_stage(db, repo_id=repo_id, version_id=version_id,
+            run_parse_stage(db, repo_id=repo_id, snapshot_id=snapshot_id,
                             workspace_path=workspace, commit_sha=sha, branch_name=branch)
+        except ScanAlreadyRunning:
+            logger.warning("Scan already running for repo %s; skipping", repo_id)
         except Exception:
             logger.exception("Scan failed for repo %s", repo_id)

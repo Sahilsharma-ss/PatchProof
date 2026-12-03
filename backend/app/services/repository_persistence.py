@@ -1,6 +1,13 @@
+"""
+Writes parser output (FileInfo objects) into the Repository Knowledge Base.
 
+Flush-only: the caller owns the transaction (commit or rollback).
+Everything is scoped by (repo_id, snapshot_id); the parser knows nothing about
+the database and this module knows nothing about how files were parsed.
+"""
 from __future__ import annotations
 
+import hashlib
 import logging
 import uuid
 from dataclasses import dataclass, field
@@ -34,24 +41,53 @@ class PersistStats:
     failed: list[tuple[str, str]] = field(default_factory=list)
 
 
-def _fit(model: type, row: dict[str, Any]) -> dict[str, Any]:
-    """Drop extra until the JSONB column exists on that model."""
-    if hasattr(model, "extra"):
-        return row
-    return {k: v for k, v in row.items() if k != "extra"}
-
-
 def _bulk(db: Session, model: type, rows: list[dict[str, Any]]) -> None:
     if rows:
-        db.execute(insert(model), [_fit(model, r) for r in rows])
+        db.execute(insert(model), rows)
+
+
+def git_blob_sha(data: bytes) -> str:
+    """The id git itself gives this content (equal to `git hash-object`)."""
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def _read_file_facts(path: Path) -> tuple[int | None, str | None]:
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return None, None
+    return len(data), git_blob_sha(data)
 
 
 def _clear_file_children(db: Session, repo_id, file_id) -> None:
+    """
+    Remove everything derived from one file's old contents, and mark the rows
+    in OTHER files that pointed into it as PENDING so the resolver re-links
+    them. (The foreign keys would null the targets anyway; doing it here also
+    resets the resolution status, which a foreign key cannot do.)
+    """
     sym_ids = select(Symbol.symbol_id).where(
         Symbol.repo_id == repo_id,
         Symbol.file_id == file_id,
     )
 
+    # Inbound calls: target is about to disappear.
+    db.execute(update(FunctionCall).where(
+        FunctionCall.repo_id == repo_id,
+        FunctionCall.target_symbol_id.in_(sym_ids),
+    ).values(target_symbol_id=None, resolution="PENDING",
+             resolution_method=None, candidate_count=None))
+
+    # Inbound imports: the imported file's contents are changing.
+    db.execute(update(Import).where(
+        Import.repo_id == repo_id,
+        or_(Import.target_file_id == file_id,
+            Import.target_symbol_id.in_(sym_ids)),
+    ).values(target_file_id=None, target_symbol_id=None, resolution="PENDING",
+             resolution_method=None))
+
+    # Derived edges touching this file. (Symbol-level edges would also be
+    # removed by ON DELETE CASCADE; file-level edges need this.)
     db.execute(delete(Relationship).where(
         Relationship.repo_id == repo_id,
         or_(
@@ -62,36 +98,16 @@ def _clear_file_children(db: Session, repo_id, file_id) -> None:
         ),
     ))
 
-    db.execute(update(FunctionCall).where(
-        FunctionCall.repo_id == repo_id,
-        FunctionCall.target_symbol_id.in_(sym_ids),
-    ).values(target_symbol_id=None))
-
+    # This file's own facts. Deleting symbols cascades to their parameters,
+    # variables, calls and unresolved references.
     db.execute(delete(FunctionCall).where(
         FunctionCall.repo_id == repo_id,
         FunctionCall.source_file_id == file_id,
     ))
-
-    db.execute(delete(UnresolvedReference).where(
-        UnresolvedReference.repo_id == repo_id,
-        UnresolvedReference.source_symbol_id.in_(sym_ids),
-    ))
-
-    db.execute(delete(Parameter).where(
-        Parameter.repo_id == repo_id,
-        Parameter.symbol_id.in_(sym_ids),
-    ))
-
-    db.execute(delete(Variable).where(
-        Variable.repo_id == repo_id,
-        Variable.file_id == file_id,
-    ))
-
     db.execute(delete(Import).where(
         Import.repo_id == repo_id,
         Import.file_id == file_id,
     ))
-
     db.execute(delete(Symbol).where(
         Symbol.repo_id == repo_id,
         Symbol.file_id == file_id,
@@ -106,55 +122,40 @@ def _persist_one(
     cur: tuple | None,
     persist_free_names: bool,
     symbol_id_map: dict[str, uuid.UUID],
+    *,
+    snapshot_id=None,
 ) -> str:
+    """Persist one file. Returns added / updated / unchanged / "failed:<reason>"."""
 
-    # Never modify database records for a file that failed parsing.
+    # A file that failed parsing never modifies existing records. A brand-new
+    # file is still recorded (parse_status = FAILED, no children) so that the
+    # knowledge base knows it exists.
     if info.parse_error:
+        if cur is None:
+            frow = map_file_row(info, repo_id, uuid.uuid4(), None, snapshot_id=snapshot_id)
+            db.execute(insert(File), [frow])
         return "failed:" + info.parse_error
 
-    try:
-        size = (root / info.relative_path).stat().st_size
-    except OSError:
-        size = None
+    if cur is not None and cur[1] == info.content_hash:
+        return "unchanged"
 
+    size, blob_sha = _read_file_facts(root / info.relative_path)
     file_id = cur[0] if cur else uuid.uuid4()
-
-    frow = _fit(
-        File,
-        map_file_row(info, repo_id, file_id, size),
-    )
+    frow = map_file_row(info, repo_id, file_id, size,
+                        snapshot_id=snapshot_id, git_blob_sha=blob_sha)
 
     if cur is None:
         db.execute(insert(File), [frow])
         status = "added"
-
     else:
-        _, old_hash, was_deleted = cur
-
-        if old_hash == info.content_hash and not was_deleted:
-            return "unchanged"
-
         _clear_file_children(db, repo_id, file_id)
-
-        values = {
-            k: v
-            for k, v in frow.items()
-            if k not in ("file_id", "repo_id", "file_path")
-        }
-
+        values = {k: v for k, v in frow.items()
+                  if k not in ("file_id", "repo_id", "snapshot_id", "file_path")}
         db.execute(
             update(File)
-            .where(
-                File.repo_id == repo_id,
-                File.file_id == file_id,
-            )
-            .values(
-                **values,
-                is_deleted=False,
-                updated_at=func.now(),
-            )
+            .where(File.repo_id == repo_id, File.file_id == file_id)
+            .values(**values, updated_at=func.now())
         )
-
         status = "updated"
 
     c = map_contents(
@@ -163,6 +164,7 @@ def _persist_one(
         file_id,
         persist_free_names=persist_free_names,
         symbol_id_map=symbol_id_map,
+        file_is_test=frow.get("is_test"),
     )
 
     _bulk(db, Import, c.imports)
@@ -178,6 +180,7 @@ def _persist_one(
 def persist_parse_result(
     db: Session,
     repo_id: uuid.UUID,
+    snapshot_id: uuid.UUID,
     result: ParseResult,
     workspace_root: str | Path,
     *,
@@ -185,127 +188,80 @@ def persist_parse_result(
     detect_deletions: bool = True,
 ) -> PersistStats:
     """
-    Flush-only persistence.
+    Flush-only persistence into one snapshot.
 
-    Existing parser symbol IDs are mapped to their database UUIDs.
-    The caller is responsible for committing or rolling back.
+    Existing parser symbol ids are mapped to their database UUIDs so a symbol
+    keeps its identity across rescans. The caller commits or rolls back.
     """
 
     root = Path(workspace_root).resolve()
     stats = PersistStats()
 
-    # ---------------------------------------------------------
-    # 1. Load existing repository files
-    # ---------------------------------------------------------
-
+    # 1. Files already stored in this snapshot: path -> (file_id, content_hash)
     existing = {
-        path: (fid, h, bool(deleted))
-        for path, fid, h, deleted in db.execute(
-            select(
-                File.file_path,
-                File.file_id,
-                File.content_hash,
-                File.is_deleted,
-            ).where(File.repo_id == repo_id)
+        path: (fid, h)
+        for path, fid, h in db.execute(
+            select(File.file_path, File.file_id, File.content_hash).where(
+                File.repo_id == repo_id,
+                File.snapshot_id == snapshot_id,
+            )
         )
     }
 
-    # ---------------------------------------------------------
-    # 2. Build repository-wide parser ID -> database UUID map
-    # ---------------------------------------------------------
-
+    # 2. parser symbol id -> database UUID, for this snapshot only
     symbol_id_map: dict[str, uuid.UUID] = {
         parser_id: db_id
         for parser_id, db_id in db.execute(
-            select(
-                Symbol.parser_symbol_id,
-                Symbol.symbol_id,
-            ).where(
-                Symbol.repo_id == repo_id,
+            select(Symbol.parser_symbol_id, Symbol.symbol_id)
+            .join(File, (File.repo_id == Symbol.repo_id) & (File.file_id == Symbol.file_id))
+            .where(
+                File.repo_id == repo_id,
+                File.snapshot_id == snapshot_id,
                 Symbol.parser_symbol_id.is_not(None),
             )
         )
     }
 
-    # ---------------------------------------------------------
-    # 3. Persist parsed files
-    # ---------------------------------------------------------
-
+    # 3. Persist parsed files, each inside its own savepoint
     seen: set[str] = set()
 
     for info in result.files:
         path = info.relative_path
         seen.add(path)
 
-        # Use a temporary copy so failed file transactions
-        # cannot contaminate the repository-wide mapping.
-        working_symbol_id_map = symbol_id_map.copy()
+        # A copy, so a failed file cannot contaminate the shared mapping.
+        working_map = symbol_id_map.copy()
 
         try:
             with db.begin_nested():
                 status = _persist_one(
-                    db,
-                    repo_id,
-                    root,
-                    info,
-                    existing.get(path),
-                    persist_free_names,
-                    working_symbol_id_map,
+                    db, repo_id, root, info, existing.get(path),
+                    persist_free_names, working_map,
+                    snapshot_id=snapshot_id,
                 )
-
         except Exception as exc:
             logger.exception("Persisting %s failed", path)
-
-            stats.failed.append(
-                (path, f"{type(exc).__name__}: {exc}")
-            )
+            stats.failed.append((path, f"{type(exc).__name__}: {exc}"))
             continue
-
-        # Only publish mappings from successfully persisted files.
-        if not status.startswith("failed:"):
-            symbol_id_map.update(working_symbol_id_map)
 
         if status.startswith("failed:"):
             stats.failed.append((path, status[7:]))
-
         else:
-            setattr(
-                stats,
-                status,
-                getattr(stats, status) + 1,
-            )
+            symbol_id_map.update(working_map)
+            setattr(stats, status, getattr(stats, status) + 1)
 
-    # ---------------------------------------------------------
-    # 4. Detect and remove deleted repository files
-    # ---------------------------------------------------------
-
+    # 4. Files that disappeared from the repository are removed (hard delete)
     if detect_deletions:
-        for path, (file_id, _h, was_deleted) in existing.items():
-
-            if path in seen or was_deleted:
+        for path, (file_id, _hash) in existing.items():
+            if path in seen:
                 continue
-
             try:
                 with db.begin_nested():
                     _clear_file_children(db, repo_id, file_id)
-
-                    db.execute(
-                        update(File)
-                        .where(
-                            File.repo_id == repo_id,
-                            File.file_id == file_id,
-                        )
-                        .values(
-                            is_deleted=True,
-                            updated_at=func.now(),
-                        )
-                    )
-
+                    db.execute(delete(File).where(
+                        File.repo_id == repo_id, File.file_id == file_id))
                 stats.deleted += 1
-
             except Exception as exc:
-                stats.failed.append(
-                    (path, f"delete: {type(exc).__name__}: {exc}")
-                )
+                stats.failed.append((path, f"delete: {type(exc).__name__}: {exc}"))
 
     return stats
