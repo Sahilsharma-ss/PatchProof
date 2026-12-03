@@ -58,8 +58,8 @@ class ImportResolver:
 
     # ------------------------------------------------------------------ public
 
-    def resolve_all(self) -> dict[uuid.UUID, Resolution]:
-        order = sorted(self.view.imports.values(),
+    def resolve_all(self, files: Optional[set[uuid.UUID]] = None) -> dict[uuid.UUID, Resolution]:
+        order = sorted((i for i in self.view.imports.values() if files is None or i.file_id in files),
                        key=lambda i: (self.view.path_of(i.file_id), i.line or 0, i.module, i.name or "", str(i.import_id)))
         return {i.import_id: self.resolve(i) for i in order}
 

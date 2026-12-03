@@ -12,7 +12,7 @@ from .imports import ImportResolver
 from .modules import ModuleIndex
 
 # Bump when the resolver's behaviour changes: rows with an older version are resolved again (doc 08, section 9).
-RESOLVER_VERSION = 3                 # 1: imports only; 2: + name-based calls (R3); 3: + classes, hierarchy (R4)
+RESOLVER_VERSION = 4                 # 1: imports; 2: + name calls (R3); 3: + classes, hierarchy (R4); 4: + typed receivers (R5)
 
 
 class PythonResolver(LanguageResolver):
@@ -28,11 +28,11 @@ class PythonResolver(LanguageResolver):
         self.imports = ImportResolver(view, self.index)
         self.calls = CallResolver(view, self.imports)
 
-    def resolve_imports(self) -> dict[uuid.UUID, Resolution]:
-        return self.imports.resolve_all()
+    def resolve_imports(self, files=None) -> dict[uuid.UUID, Resolution]:
+        return self.imports.resolve_all(files)
 
-    def resolve_calls(self) -> dict[uuid.UUID, Resolution]:
-        return self.calls.resolve_all()
+    def resolve_calls(self, files=None) -> dict[uuid.UUID, Resolution]:
+        return self.calls.resolve_all(files)
 
-    def resolve_hierarchy(self) -> HierarchyResult:
-        return resolve_hierarchy(self.view, self.calls.classes)
+    def resolve_hierarchy(self, files=None) -> HierarchyResult:
+        return resolve_hierarchy(self.view, self.calls.classes, files)

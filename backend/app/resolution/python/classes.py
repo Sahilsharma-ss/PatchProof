@@ -99,7 +99,6 @@ class ClassGraph:
         self._mro: dict[uuid.UUID, Mro] = {}
         self._active: set[uuid.UUID] = set()
         self._data: dict[uuid.UUID, frozenset[str]] = {}
-        self._subclasses: Optional[dict[uuid.UUID, list[SymbolFacts]]] = None
 
     # ------------------------------------------------------------------ classes and their bases
 
@@ -265,17 +264,3 @@ class ClassGraph:
         if m.kind in ("OBJECT", "NOTFOUND"):
             return "none", None
         return "unknown", None
-
-    # ------------------------------------------------------------------ subclasses
-
-    def overriders(self, cls: SymbolFacts, name: str) -> list[str]:
-        """Qualified names of the subclasses of `cls` that define `name` themselves (who may receive a dynamic call)."""
-        if self._subclasses is None:
-            idx: dict[uuid.UUID, list[SymbolFacts]] = {}
-            for c in self.classes():
-                for n in self.mro(c).nodes[1:]:
-                    if n.kind == "class":
-                        idx.setdefault(n.symbol_id, []).append(c)
-            self._subclasses = idx
-        subs = [c for c in self._subclasses.get(cls.symbol_id, ()) if self.defs(c, name)]
-        return sorted(c.qualified_name for c in subs)
