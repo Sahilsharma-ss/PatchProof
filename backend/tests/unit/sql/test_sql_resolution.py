@@ -218,3 +218,18 @@ def test_partial_files_cap_at_inferred(tmp_path):
     assert w.statuses["s.sql"] == "PARTIAL"
     r = one(w, "s.sql", "SQL_TABLE_REF", "t")
     assert r.status == "EXACT" or "partial_file" in r.evidence.get("caveats", [])
+
+
+def test_search_path_picks_the_schema_for_alter_and_drop_too(tmp_path):
+    p = "db/postgres/s.sql"
+    w = world(tmp_path, {p: ("CREATE SCHEMA a;\nCREATE SCHEMA b;\nCREATE TABLE a.users (id int);\nCREATE TABLE b.users (id int);\nSET search_path TO b, public;\n"
+                             "ALTER TABLE users ADD COLUMN x int;\nSELECT x FROM b.users;\nSELECT x FROM a.users;\n")})
+    c = {(ref.line, ref.name): res for ref, res in w.refs_of(p, "SQL_COLUMN_REF")}
+    assert c[(7, "x")].status == "EXACT" and c[(8, "x")].reason == "column_not_found"
+
+
+def test_search_path_in_the_resolver_prefers_the_first_schema_of_the_path(tmp_path):
+    p = "db/postgres/s.sql"
+    w = world(tmp_path, {p: ("CREATE SCHEMA a;\nCREATE SCHEMA b;\nCREATE TABLE a.t (x int);\nCREATE TABLE b.t (y int);\nSET search_path TO a, b;\nSELECT x FROM t;\nSET search_path TO b, a;\nSELECT y FROM t;")})
+    c = {ref.name: res for ref, res in w.refs_of(p, "SQL_COLUMN_REF")}
+    assert c["x"].status == "EXACT" and c["y"].status == "EXACT"

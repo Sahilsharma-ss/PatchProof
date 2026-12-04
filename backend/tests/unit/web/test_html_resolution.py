@@ -118,3 +118,9 @@ def test_aria_references_and_wrong_targets(tmp_path):
     assert w.ref("p.html", "HTML_ID_REF", "h").status == "EXACT"
     assert w.ref("p.html", "HTML_ID_REF", "missing").reason == "id_not_found"
     assert w.ref("p.html", "HTML_ID_REF", "h", 1).reason == "wrong_target_type"       # form="h" must name a <form>
+
+
+def test_a_templated_fragment_or_id_is_dynamic_not_missing(tmp_path):
+    w = world(tmp_path, {"p.html": '<a href="#{{ section }}">x</a><label for="{{ field }}">y</label><div id="a"></div>'})
+    assert w.ref("p.html", "HTML_ANCHOR_HREF", "#{{ section }}").reason == "dynamic_value"
+    assert w.ref("p.html", "HTML_LABEL_FOR", "{{ field }}").reason == "dynamic_value"

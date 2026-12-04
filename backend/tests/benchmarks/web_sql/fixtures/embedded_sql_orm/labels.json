@@ -1,0 +1,94 @@
+[
+ {
+  "file": "app/db.py",
+  "kind": "EMBEDDED_SQL_TABLE",
+  "name": "users",
+  "expect": "EXACT",
+  "target": "db/migrations/V1__init.sql:table users"
+ },
+ {
+  "file": "app/db.py",
+  "kind": "EMBEDDED_SQL_COLUMN",
+  "name": "mail",
+  "expect": "EXACT",
+  "target": "db/migrations/V1__init.sql:col email of users"
+ },
+ {
+  "file": "app/db.py",
+  "kind": "EMBEDDED_SQL_COLUMN",
+  "name": "org_id",
+  "expect": "EXACT",
+  "target": "db/migrations/V1__init.sql:col org_id of users"
+ },
+ {
+  "file": "app/db.py",
+  "kind": "EMBEDDED_SQL_COLUMN",
+  "name": "email",
+  "expect": "UNRESOLVED",
+  "reason": "column_renamed"
+ },
+ {
+  "file": "app/db.py",
+  "kind": "EMBEDDED_SQL_TABLE",
+  "name": "SELECT * FROM",
+  "expect": "UNRESOLVED",
+  "reason": "dynamic_sql"
+ },
+ {
+  "file": "app/db.py",
+  "kind": "EMBEDDED_SQL_TABLE",
+  "name": "ghost",
+  "expect": "UNRESOLVED",
+  "reason": "object_not_found"
+ },
+ {
+  "file": "app/models.py",
+  "kind": "ORM_TABLE_MAPPING",
+  "name": "orders",
+  "expect": "EXACT",
+  "target": "db/migrations/V1__init.sql:table orders"
+ },
+ {
+  "file": "app/models.py",
+  "kind": "ORM_COLUMN_MAPPING",
+  "name": "total",
+  "nth": 0,
+  "expect": "EXACT",
+  "target": "db/migrations/V1__init.sql:col total of orders"
+ },
+ {
+  "file": "app/models.py",
+  "kind": "ORM_COLUMN_MAPPING",
+  "name": "ghost",
+  "expect": "UNRESOLVED",
+  "reason": "column_not_found"
+ },
+ {
+  "file": "src/Dao.java",
+  "kind": "ORM_TABLE_MAPPING",
+  "name": "users",
+  "expect": "EXACT",
+  "target": "db/migrations/V1__init.sql:table users"
+ },
+ {
+  "file": "src/Dao.java",
+  "kind": "ORM_COLUMN_MAPPING",
+  "name": "email",
+  "expect": "UNRESOLVED",
+  "reason": "column_renamed"
+ },
+ {
+  "file": "src/Dao.java",
+  "kind": "ORM_TABLE_MAPPING",
+  "name": "UserProfile",
+  "expect": "INFERRED",
+  "target": "db/migrations/V1__init.sql:table user_profile"
+ },
+ {
+  "file": "api/users.ts",
+  "kind": "EMBEDDED_SQL_COLUMN",
+  "name": "mail",
+  "expect": "EXACT",
+  "target": "db/migrations/V1__init.sql:col email of users"
+ }
+]

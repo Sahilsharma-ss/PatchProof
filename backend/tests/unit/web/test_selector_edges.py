@@ -130,3 +130,8 @@ def test_imported_sheets_apply_through_the_importing_document(tmp_path):
                          "b.css": ".z{a:b}"})
     e = WebResolver(w.view).resolve_edges().edges
     assert len(e) == 1 and e[0].status == "EXACT"
+
+
+def test_nth_child_with_a_negative_step_selects_the_leading_items_only(tmp_path):
+    _, out = edges(tmp_path, "li:nth-child(-n+2){a:b} li:nth-child(3n){a:b} li:nth-child(n+2){a:b}")
+    assert len(out["li:nth-child(-n+2)"]) == 2 and len(out["li:nth-child(3n)"]) == 1 and len(out["li:nth-child(n+2)"]) == 2

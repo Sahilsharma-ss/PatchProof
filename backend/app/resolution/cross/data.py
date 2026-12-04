@@ -64,15 +64,20 @@ def resolve_mapping(cr, r: ReferenceFacts, f: FileFacts, ev: EvidenceBuilder) ->
     ev.merge(sub)
     explicit = bool(x.get("explicit"))
     names = [r.name] if explicit else list(dict.fromkeys(x.get("alternatives") or [r.name]))
-    found = []
+    found, fails = [], []
     for n in names:
         sub_ev = EvidenceBuilder("schema_lookup")
         sub_c = RefCtx(c.ref, c.f, c.dialect, c.own, c.others, c.pos, sub_ev)
         rec, fail = cr.sql.column_in(sub_c, table, n, False, None)
         if rec is not None and rec.via is not None:
             found.append(rec)
+        elif fail is not None:
+            fails.append((fail, sub_ev))
     if not found:
         ev.step("column_missing", table=table.name)
+        if len(fails) == 1:                                          # the one name tried: say why it is gone (dropped, renamed, unknown columns)
+            ev.merge(fails[0][1])
+            return make_resolution(fails[0][0], ev)
         return make_resolution(Outcome("UNRESOLVED", "column_not_found", reason="column_not_found"), ev)
     if len(found) > 1:
         return make_resolution(Outcome("AMBIGUOUS", "several_columns", reason="ambiguous_column",

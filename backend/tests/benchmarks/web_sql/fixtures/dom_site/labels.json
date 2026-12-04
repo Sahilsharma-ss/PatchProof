@@ -1,0 +1,74 @@
+[
+ {
+  "file": "web/app.js",
+  "kind": "JS_DOM_ID",
+  "name": "app",
+  "expect": "EXACT",
+  "target": "web/index.html:#app"
+ },
+ {
+  "file": "web/app.js",
+  "kind": "JS_DOM_ID",
+  "name": "missing",
+  "expect": "UNRESOLVED"
+ },
+ {
+  "file": "web/app.js",
+  "kind": "JS_DOM_QUERY",
+  "name": ".card",
+  "expect": "EXACT",
+  "target": "web/index.html:#app"
+ },
+ {
+  "file": "web/app.js",
+  "kind": "JS_DOM_QUERY",
+  "name": ".item",
+  "expect": "EXACT",
+  "target": "web/index.html"
+ },
+ {
+  "file": "web/app.js",
+  "kind": "JS_DOM_QUERY",
+  "name": ".zzz",
+  "expect": "UNRESOLVED"
+ },
+ {
+  "file": "web/app.js",
+  "kind": "JS_CLASSLIST",
+  "name": "active",
+  "expect": "INFERRED",
+  "target": "web/s.css:.active"
+ },
+ {
+  "file": "web/app.js",
+  "kind": "JS_CLASSLIST",
+  "name": "ghost",
+  "expect": "UNRESOLVED"
+ },
+ {
+  "file": "web/app.js",
+  "kind": "JS_DOM_ID",
+  "name": "x",
+  "expect": "UNRESOLVED"
+ },
+ {
+  "file": "web/lonely.js",
+  "kind": "JS_DOM_ID",
+  "name": "app",
+  "expect": "INFERRED",
+  "target": "web/index.html:#app"
+ },
+ {
+  "file": "web/index.html",
+  "kind": "HTML_EVENT_HANDLER",
+  "name": "start()",
+  "expect": "EXACT",
+  "target": "web/index.html:function start"
+ },
+ {
+  "file": "web/index.html",
+  "kind": "HTML_EVENT_HANDLER",
+  "name": "nope()",
+  "expect": "UNRESOLVED"
+ }
+]

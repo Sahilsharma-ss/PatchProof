@@ -1,0 +1,9 @@
+CREATE FUNCTION log_change() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN INSERT INTO audit (who, what) VALUES (NEW.id, 'x'); RETURN NEW; END $$;
+CREATE TRIGGER users_log AFTER UPDATE ON users FOR EACH ROW EXECUTE FUNCTION log_change();
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+CREATE POLICY own ON users USING (id = 1 AND mail IS NOT NULL);
+SELECT mail FROM users;
+SELECT email FROM users;
+SELECT age FROM users;
+SELECT * FROM orgs;
+SELECT * FROM companies;
