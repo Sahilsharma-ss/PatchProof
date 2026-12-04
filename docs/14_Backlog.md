@@ -61,3 +61,11 @@ adjudicated ones, and re-score.
 
 JavaScript repositories are resolved in Supabase; no TypeScript or Java repository is stored. A scan of one writes to the
 database and needs explicit approval per repository.
+
+## P2. Web and SQL follow-ups (from docs/18)
+
+- SQL scripts in sibling dialect directories (db/h2, db/mysql, db/postgres) resolve AMBIGUOUS; decide whether a same-directory preference is safe.
+- Template inheritance (Jinja `{% extends %}`) and template-engine URLs (`url_for`) are not modelled.
+- Invalidation granularity: one shared stylesheet or migration dirties most of the web/SQL/cross layers; scan time is dominated by persistence.
+- Tier B has no human labels, no JSX/CSS-module or Flyway/Alembic project; add them before quoting accuracy externally.
+- Reference kinds whose "target" is the declaration itself (HTML_ID_DECL, implicit label association) need a labelling protocol that matches the engine's definition.

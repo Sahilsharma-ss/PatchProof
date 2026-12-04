@@ -478,6 +478,12 @@ class _Walk:
             self.info.references.append(r)
 
     def adopt(self, s: SymbolInfo, parent: SymbolInfo, dl: int) -> None:
+        """Re-home a top-level symbol of an inline script under the <script> entity, then fix up its descendants in place
+        (they are already children of `s`: attaching them again would grow the list being walked)."""
+        self.rehome(s, parent, dl)
+        parent.children.append(s)
+
+    def rehome(self, s: SymbolInfo, parent: SymbolInfo, dl: int) -> None:
         s.start_line += dl
         s.end_line += dl
         if s.decorated_start_line:
@@ -490,10 +496,8 @@ class _Walk:
         s.qualified_name = f"{parent.qualified_name}>{s.qualified_name}"
         s.symbol_id = f"{self.rel}::{s.qualified_name}#{s.definition_index}"
         s.attributes = dict(s.attributes, inline_script=True)
-        parent.children.append(s)
         for c in s.children:
-            self.adopt(c, s, dl)
-        s.children = [c for c in s.children]
+            self.rehome(c, s, dl)
 
     def style(self, el: _Elem, node: Node, attrs: dict) -> None:
         raw = next((c for c in node.children if c.type == "raw_text"), None)

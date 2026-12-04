@@ -1,0 +1,38 @@
+{
+ "purpose": "Tier B blind evaluation of the HTML/CSS/SQL/cross-language resolvers",
+ "collected": "2026-12-04",
+ "repos": [
+  {
+   "name": "spring-petclinic",
+   "url": "https://github.com/spring-projects/spring-petclinic",
+   "license": "Apache-2.0",
+   "commit": "1a87d2987d2cb7bd4247859db286b068cad1c40c",
+   "path": "<clone dir>/spring-petclinic",
+   "scope": "whole repository (shallow clone)"
+  },
+  {
+   "name": "flask",
+   "url": "https://github.com/pallets/flask",
+   "license": "BSD-3-Clause",
+   "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+   "path": "<clone dir>/flask",
+   "scope": "whole repository (shallow clone): docs, examples, tests, tutorial"
+  },
+  {
+   "name": "html5-boilerplate",
+   "url": "https://github.com/h5bp/html5-boilerplate",
+   "license": "MIT",
+   "commit": "257742f715f4b495ae6547fc0be1c82233e0c64b",
+   "path": "<clone dir>/html5-boilerplate",
+   "scope": "whole repository (shallow clone)"
+  },
+  {
+   "name": "todomvc-subset",
+   "url": "https://github.com/tastejs/todomvc",
+   "license": "MIT",
+   "commit": "ff43b02e59dfa604386bb382034b2cd07c2bcd8a",
+   "path": "<clone dir>/todomvc-subset",
+   "scope": "examples/{jquery,javascript-es5,javascript-es6,backbone,lit} minus node_modules and dist, plus root index.html/learn.html/license"
+  }
+ ]
+}

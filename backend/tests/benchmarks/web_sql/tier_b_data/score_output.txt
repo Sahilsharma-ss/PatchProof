@@ -1,0 +1,215 @@
+OUTCOMES {'correct_link': 106, 'correct_nonlink': 99, 'missed': 37, 'over_link': 21, 'wrong_link': 3} judged 266
+link precision (stratified sample, not population-weighted): 0.815 (106/130)
+link recall    (stratified sample): 0.726 (106/146)
+  CSS_ANIMATION_NAME         {'correct_link': 3, 'correct_nonlink': 2}
+  CSS_FONT_FAMILY_USE        {'correct_link': 5, 'correct_nonlink': 3}
+  CSS_FONT_SRC               {'correct_link': 6}
+  CSS_URL                    {'correct_link': 3, 'correct_nonlink': 6}
+  CSS_VAR_USE                {'missed': 6, 'correct_link': 6, 'correct_nonlink': 6}
+  EMBEDDED_SQL_COLUMN        {'correct_link': 6}
+  EMBEDDED_SQL_TABLE         {'correct_link': 6}
+  HTML_ANCHOR_HREF           {'correct_nonlink': 15, 'missed': 6}
+  HTML_EVENT_HANDLER         {'correct_nonlink': 1}
+  HTML_FORM_ACTION           {'missed': 4}
+  HTML_FRAGMENT              {'correct_nonlink': 6}
+  HTML_ID_DECL               {'correct_link': 5, 'over_link': 16, 'wrong_link': 3}
+  HTML_IMG_SRC               {'correct_link': 2, 'correct_nonlink': 11}
+  HTML_LABEL_FOR             {'over_link': 4, 'correct_link': 7, 'correct_nonlink': 2}
+  HTML_LINK_RESOURCE         {'correct_link': 4, 'correct_nonlink': 2}
+  HTML_SCRIPT_SRC            {'correct_nonlink': 7, 'correct_link': 7}
+  HTML_STYLESHEET_LINK       {'correct_nonlink': 9, 'missed': 1, 'correct_link': 1}
+  JS_CLASSLIST               {'correct_nonlink': 6}
+  JS_DOM_ID                  {'correct_link': 5, 'missed': 4, 'correct_nonlink': 1}
+  JS_DOM_QUERY               {'missed': 2, 'correct_link': 5, 'over_link': 1, 'correct_nonlink': 6}
+  JS_STYLE_IMPORT            {'correct_link': 1, 'correct_nonlink': 2}
+  ORM_COLUMN_MAPPING         {'correct_nonlink': 6}
+  ORM_TABLE_MAPPING          {'correct_nonlink': 6}
+  SQL_COLUMN_REF             {'missed': 6, 'correct_link': 3}
+  SQL_CONSTRAINT_COLUMN      {'correct_link': 10}
+  SQL_FK_COLUMN              {'correct_link': 7}
+  SQL_FOREIGN_KEY            {'correct_link': 7}
+  SQL_TABLE_REF              {'missed': 8, 'correct_link': 7}
+  SQL_TYPE_REF               {'correct_nonlink': 2}
+MISSED      spring-petclinic:src/main/resources/static/resources/css/petclinic.css:1553 CSS_VAR_USE '--bs-table-border-color'
+    engine AMBIGUOUS competing_definitions -> None
+    label  links=True -> src/main/resources/static/resources/css/petclinic.css  
+MISSED      spring-petclinic:src/main/resources/static/resources/css/petclinic.css:3836 CSS_VAR_USE '--bs-border-color'
+    engine AMBIGUOUS competing_definitions -> None
+    label  links=True -> src/main/resources/static/resources/css/petclinic.css  custom property declared in this file
+MISSED      spring-petclinic:src/main/resources/static/resources/css/petclinic.css:1539 CSS_VAR_USE '--bs-table-color'
+    engine AMBIGUOUS competing_definitions -> None
+    label  links=True -> src/main/resources/static/resources/css/petclinic.css  custom property declared in this file
+MISSED      spring-petclinic:src/main/resources/static/resources/css/petclinic.css:7151 CSS_VAR_USE '--bs-warning-bg-subtle'
+    engine AMBIGUOUS competing_definitions -> None
+    label  links=True -> src/main/resources/static/resources/css/petclinic.css  
+MISSED      spring-petclinic:src/main/resources/static/resources/css/petclinic.css:2386 CSS_VAR_USE '--bs-btn-disabled-bg'
+    engine AMBIGUOUS competing_definitions -> None
+    label  links=True -> src/main/resources/static/resources/css/petclinic.css  
+MISSED      spring-petclinic:src/main/resources/static/resources/css/petclinic.css:4247 CSS_VAR_USE '--bs-emphasis-color'
+    engine AMBIGUOUS competing_definitions -> None
+    label  links=True -> src/main/resources/static/resources/css/petclinic.css  custom property declared in this file
+OVER_LINK   spring-petclinic:src/main/resources/templates/fragments/layout.html:26 HTML_ID_DECL 'main-navbar'
+    engine EXACT None -> src/main/resources/templates/fragments/layout.html:#main-navbar
+    label  links=False -> None  only referenced via data-bs-target attribute, no CSS/script
+OVER_LINK   spring-petclinic:src/main/resources/templates/owners/ownersList.html:9 HTML_ID_DECL 'owners'
+    engine EXACT None -> src/main/resources/templates/owners/ownersList.html:#owners
+    label  links=False -> None  no CSS/JS use
+OVER_LINK   spring-petclinic:src/main/resources/templates/vets/vetList.html:9 HTML_ID_DECL 'vets'
+    engine EXACT None -> src/main/resources/templates/vets/vetList.html:#vets
+    label  links=False -> None  no CSS/JS use of #vets in repo
+OVER_LINK   spring-petclinic:src/main/resources/templates/owners/findOwners.html:9 HTML_ID_DECL 'search-owner-form'
+    engine EXACT None -> src/main/resources/templates/owners/findOwners.html:#search-owner-form
+    label  links=False -> None  no CSS/JS use of id
+MISSED      spring-petclinic:src/main/resources/db/postgres/data.sql:53 SQL_COLUMN_REF 'visit_date'
+    engine AMBIGUOUS multiple_providers -> None
+    label  links=True -> src/main/resources/db/postgres/schema.sql:col visit_date of visits  
+MISSED      spring-petclinic:src/main/resources/db/postgres/data.sql:37 SQL_COLUMN_REF 'owner_id'
+    engine AMBIGUOUS multiple_providers -> None
+    label  links=True -> src/main/resources/db/postgres/schema.sql:col owner_id of pets  
+MISSED      spring-petclinic:src/main/resources/db/postgres/data.sql:29 SQL_COLUMN_REF 'id'
+    engine AMBIGUOUS multiple_providers -> None
+    label  links=True -> src/main/resources/db/postgres/schema.sql:col id of owners  
+MISSED      spring-petclinic:src/main/resources/db/postgres/data.sql:45 SQL_COLUMN_REF 'type_id'
+    engine AMBIGUOUS multiple_providers -> None
+    label  links=True -> src/main/resources/db/postgres/schema.sql:col type_id of pets  
+MISSED      spring-petclinic:src/main/resources/db/postgres/data.sql:8 SQL_COLUMN_REF 'name'
+    engine AMBIGUOUS multiple_providers -> None
+    label  links=True -> src/main/resources/db/postgres/schema.sql:col name of specialties  
+MISSED      spring-petclinic:src/main/resources/db/postgres/data.sql:15 SQL_COLUMN_REF 'specialty_id'
+    engine AMBIGUOUS multiple_providers -> None
+    label  links=True -> src/main/resources/db/postgres/schema.sql:col specialty_id of vet_specialties  
+MISSED      spring-petclinic:src/main/resources/db/postgres/data.sql:16 SQL_TABLE_REF 'vet_specialties'
+    engine AMBIGUOUS multiple_providers -> None
+    label  links=True -> src/main/resources/db/postgres/schema.sql:table vet_specialties  
+MISSED      spring-petclinic:src/main/resources/db/h2/data.sql:21 SQL_TABLE_REF 'types'
+    engine AMBIGUOUS multiple_providers -> None
+    label  links=True -> src/main/resources/db/h2/schema.sql:table types  
+MISSED      spring-petclinic:src/main/resources/db/h2/data.sql:28 SQL_TABLE_REF 'owners'
+    engine AMBIGUOUS multiple_providers -> None
+    label  links=True -> src/main/resources/db/h2/schema.sql:table owners  
+MISSED      spring-petclinic:src/main/resources/db/mysql/data.sql:27 SQL_TABLE_REF 'owners'
+    engine AMBIGUOUS multiple_providers -> None
+    label  links=True -> src/main/resources/db/mysql/schema.sql:table owners  
+MISSED      spring-petclinic:src/main/resources/db/postgres/data.sql:20 SQL_TABLE_REF 'types'
+    engine AMBIGUOUS multiple_providers -> None
+    label  links=True -> src/main/resources/db/postgres/schema.sql:table types  
+MISSED      spring-petclinic:src/main/resources/db/postgres/data.sql:51 SQL_TABLE_REF 'visits'
+    engine AMBIGUOUS multiple_providers -> None
+    label  links=True -> src/main/resources/db/postgres/schema.sql:table visits  
+MISSED      flask:examples/javascript/js_example/templates/base.html:19 HTML_ANCHOR_HREF "{{ url_for('index', js='xhr') }}"
+    engine UNRESOLVED dynamic_value -> None
+    label  links=True -> examples/javascript/js_example/views.py:function index  
+MISSED      flask:examples/javascript/js_example/templates/base.html:21 HTML_ANCHOR_HREF "{{ url_for('index', js='jquery') }}"
+    engine UNRESOLVED dynamic_value -> None
+    label  links=True -> examples/javascript/js_example/views.py  endpoint index
+MISSED      flask:examples/tutorial/flaskr/templates/base.html:12 HTML_ANCHOR_HREF "{{ url_for('auth.login') }}"
+    engine UNRESOLVED dynamic_value -> None
+    label  links=True -> examples/tutorial/flaskr/auth.py:function login  
+MISSED      flask:examples/javascript/js_example/templates/xhr.html:7 HTML_ANCHOR_HREF '{{ url_for('
+    engine UNRESOLVED dynamic_value -> None
+    label  links=True -> examples/javascript/js_example/views.py  endpoint index
+MISSED      flask:examples/tutorial/flaskr/templates/base.html:5 HTML_ANCHOR_HREF "{{ url_for('index') }}"
+    engine UNRESOLVED dynamic_value -> None
+    label  links=True -> examples/tutorial/flaskr/blog.py:function index  endpoint index = blog.index
+MISSED      flask:examples/tutorial/flaskr/templates/blog/index.html:6 HTML_ANCHOR_HREF "{{ url_for('blog.create') }}"
+    engine UNRESOLVED dynamic_value -> None
+    label  links=True -> examples/tutorial/flaskr/blog.py:function create  
+MISSED      flask:examples/tutorial/flaskr/templates/blog/update.html:16 HTML_FORM_ACTION "{{ url_for('blog.delete', id=post['id']) }}"
+    engine UNRESOLVED dynamic_value -> None
+    label  links=True -> examples/tutorial/flaskr/blog.py:function delete  
+MISSED      flask:examples/celery/src/task_app/templates/index.html:32 HTML_FORM_ACTION '{{ url_for('
+    engine UNRESOLVED dynamic_value -> None
+    label  links=True -> examples/celery/src/task_app/views.py  tasks.process view
+MISSED      flask:examples/celery/src/task_app/templates/index.html:24 HTML_FORM_ACTION '{{ url_for('
+    engine UNRESOLVED dynamic_value -> None
+    label  links=True -> examples/celery/src/task_app/views.py:function block  
+MISSED      flask:examples/celery/src/task_app/templates/index.html:14 HTML_FORM_ACTION '{{ url_for('
+    engine UNRESOLVED dynamic_value -> None
+    label  links=True -> examples/celery/src/task_app/views.py  tasks.add view
+OVER_LINK   flask:examples/tutorial/flaskr/templates/auth/register.html:12 HTML_ID_DECL 'password'
+    engine EXACT None -> examples/tutorial/flaskr/templates/auth/register.html:#password
+    label  links=False -> None  id used only by label, no css/script
+OVER_LINK   flask:examples/tutorial/flaskr/templates/blog/create.html:10 HTML_ID_DECL 'title'
+    engine EXACT None -> examples/tutorial/flaskr/templates/blog/create.html:#title
+    label  links=False -> None  no CSS/JS use
+OVER_LINK   flask:examples/tutorial/flaskr/templates/auth/login.html:12 HTML_ID_DECL 'password'
+    engine EXACT None -> examples/tutorial/flaskr/templates/auth/login.html:#password
+    label  links=False -> None  id used only by label, no css/script
+OVER_LINK   flask:examples/javascript/js_example/templates/base.html:32 HTML_ID_DECL 'result'
+    engine EXACT None -> examples/javascript/js_example/templates/base.html:#result
+    label  links=False -> None  ambiguous: CSS and several scripts
+OVER_LINK   flask:examples/javascript/js_example/templates/base.html:26 HTML_ID_DECL 'calc'
+    engine EXACT None -> examples/javascript/js_example/templates/base.html:#calc
+    label  links=False -> None  ambiguous: used by xhr, fetch, jquery templates
+OVER_LINK   flask:examples/tutorial/flaskr/templates/blog/update.html:10 HTML_ID_DECL 'title'
+    engine EXACT None -> examples/tutorial/flaskr/templates/blog/update.html:#title
+    label  links=False -> None  no CSS/JS use
+OVER_LINK   flask:examples/celery/src/task_app/templates/index.html:32 HTML_ID_DECL 'process'
+    engine INFERRED None -> examples/celery/src/task_app/templates/index.html:#process
+    label  links=False -> None  same
+OVER_LINK   flask:examples/celery/src/task_app/templates/index.html:14 HTML_ID_DECL 'add'
+    engine INFERRED None -> examples/celery/src/task_app/templates/index.html:#add
+    label  links=False -> None  same
+OVER_LINK   flask:examples/celery/src/task_app/templates/index.html:24 HTML_ID_DECL 'block'
+    engine INFERRED None -> examples/celery/src/task_app/templates/index.html:#block
+    label  links=False -> None  form accessed via document.forms name, not id; no CSS
+OVER_LINK   flask:examples/javascript/js_example/templates/base.html:29 HTML_LABEL_FOR ''
+    engine EXACT None -> examples/javascript/js_example/templates/base.html:<input name=b>
+    label  links=False -> None  label without for; not a reference
+OVER_LINK   flask:examples/javascript/js_example/templates/base.html:27 HTML_LABEL_FOR ''
+    engine EXACT None -> examples/javascript/js_example/templates/base.html:<input name=a>
+    label  links=False -> None  label without for
+OVER_LINK   flask:examples/celery/src/task_app/templates/index.html:15 HTML_LABEL_FOR ''
+    engine INFERRED None -> examples/celery/src/task_app/templates/index.html:<input name=a>
+    label  links=False -> None  implicit label, no for
+OVER_LINK   flask:examples/celery/src/task_app/templates/index.html:33 HTML_LABEL_FOR ''
+    engine INFERRED None -> examples/celery/src/task_app/templates/index.html:<input name=total>
+    label  links=False -> None  implicit label, no for
+MISSED      flask:examples/tutorial/flaskr/templates/base.html:3 HTML_STYLESHEET_LINK "{{ url_for('static', filename='style.css') }}"
+    engine UNRESOLVED dynamic_value -> None
+    label  links=True -> examples/tutorial/flaskr/static/style.css  
+MISSED      flask:examples/javascript/js_example/templates/xhr.html:26 JS_DOM_ID 'calc'
+    engine UNRESOLVED id_not_found -> None
+    label  links=True -> examples/javascript/js_example/templates/base.html:#calc  
+MISSED      flask:examples/javascript/js_example/templates/fetch.html:30 JS_DOM_ID 'calc'
+    engine UNRESOLVED id_not_found -> None
+    label  links=True -> examples/javascript/js_example/templates/base.html:#calc  
+MISSED      flask:examples/javascript/js_example/templates/fetch.html:26 JS_DOM_ID 'result'
+    engine UNRESOLVED id_not_found -> None
+    label  links=True -> examples/javascript/js_example/templates/base.html:#result  
+MISSED      flask:examples/javascript/js_example/templates/xhr.html:22 JS_DOM_ID 'result'
+    engine UNRESOLVED id_not_found -> None
+    label  links=True -> examples/javascript/js_example/templates/base.html:#result  
+MISSED      flask:examples/javascript/js_example/templates/jquery.html:25 JS_DOM_QUERY '#calc'
+    engine UNRESOLVED no_static_match -> None
+    label  links=True -> examples/javascript/js_example/templates/base.html:#calc  
+MISSED      flask:examples/javascript/js_example/templates/jquery.html:22 JS_DOM_QUERY '#result'
+    engine UNRESOLVED no_static_match -> None
+    label  links=True -> examples/javascript/js_example/templates/base.html:#result  
+MISSED      flask:examples/tutorial/flaskr/schema.sql:4 SQL_TABLE_REF 'user'
+    engine UNRESOLVED object_not_found -> None
+    label  links=True -> examples/tutorial/flaskr/schema.sql:table user  
+MISSED      flask:examples/tutorial/flaskr/schema.sql:5 SQL_TABLE_REF 'post'
+    engine UNRESOLVED object_not_found -> None
+    label  links=True -> examples/tutorial/flaskr/schema.sql:table post  
+OVER_LINK   todomvc-subset:examples/jquery/index.html:19 HTML_ID_DECL 'main'
+    engine EXACT None -> examples/jquery/index.html:#main
+    label  links=False -> None  ambiguous: CSS rule and script use
+WRONG_LINK  todomvc-subset:examples/jquery/index.html:34 HTML_ID_DECL 'todo-template'
+    engine EXACT None -> examples/jquery/index.html:/html[1]/body[1]/script[1]
+    label  links=True -> examples/jquery/src/app.js  sole use via $('#todo-template')
+WRONG_LINK  todomvc-subset:examples/backbone/index.html:40 HTML_ID_DECL 'stats-template'
+    engine EXACT None -> examples/backbone/index.html:/html[1]/body[1]/script[2]
+    label  links=True -> examples/backbone/src/views/app-view.js  
+OVER_LINK   todomvc-subset:learn.html:15 HTML_ID_DECL 'menu-drawer'
+    engine EXACT None -> learn.html:#menu-drawer
+    label  links=False -> None  external or file missing from repo / no static use
+WRONG_LINK  todomvc-subset:examples/jquery/index.html:24 HTML_ID_DECL 'todo-list'
+    engine EXACT None -> examples/jquery/index.html:#todo-list
+    label  links=True -> examples/jquery/src/app.js  sole use via $('#todo-list')
+OVER_LINK   todomvc-subset:examples/backbone/index.html:20 HTML_ID_DECL 'toggle-all'
+    engine EXACT None -> examples/backbone/index.html:#toggle-all
+    label  links=False -> None  no id-based CSS/JS use (scripts use class)
+OVER_LINK   todomvc-subset:examples/backbone/src/views/app-view.js:35 JS_DOM_QUERY '.todo-list'
+    engine INFERRED None -> examples/backbone/index.html:/html[1]/body[1]/section[1]/main[1]/ul[1]
+    label  links=False -> None  class selector; no single rule in repo

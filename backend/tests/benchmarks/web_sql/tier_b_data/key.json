@@ -1,0 +1,1598 @@
+{
+ "spring-petclinic#0": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/static/resources/css/petclinic.css:/@keyframes-placeholder-glow@5575:0",
+  "stratum_size": 3
+ },
+ "spring-petclinic#1": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/static/resources/css/petclinic.css:/@keyframes-progress-bar-stripes@4005:0",
+  "stratum_size": 3
+ },
+ "spring-petclinic#2": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/static/resources/css/petclinic.css:/@keyframes-placeholder-wave@5586:0",
+  "stratum_size": 3
+ },
+ "spring-petclinic#3": {
+  "status": "UNRESOLVED",
+  "reason": "dynamic_value",
+  "target": null,
+  "stratum_size": 2
+ },
+ "spring-petclinic#4": {
+  "status": "UNRESOLVED",
+  "reason": "definition_not_found",
+  "target": null,
+  "stratum_size": 2
+ },
+ "spring-petclinic#5": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/static/resources/css/petclinic.css:@font-face",
+  "stratum_size": 5
+ },
+ "spring-petclinic#6": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/static/resources/css/petclinic.css:@font-face",
+  "stratum_size": 5
+ },
+ "spring-petclinic#7": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/static/resources/css/petclinic.css:@font-face",
+  "stratum_size": 5
+ },
+ "spring-petclinic#8": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/static/resources/css/petclinic.css:@font-face",
+  "stratum_size": 5
+ },
+ "spring-petclinic#9": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/static/resources/css/petclinic.css:@font-face",
+  "stratum_size": 5
+ },
+ "spring-petclinic#10": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "src/main/resources/static/resources/fonts/varela_round-webfont.eot",
+  "stratum_size": 10
+ },
+ "spring-petclinic#11": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "src/main/resources/static/resources/fonts/varela_round-webfont.eot",
+  "stratum_size": 10
+ },
+ "spring-petclinic#12": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "src/main/resources/static/resources/fonts/montserrat-webfont.eot",
+  "stratum_size": 10
+ },
+ "spring-petclinic#13": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "src/main/resources/static/resources/fonts/varela_round-webfont.ttf",
+  "stratum_size": 10
+ },
+ "spring-petclinic#14": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "src/main/resources/static/resources/fonts/montserrat-webfont.woff",
+  "stratum_size": 10
+ },
+ "spring-petclinic#15": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "src/main/resources/static/resources/fonts/montserrat-webfont.ttf",
+  "stratum_size": 10
+ },
+ "spring-petclinic#16": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "src/main/resources/static/resources/images/spring-logo-dataflow.png",
+  "stratum_size": 3
+ },
+ "spring-petclinic#17": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "src/main/resources/static/resources/images/spring-logo-dataflow.png",
+  "stratum_size": 3
+ },
+ "spring-petclinic#18": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "src/main/resources/static/resources/images/spring-logo-dataflow-mobile.png",
+  "stratum_size": 3
+ },
+ "spring-petclinic#19": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 23
+ },
+ "spring-petclinic#20": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 23
+ },
+ "spring-petclinic#21": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 23
+ },
+ "spring-petclinic#22": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 23
+ },
+ "spring-petclinic#23": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 23
+ },
+ "spring-petclinic#24": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 23
+ },
+ "spring-petclinic#25": {
+  "status": "AMBIGUOUS",
+  "reason": "competing_definitions",
+  "target": null,
+  "stratum_size": 575
+ },
+ "spring-petclinic#26": {
+  "status": "AMBIGUOUS",
+  "reason": "competing_definitions",
+  "target": null,
+  "stratum_size": 575
+ },
+ "spring-petclinic#27": {
+  "status": "AMBIGUOUS",
+  "reason": "competing_definitions",
+  "target": null,
+  "stratum_size": 575
+ },
+ "spring-petclinic#28": {
+  "status": "AMBIGUOUS",
+  "reason": "competing_definitions",
+  "target": null,
+  "stratum_size": 575
+ },
+ "spring-petclinic#29": {
+  "status": "AMBIGUOUS",
+  "reason": "competing_definitions",
+  "target": null,
+  "stratum_size": 575
+ },
+ "spring-petclinic#30": {
+  "status": "AMBIGUOUS",
+  "reason": "competing_definitions",
+  "target": null,
+  "stratum_size": 575
+ },
+ "spring-petclinic#31": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/static/resources/css/petclinic.css:/rule@4687:0/prop---bs-tooltip-arrow-width@4698:2",
+  "stratum_size": 733
+ },
+ "spring-petclinic#32": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/static/resources/css/petclinic.css:/rule@19:0/prop---bs-border-width@116:2",
+  "stratum_size": 733
+ },
+ "spring-petclinic#33": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/static/resources/css/petclinic.css:/rule@5135:0/prop---bs-offcanvas-border-color@5144:2",
+  "stratum_size": 733
+ },
+ "spring-petclinic#34": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/static/resources/css/petclinic.css:/rule@3133:0/prop---bs-nav-underline-link-active-color@3136:2",
+  "stratum_size": 733
+ },
+ "spring-petclinic#35": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/static/resources/css/petclinic.css:/rule@19:0/prop---bs-primary-rgb@52:2",
+  "stratum_size": 733
+ },
+ "spring-petclinic#36": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/static/resources/css/petclinic.css:/rule@4054:0/prop---bs-list-group-border-width@4058:2",
+  "stratum_size": 733
+ },
+ "spring-petclinic#37": {
+  "status": "UNRESOLVED",
+  "reason": "definition_not_found",
+  "target": null,
+  "stratum_size": 10
+ },
+ "spring-petclinic#38": {
+  "status": "UNRESOLVED",
+  "reason": "definition_not_found",
+  "target": null,
+  "stratum_size": 10
+ },
+ "spring-petclinic#39": {
+  "status": "UNRESOLVED",
+  "reason": "definition_not_found",
+  "target": null,
+  "stratum_size": 10
+ },
+ "spring-petclinic#40": {
+  "status": "UNRESOLVED",
+  "reason": "definition_not_found",
+  "target": null,
+  "stratum_size": 10
+ },
+ "spring-petclinic#41": {
+  "status": "UNRESOLVED",
+  "reason": "definition_not_found",
+  "target": null,
+  "stratum_size": 10
+ },
+ "spring-petclinic#42": {
+  "status": "UNRESOLVED",
+  "reason": "definition_not_found",
+  "target": null,
+  "stratum_size": 10
+ },
+ "spring-petclinic#43": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "src/main/resources/templates/owners/ownerDetails.html:#error-message",
+  "stratum_size": 8
+ },
+ "spring-petclinic#44": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "src/main/resources/templates/fragments/layout.html:#main-navbar",
+  "stratum_size": 8
+ },
+ "spring-petclinic#45": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "src/main/resources/templates/owners/ownerDetails.html:#success-message",
+  "stratum_size": 8
+ },
+ "spring-petclinic#46": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "src/main/resources/templates/owners/ownersList.html:#owners",
+  "stratum_size": 8
+ },
+ "spring-petclinic#47": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "src/main/resources/templates/vets/vetList.html:#vets",
+  "stratum_size": 8
+ },
+ "spring-petclinic#48": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "src/main/resources/templates/owners/findOwners.html:#search-owner-form",
+  "stratum_size": 8
+ },
+ "spring-petclinic#49": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "src/main/resources/static/resources/images/pets.png",
+  "stratum_size": 2
+ },
+ "spring-petclinic#50": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "src/main/resources/static/resources/images/pets.png",
+  "stratum_size": 2
+ },
+ "spring-petclinic#51": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 1
+ },
+ "spring-petclinic#52": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/templates/owners/ownerDetails.html:#error-message",
+  "stratum_size": 2
+ },
+ "spring-petclinic#53": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/templates/owners/ownerDetails.html:#success-message",
+  "stratum_size": 2
+ },
+ "spring-petclinic#54": {
+  "status": "UNRESOLVED",
+  "reason": "object_not_found",
+  "target": null,
+  "stratum_size": 8
+ },
+ "spring-petclinic#55": {
+  "status": "UNRESOLVED",
+  "reason": "object_not_found",
+  "target": null,
+  "stratum_size": 8
+ },
+ "spring-petclinic#56": {
+  "status": "UNRESOLVED",
+  "reason": "object_not_found",
+  "target": null,
+  "stratum_size": 8
+ },
+ "spring-petclinic#57": {
+  "status": "UNRESOLVED",
+  "reason": "object_not_found",
+  "target": null,
+  "stratum_size": 8
+ },
+ "spring-petclinic#58": {
+  "status": "UNRESOLVED",
+  "reason": "object_not_found",
+  "target": null,
+  "stratum_size": 8
+ },
+ "spring-petclinic#59": {
+  "status": "UNRESOLVED",
+  "reason": "object_not_found",
+  "target": null,
+  "stratum_size": 8
+ },
+ "spring-petclinic#60": {
+  "status": "UNRESOLVED",
+  "reason": "object_not_found",
+  "target": null,
+  "stratum_size": 6
+ },
+ "spring-petclinic#61": {
+  "status": "UNRESOLVED",
+  "reason": "object_not_found",
+  "target": null,
+  "stratum_size": 6
+ },
+ "spring-petclinic#62": {
+  "status": "UNRESOLVED",
+  "reason": "object_not_found",
+  "target": null,
+  "stratum_size": 6
+ },
+ "spring-petclinic#63": {
+  "status": "UNRESOLVED",
+  "reason": "object_not_found",
+  "target": null,
+  "stratum_size": 6
+ },
+ "spring-petclinic#64": {
+  "status": "UNRESOLVED",
+  "reason": "object_not_found",
+  "target": null,
+  "stratum_size": 6
+ },
+ "spring-petclinic#65": {
+  "status": "UNRESOLVED",
+  "reason": "object_not_found",
+  "target": null,
+  "stratum_size": 6
+ },
+ "spring-petclinic#66": {
+  "status": "AMBIGUOUS",
+  "reason": "multiple_providers",
+  "target": null,
+  "stratum_size": 187
+ },
+ "spring-petclinic#67": {
+  "status": "AMBIGUOUS",
+  "reason": "multiple_providers",
+  "target": null,
+  "stratum_size": 187
+ },
+ "spring-petclinic#68": {
+  "status": "AMBIGUOUS",
+  "reason": "multiple_providers",
+  "target": null,
+  "stratum_size": 187
+ },
+ "spring-petclinic#69": {
+  "status": "AMBIGUOUS",
+  "reason": "multiple_providers",
+  "target": null,
+  "stratum_size": 187
+ },
+ "spring-petclinic#70": {
+  "status": "AMBIGUOUS",
+  "reason": "multiple_providers",
+  "target": null,
+  "stratum_size": 187
+ },
+ "spring-petclinic#71": {
+  "status": "AMBIGUOUS",
+  "reason": "multiple_providers",
+  "target": null,
+  "stratum_size": 187
+ },
+ "spring-petclinic#72": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/postgres/schema.sql:col name of pets",
+  "stratum_size": 1
+ },
+ "spring-petclinic#73": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/h2/schema.sql:col id of pets",
+  "stratum_size": 60
+ },
+ "spring-petclinic#74": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/postgres/schema.sql:col name of types",
+  "stratum_size": 60
+ },
+ "spring-petclinic#75": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/mysql/schema.sql:col id of specialties",
+  "stratum_size": 60
+ },
+ "spring-petclinic#76": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/h2/schema.sql:col last_name of owners",
+  "stratum_size": 60
+ },
+ "spring-petclinic#77": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/mysql/schema.sql:col id of pets",
+  "stratum_size": 60
+ },
+ "spring-petclinic#78": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/mysql/schema.sql:col vet_id of vet_specialties",
+  "stratum_size": 60
+ },
+ "spring-petclinic#79": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/h2/schema.sql:col id of vets",
+  "stratum_size": 15
+ },
+ "spring-petclinic#80": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/postgres/schema.sql:col id of vets",
+  "stratum_size": 15
+ },
+ "spring-petclinic#81": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/h2/schema.sql:col id of specialties",
+  "stratum_size": 15
+ },
+ "spring-petclinic#82": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/mysql/schema.sql:col id of types",
+  "stratum_size": 15
+ },
+ "spring-petclinic#83": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/mysql/schema.sql:col id of pets",
+  "stratum_size": 15
+ },
+ "spring-petclinic#84": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/mysql/schema.sql:col id of vets",
+  "stratum_size": 15
+ },
+ "spring-petclinic#85": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/mysql/schema.sql:table vets",
+  "stratum_size": 15
+ },
+ "spring-petclinic#86": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/postgres/schema.sql:table specialties",
+  "stratum_size": 15
+ },
+ "spring-petclinic#87": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/postgres/schema.sql:table pets",
+  "stratum_size": 15
+ },
+ "spring-petclinic#88": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/mysql/schema.sql:table pets",
+  "stratum_size": 15
+ },
+ "spring-petclinic#89": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/mysql/schema.sql:table owners",
+  "stratum_size": 15
+ },
+ "spring-petclinic#90": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/postgres/schema.sql:table owners",
+  "stratum_size": 15
+ },
+ "spring-petclinic#91": {
+  "status": "AMBIGUOUS",
+  "reason": "multiple_providers",
+  "target": null,
+  "stratum_size": 183
+ },
+ "spring-petclinic#92": {
+  "status": "AMBIGUOUS",
+  "reason": "multiple_providers",
+  "target": null,
+  "stratum_size": 183
+ },
+ "spring-petclinic#93": {
+  "status": "AMBIGUOUS",
+  "reason": "multiple_providers",
+  "target": null,
+  "stratum_size": 183
+ },
+ "spring-petclinic#94": {
+  "status": "AMBIGUOUS",
+  "reason": "multiple_providers",
+  "target": null,
+  "stratum_size": 183
+ },
+ "spring-petclinic#95": {
+  "status": "AMBIGUOUS",
+  "reason": "multiple_providers",
+  "target": null,
+  "stratum_size": 183
+ },
+ "spring-petclinic#96": {
+  "status": "AMBIGUOUS",
+  "reason": "multiple_providers",
+  "target": null,
+  "stratum_size": 183
+ },
+ "spring-petclinic#97": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/h2/schema.sql:table vet_specialties",
+  "stratum_size": 20
+ },
+ "spring-petclinic#98": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/h2/schema.sql:table specialties",
+  "stratum_size": 20
+ },
+ "spring-petclinic#99": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/h2/schema.sql:table pets",
+  "stratum_size": 20
+ },
+ "spring-petclinic#100": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/postgres/schema.sql:table types",
+  "stratum_size": 20
+ },
+ "spring-petclinic#101": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/postgres/schema.sql:table pets",
+  "stratum_size": 20
+ },
+ "spring-petclinic#102": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/main/resources/db/h2/schema.sql:table visits",
+  "stratum_size": 20
+ },
+ "spring-petclinic#103": {
+  "status": "UNRESOLVED",
+  "reason": "object_not_found",
+  "target": null,
+  "stratum_size": 2
+ },
+ "spring-petclinic#104": {
+  "status": "UNRESOLVED",
+  "reason": "object_not_found",
+  "target": null,
+  "stratum_size": 2
+ },
+ "flask#105": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/schema.sql:col password of user",
+  "stratum_size": 35
+ },
+ "flask#106": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/schema.sql:col username of user",
+  "stratum_size": 35
+ },
+ "flask#107": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/schema.sql:col author_id of post",
+  "stratum_size": 35
+ },
+ "flask#108": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/schema.sql:col id of post",
+  "stratum_size": 35
+ },
+ "flask#109": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/schema.sql:col id of post",
+  "stratum_size": 35
+ },
+ "flask#110": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/schema.sql:col username of user",
+  "stratum_size": 35
+ },
+ "flask#111": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/schema.sql:table post",
+  "stratum_size": 15
+ },
+ "flask#112": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/schema.sql:table user",
+  "stratum_size": 15
+ },
+ "flask#113": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/schema.sql:table post",
+  "stratum_size": 15
+ },
+ "flask#114": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/schema.sql:table user",
+  "stratum_size": 15
+ },
+ "flask#115": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/schema.sql:table user",
+  "stratum_size": 15
+ },
+ "flask#116": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/schema.sql:table post",
+  "stratum_size": 15
+ },
+ "flask#117": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 3
+ },
+ "flask#118": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 3
+ },
+ "flask#119": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 3
+ },
+ "flask#120": {
+  "status": "UNRESOLVED",
+  "reason": "dynamic_value",
+  "target": null,
+  "stratum_size": 10
+ },
+ "flask#121": {
+  "status": "UNRESOLVED",
+  "reason": "dynamic_value",
+  "target": null,
+  "stratum_size": 10
+ },
+ "flask#122": {
+  "status": "UNRESOLVED",
+  "reason": "dynamic_value",
+  "target": null,
+  "stratum_size": 10
+ },
+ "flask#123": {
+  "status": "UNRESOLVED",
+  "reason": "dynamic_value",
+  "target": null,
+  "stratum_size": 10
+ },
+ "flask#124": {
+  "status": "UNRESOLVED",
+  "reason": "dynamic_value",
+  "target": null,
+  "stratum_size": 10
+ },
+ "flask#125": {
+  "status": "UNRESOLVED",
+  "reason": "dynamic_value",
+  "target": null,
+  "stratum_size": 10
+ },
+ "flask#126": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 1
+ },
+ "flask#127": {
+  "status": "UNRESOLVED",
+  "reason": "dynamic_value",
+  "target": null,
+  "stratum_size": 4
+ },
+ "flask#128": {
+  "status": "UNRESOLVED",
+  "reason": "dynamic_value",
+  "target": null,
+  "stratum_size": 4
+ },
+ "flask#129": {
+  "status": "UNRESOLVED",
+  "reason": "dynamic_value",
+  "target": null,
+  "stratum_size": 4
+ },
+ "flask#130": {
+  "status": "UNRESOLVED",
+  "reason": "dynamic_value",
+  "target": null,
+  "stratum_size": 4
+ },
+ "flask#131": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/templates/auth/register.html:#password",
+  "stratum_size": 10
+ },
+ "flask#132": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/templates/blog/create.html:#title",
+  "stratum_size": 10
+ },
+ "flask#133": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/templates/auth/login.html:#password",
+  "stratum_size": 10
+ },
+ "flask#134": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "examples/javascript/js_example/templates/base.html:#result",
+  "stratum_size": 10
+ },
+ "flask#135": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "examples/javascript/js_example/templates/base.html:#calc",
+  "stratum_size": 10
+ },
+ "flask#136": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/templates/blog/update.html:#title",
+  "stratum_size": 10
+ },
+ "flask#137": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/celery/src/task_app/templates/index.html:#add-result",
+  "stratum_size": 6
+ },
+ "flask#138": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/celery/src/task_app/templates/index.html:#process-result",
+  "stratum_size": 6
+ },
+ "flask#139": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/celery/src/task_app/templates/index.html:#process",
+  "stratum_size": 6
+ },
+ "flask#140": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/celery/src/task_app/templates/index.html:#add",
+  "stratum_size": 6
+ },
+ "flask#141": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/celery/src/task_app/templates/index.html:#block-result",
+  "stratum_size": 6
+ },
+ "flask#142": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/celery/src/task_app/templates/index.html:#block",
+  "stratum_size": 6
+ },
+ "flask#143": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "examples/javascript/js_example/templates/base.html:<input name=b>",
+  "stratum_size": 2
+ },
+ "flask#144": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "examples/javascript/js_example/templates/base.html:<input name=a>",
+  "stratum_size": 2
+ },
+ "flask#145": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/celery/src/task_app/templates/index.html:<input name=a>",
+  "stratum_size": 11
+ },
+ "flask#146": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/celery/src/task_app/templates/index.html:<input name=total>",
+  "stratum_size": 11
+ },
+ "flask#147": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/templates/auth/register.html:#password",
+  "stratum_size": 11
+ },
+ "flask#148": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/templates/auth/register.html:#username",
+  "stratum_size": 11
+ },
+ "flask#149": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/templates/auth/login.html:#password",
+  "stratum_size": 11
+ },
+ "flask#150": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/templates/blog/create.html:#body",
+  "stratum_size": 11
+ },
+ "flask#151": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 1
+ },
+ "flask#152": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 2
+ },
+ "flask#153": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 2
+ },
+ "flask#154": {
+  "status": "UNRESOLVED",
+  "reason": "dynamic_value",
+  "target": null,
+  "stratum_size": 1
+ },
+ "flask#155": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/celery/src/task_app/templates/index.html:#process-result",
+  "stratum_size": 3
+ },
+ "flask#156": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/celery/src/task_app/templates/index.html:#block-result",
+  "stratum_size": 3
+ },
+ "flask#157": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/celery/src/task_app/templates/index.html:#add-result",
+  "stratum_size": 3
+ },
+ "flask#158": {
+  "status": "UNRESOLVED",
+  "reason": "id_not_found",
+  "target": null,
+  "stratum_size": 4
+ },
+ "flask#159": {
+  "status": "UNRESOLVED",
+  "reason": "id_not_found",
+  "target": null,
+  "stratum_size": 4
+ },
+ "flask#160": {
+  "status": "UNRESOLVED",
+  "reason": "id_not_found",
+  "target": null,
+  "stratum_size": 4
+ },
+ "flask#161": {
+  "status": "UNRESOLVED",
+  "reason": "id_not_found",
+  "target": null,
+  "stratum_size": 4
+ },
+ "flask#162": {
+  "status": "UNRESOLVED",
+  "reason": "no_static_match",
+  "target": null,
+  "stratum_size": 2
+ },
+ "flask#163": {
+  "status": "UNRESOLVED",
+  "reason": "no_static_match",
+  "target": null,
+  "stratum_size": 2
+ },
+ "flask#164": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/schema.sql:col password of user",
+  "stratum_size": 2
+ },
+ "flask#165": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/schema.sql:col username of user",
+  "stratum_size": 2
+ },
+ "flask#166": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/schema.sql:col username of user",
+  "stratum_size": 4
+ },
+ "flask#167": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/schema.sql:col author_id of post",
+  "stratum_size": 4
+ },
+ "flask#168": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/schema.sql:col id of user",
+  "stratum_size": 4
+ },
+ "flask#169": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/schema.sql:col id of post",
+  "stratum_size": 4
+ },
+ "flask#170": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/schema.sql:col id of user",
+  "stratum_size": 1
+ },
+ "flask#171": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/schema.sql:table user",
+  "stratum_size": 1
+ },
+ "flask#172": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/tutorial/flaskr/schema.sql:table user",
+  "stratum_size": 1
+ },
+ "flask#173": {
+  "status": "UNRESOLVED",
+  "reason": "object_not_found",
+  "target": null,
+  "stratum_size": 2
+ },
+ "flask#174": {
+  "status": "UNRESOLVED",
+  "reason": "object_not_found",
+  "target": null,
+  "stratum_size": 2
+ },
+ "html5-boilerplate#175": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "src/icon.png",
+  "stratum_size": 2
+ },
+ "html5-boilerplate#176": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "src/site.webmanifest",
+  "stratum_size": 2
+ },
+ "html5-boilerplate#177": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/favicon.ico",
+  "stratum_size": 2
+ },
+ "html5-boilerplate#178": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "src/icon.svg",
+  "stratum_size": 2
+ },
+ "html5-boilerplate#179": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "src/js/app.js",
+  "stratum_size": 1
+ },
+ "html5-boilerplate#180": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 1
+ },
+ "todomvc-subset#181": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 3
+ },
+ "todomvc-subset#182": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 3
+ },
+ "todomvc-subset#183": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 3
+ },
+ "todomvc-subset#184": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 30
+ },
+ "todomvc-subset#185": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 30
+ },
+ "todomvc-subset#186": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 30
+ },
+ "todomvc-subset#187": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 30
+ },
+ "todomvc-subset#188": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 30
+ },
+ "todomvc-subset#189": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 30
+ },
+ "todomvc-subset#190": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 53
+ },
+ "todomvc-subset#191": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 53
+ },
+ "todomvc-subset#192": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 53
+ },
+ "todomvc-subset#193": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 53
+ },
+ "todomvc-subset#194": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 53
+ },
+ "todomvc-subset#195": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 53
+ },
+ "todomvc-subset#196": {
+  "status": "UNRESOLVED",
+  "reason": "fragment_not_found",
+  "target": null,
+  "stratum_size": 6
+ },
+ "todomvc-subset#197": {
+  "status": "UNRESOLVED",
+  "reason": "fragment_not_found",
+  "target": null,
+  "stratum_size": 6
+ },
+ "todomvc-subset#198": {
+  "status": "UNRESOLVED",
+  "reason": "fragment_not_found",
+  "target": null,
+  "stratum_size": 6
+ },
+ "todomvc-subset#199": {
+  "status": "UNRESOLVED",
+  "reason": "fragment_not_found",
+  "target": null,
+  "stratum_size": 6
+ },
+ "todomvc-subset#200": {
+  "status": "UNRESOLVED",
+  "reason": "fragment_not_found",
+  "target": null,
+  "stratum_size": 6
+ },
+ "todomvc-subset#201": {
+  "status": "UNRESOLVED",
+  "reason": "fragment_not_found",
+  "target": null,
+  "stratum_size": 6
+ },
+ "todomvc-subset#202": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "examples/jquery/index.html:#main",
+  "stratum_size": 17
+ },
+ "todomvc-subset#203": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "examples/jquery/index.html:/html[1]/body[1]/script[1]",
+  "stratum_size": 17
+ },
+ "todomvc-subset#204": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "examples/backbone/index.html:/html[1]/body[1]/script[2]",
+  "stratum_size": 17
+ },
+ "todomvc-subset#205": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "learn.html:#menu-drawer",
+  "stratum_size": 17
+ },
+ "todomvc-subset#206": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "examples/jquery/index.html:#todo-list",
+  "stratum_size": 17
+ },
+ "todomvc-subset#207": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "examples/backbone/index.html:#toggle-all",
+  "stratum_size": 17
+ },
+ "todomvc-subset#208": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 9
+ },
+ "todomvc-subset#209": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 9
+ },
+ "todomvc-subset#210": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 9
+ },
+ "todomvc-subset#211": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 9
+ },
+ "todomvc-subset#212": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 9
+ },
+ "todomvc-subset#213": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 9
+ },
+ "todomvc-subset#214": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 4
+ },
+ "todomvc-subset#215": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 4
+ },
+ "todomvc-subset#216": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 4
+ },
+ "todomvc-subset#217": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 4
+ },
+ "todomvc-subset#218": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "index.html:#updated-expander",
+  "stratum_size": 1
+ },
+ "todomvc-subset#219": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/backbone/index.html:#toggle-all",
+  "stratum_size": 2
+ },
+ "todomvc-subset#220": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/jquery/index.html:#toggle-all",
+  "stratum_size": 2
+ },
+ "todomvc-subset#221": {
+  "status": "UNRESOLVED",
+  "reason": "id_not_found",
+  "target": null,
+  "stratum_size": 2
+ },
+ "todomvc-subset#222": {
+  "status": "UNRESOLVED",
+  "reason": "id_not_found",
+  "target": null,
+  "stratum_size": 2
+ },
+ "todomvc-subset#223": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 2
+ },
+ "todomvc-subset#224": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 2
+ },
+ "todomvc-subset#225": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "examples/backbone/src/routers/router.js",
+  "stratum_size": 15
+ },
+ "todomvc-subset#226": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "examples/javascript-es5/src/view.js",
+  "stratum_size": 15
+ },
+ "todomvc-subset#227": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "examples/backbone/src/sync/backbone.sync.js",
+  "stratum_size": 15
+ },
+ "todomvc-subset#228": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "examples/javascript-es5/src/controller.js",
+  "stratum_size": 15
+ },
+ "todomvc-subset#229": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "examples/backbone/src/views/app-view.js",
+  "stratum_size": 15
+ },
+ "todomvc-subset#230": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "examples/javascript-es5/src/helpers.js",
+  "stratum_size": 15
+ },
+ "todomvc-subset#231": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 21
+ },
+ "todomvc-subset#232": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 21
+ },
+ "todomvc-subset#233": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 21
+ },
+ "todomvc-subset#234": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 21
+ },
+ "todomvc-subset#235": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 21
+ },
+ "todomvc-subset#236": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 21
+ },
+ "todomvc-subset#237": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "examples/jquery/src/app.css",
+  "stratum_size": 1
+ },
+ "todomvc-subset#238": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 11
+ },
+ "todomvc-subset#239": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 11
+ },
+ "todomvc-subset#240": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 11
+ },
+ "todomvc-subset#241": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 11
+ },
+ "todomvc-subset#242": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 11
+ },
+ "todomvc-subset#243": {
+  "status": "UNRESOLVED",
+  "reason": "resource_not_found",
+  "target": null,
+  "stratum_size": 11
+ },
+ "todomvc-subset#244": {
+  "status": "UNRESOLVED",
+  "reason": "definition_not_found",
+  "target": null,
+  "stratum_size": 19
+ },
+ "todomvc-subset#245": {
+  "status": "UNRESOLVED",
+  "reason": "dynamic_value",
+  "target": null,
+  "stratum_size": 19
+ },
+ "todomvc-subset#246": {
+  "status": "UNRESOLVED",
+  "reason": "definition_not_found",
+  "target": null,
+  "stratum_size": 19
+ },
+ "todomvc-subset#247": {
+  "status": "UNRESOLVED",
+  "reason": "dynamic_value",
+  "target": null,
+  "stratum_size": 19
+ },
+ "todomvc-subset#248": {
+  "status": "UNRESOLVED",
+  "reason": "dynamic_value",
+  "target": null,
+  "stratum_size": 19
+ },
+ "todomvc-subset#249": {
+  "status": "UNRESOLVED",
+  "reason": "dynamic_value",
+  "target": null,
+  "stratum_size": 19
+ },
+ "todomvc-subset#250": {
+  "status": "UNRESOLVED",
+  "reason": "dynamic_value",
+  "target": null,
+  "stratum_size": 1
+ },
+ "todomvc-subset#251": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/jquery/index.html:#new-todo",
+  "stratum_size": 14
+ },
+ "todomvc-subset#252": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/jquery/index.html:#main",
+  "stratum_size": 14
+ },
+ "todomvc-subset#253": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/backbone/index.html:/html[1]/body[1]/section[1]/main[1]/ul[1]",
+  "stratum_size": 14
+ },
+ "todomvc-subset#254": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/jquery/index.html:#footer",
+  "stratum_size": 14
+ },
+ "todomvc-subset#255": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/jquery/index.html:#toggle-all",
+  "stratum_size": 14
+ },
+ "todomvc-subset#256": {
+  "status": "INFERRED",
+  "reason": null,
+  "target": "examples/jquery/index.html:#toggle-all",
+  "stratum_size": 14
+ },
+ "todomvc-subset#257": {
+  "status": "UNRESOLVED",
+  "reason": "no_static_match",
+  "target": null,
+  "stratum_size": 6
+ },
+ "todomvc-subset#258": {
+  "status": "UNRESOLVED",
+  "reason": "dynamic_value",
+  "target": null,
+  "stratum_size": 6
+ },
+ "todomvc-subset#259": {
+  "status": "UNRESOLVED",
+  "reason": "dynamic_value",
+  "target": null,
+  "stratum_size": 6
+ },
+ "todomvc-subset#260": {
+  "status": "UNRESOLVED",
+  "reason": "dynamic_value",
+  "target": null,
+  "stratum_size": 6
+ },
+ "todomvc-subset#261": {
+  "status": "UNRESOLVED",
+  "reason": "no_static_match",
+  "target": null,
+  "stratum_size": 6
+ },
+ "todomvc-subset#262": {
+  "status": "UNRESOLVED",
+  "reason": "dynamic_value",
+  "target": null,
+  "stratum_size": 6
+ },
+ "todomvc-subset#263": {
+  "status": "EXACT",
+  "reason": null,
+  "target": "examples/javascript-es6/src/app.css",
+  "stratum_size": 1
+ },
+ "todomvc-subset#264": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 2
+ },
+ "todomvc-subset#265": {
+  "status": "EXTERNAL",
+  "reason": null,
+  "target": null,
+  "stratum_size": 2
+ }
+}
