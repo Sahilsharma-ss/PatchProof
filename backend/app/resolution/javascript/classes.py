@@ -47,7 +47,7 @@ class ClassGraph:
         self._members: dict[uuid.UUID, dict[tuple[str, bool], list[SymbolFacts]]] = {}
         self._building: set[uuid.UUID] = set()
         self._static_assigned: dict[tuple[uuid.UUID, str], list[SymbolFacts]] = {}
-        for f in view.files.values():
+        for f in (*view.files.values(), *view.context_files.values()):
             tops = {s.name: s for s in view.symbols_by_file.get(f.file_id, ()) if s.parent_id is None and s.type == "CLASS"}
             for s in view.symbols_by_file.get(f.file_id, ()):
                 if s.parent_id is None and s.type in ("METHOD", "FUNCTION") and "." in s.qualified_name \

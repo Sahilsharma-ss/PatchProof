@@ -142,14 +142,14 @@ def resolve_incremental(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID,
         imports_all = None
         if stage_a and cls.handles_imports:
             # the file set may have changed: a module that was missing or ambiguous can now resolve differently
-            imports_all = resolver.resolve_imports(None)
+            imports_all = resolver.resolve_imports(all_files if view.context_file_ids else None)
             w = write_import_results(db, repo_id, view.imports.keys(), imports_all, version=cls.version)
             st.imports_write = w
             dirty |= {view.imports[i].file_id for i in w.changed_ids}
         refs_all = None
         if stage_a and cls.handles_references:
             # same reasoning for references: a script, a stylesheet, a table that was missing may exist now
-            refs_all = resolver.resolve_references(None)
+            refs_all = resolver.resolve_references(all_files if view.context_file_ids else None)
             w = write_reference_results(db, repo_id, view.references.keys(), refs_all, version=cls.version)
             st.refs_write = w
             dirty |= {view.references[i].file_id for i in w.changed_ids}

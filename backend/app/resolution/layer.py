@@ -132,6 +132,18 @@ def _x(row: Mapping[str, Any]) -> Mapping[str, Any]:
     return x if isinstance(x, dict) else {}
 
 
+class _Files(dict):
+    """The OWN files of a layer by id (iteration, `in`, len see only these); indexing an id of a read-only context file still works, so code that
+    looks up the file of any symbol it meets does not have to know which language owns it."""
+
+    def __init__(self, items, context: dict):
+        super().__init__(items)
+        self._context = context
+
+    def __missing__(self, key):
+        return self._context[key]
+
+
 class LayerView:
     def __init__(self, repo_id, snapshot_id, languages: str | Iterable[str], *, files: Iterable[FileFacts],
                  symbols: Iterable[SymbolFacts] = (), variables: Iterable[VariableFacts] = (),
@@ -142,7 +154,9 @@ class LayerView:
         self.snapshot_id = snapshot_id
         self.languages: tuple[str, ...] = (languages,) if isinstance(languages, str) else tuple(languages)
         self.extra_roots = tuple(extra_roots)       # source roots declared by repository configuration, if any
-        self.files: dict[uuid.UUID, FileFacts] = {f.file_id: f for f in files}
+        context_files = list(context_files)
+        self.context_files: dict[uuid.UUID, FileFacts] = {f.file_id: f for f in context_files}
+        self.files: dict[uuid.UUID, FileFacts] = _Files({f.file_id: f for f in files}, self.context_files)
         self.files_by_path: dict[str, FileFacts] = {f.path: f for f in self.files.values()}
         self.symbols: dict[uuid.UUID, SymbolFacts] = {}
         self.symbols_by_file: dict[uuid.UUID, list[SymbolFacts]] = defaultdict(list)
@@ -159,7 +173,6 @@ class LayerView:
         # Read-only files of other languages (design doc 17, section 7): they can be targets and sources of facts but
         # their own references are resolved by the resolver that owns them. Symbols/imports/... of a context file
         # live in the same dicts as the own files' (a file id tells them apart through `context_file_ids`).
-        self.context_files: dict[uuid.UUID, FileFacts] = {f.file_id: f for f in context_files}
         self.context_file_ids = frozenset(self.context_files)
         self.all_files_by_path: dict[str, FileFacts] = {f.path: f for f in self.context_files.values()}
         self.all_files_by_path.update(self.files_by_path)

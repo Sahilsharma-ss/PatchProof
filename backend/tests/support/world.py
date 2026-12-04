@@ -100,3 +100,21 @@ class World:
     def refs_of(self, path: str, kind: Optional[str] = None):
         return [(r, self.results.get(rid)) for rid, r in self.view.references.items()
                 if self.view.path_of(r.file_id) == path and (kind is None or r.kind == kind)]
+
+    # ------------------------------------------------------------------ a layer with context files (the loader's shape)
+    def layer(self, own: Iterable[str], context: Iterable[str] = (), *, with_calls: bool = True) -> LayerView:
+        """A view like the database loader builds it: files of `own` languages are resolved; files of `context` languages are read-only context
+        (their declarations are loaded, their calls are not)."""
+        own, context = set(own), set(context)
+        r = self.rows
+        in_own = {f["file_id"] for f in r["files"] if f["language"] in own}
+        in_ctx = {f["file_id"] for f in r["files"] if f["language"] in context}
+        reach = in_own | in_ctx
+        return LayerView.from_rows(
+            self.repo_id, uuid.uuid4(), tuple(sorted(own)),
+            files=[f for f in r["files"] if f["file_id"] in in_own], context_files=[f for f in r["files"] if f["file_id"] in in_ctx],
+            symbols=[x for x in r["symbols"] if x["file_id"] in reach], variables=[x for x in r["variables"] if x["file_id"] in reach],
+            imports=[x for x in r["imports"] if x["file_id"] in reach],
+            calls=[x for x in r["calls"] if x["source_file_id"] in in_own] if with_calls else [],
+            parameters=[x for x in r["parameters"] if x["symbol_id"] in {y["symbol_id"] for y in r["symbols"] if y["file_id"] in reach}],
+            references=[x for x in r["references"] if x["file_id"] in in_own])
