@@ -59,6 +59,8 @@ class VariableInfo:
     # Python: dotted callee of a value that is exactly one call (`x = pkg.Engine(cfg)` -> "pkg.Engine"),
     # so receiver typing does not depend on the (truncated) `value` text. None otherwise.
     value_callee: Optional[str] = None
+    # Java: declared `private` (a private field is not inherited by subclasses). Stored only when true.
+    is_private: bool = False
 
 
 @dataclass
@@ -99,7 +101,7 @@ class CallInfo:
     in_lambda: bool = False
     # Python: the parameter names bound by the enclosing lambda(s). JS/TS: the parameter names of the inline
     # callbacks (arrow functions / function expressions that are not symbols) around the call, plus "this" when a
-    # non-arrow one rebinds it. A name that is one of them is NOT the module or
+    # non-arrow one rebinds it. Java: lambda parameter names, plus "<anonymous>" inside an anonymous class body. A name that is one of them is NOT the module or
     # enclosing-function name of the same spelling, so a resolver must not look it up in those scopes.
     lambda_params: list[str] = field(default_factory=list)
     # Python: the loop-variable names of the comprehensions/generator expressions the call sits inside (they shadow

@@ -54,3 +54,25 @@ def tsworld(tmp_path: Path, files: dict[str, str]) -> TsWorld:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(textwrap.dedent(code).lstrip("\n"))
     return TsWorld(root)
+
+
+class JavaWorld(JsWorld):
+    def __init__(self, root: Path):                                  # noqa: the Java twin of JsWorld
+        from app.resolution.java.resolver import JavaResolver
+        from tests.benchmarks.resolution.harness.languages import JAVA
+        self.facts = load_facts(root, JAVA)
+        self.view = self.facts.view
+        self.resolver = JavaResolver(self.view)
+        self.results = self.resolver.resolve_imports()
+        self.call_results = self.resolver.resolve_calls()
+        self.hierarchy = self.resolver.resolve_hierarchy()
+        self.engine = self.resolver.engine
+
+
+def javaworld(tmp_path: Path, files: dict[str, str]) -> JavaWorld:
+    root = tmp_path / "repo"
+    for rel, code in files.items():
+        p = root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(textwrap.dedent(code).lstrip("\n"))
+    return JavaWorld(root)

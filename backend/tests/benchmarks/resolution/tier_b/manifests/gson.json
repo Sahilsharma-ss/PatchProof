@@ -1,0 +1,263 @@
+{
+ "package": "gson",
+ "seed": 7,
+ "spec": [
+  45,
+  12,
+  6
+ ],
+ "sites": [
+  {
+   "id": "com/google/gson/FieldAttributes.java:147:call:field.toString#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/GsonBuilder.java:186:call:this.reflectionFilters.addAll#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/GsonBuilder.java:1014:call:Collections.unmodifiableList#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/JsonIOException.java:25:base:JsonParseException#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/JsonPrimitive.java:256:call:Integer.parseInt#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/JsonSerializer.java:19:import:java.lang.reflect:Type#0",
+   "split": "dev"
+  },
+  {
+   "id": "com/google/gson/LongSerializationPolicy.java:64:call:value.toString#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/annotations/Until.java:19:import:com.google.gson:GsonBuilder#0",
+   "split": "dev"
+  },
+  {
+   "id": "com/google/gson/internal/ConstructorConstructor.java:179:call:EnumSet.class.isAssignableFrom#0",
+   "split": "dev"
+  },
+  {
+   "id": "com/google/gson/internal/ConstructorConstructor.java:428:base:ObjectConstructor#0",
+   "split": "dev"
+  },
+  {
+   "id": "com/google/gson/internal/Excluder.java:21:import:com.google.gson:Gson#0",
+   "split": "dev"
+  },
+  {
+   "id": "com/google/gson/internal/Excluder.java:30:import:com.google.gson.stream:JsonWriter#0",
+   "split": "dev"
+  },
+  {
+   "id": "com/google/gson/internal/Excluder.java:49:base:Cloneable#0",
+   "split": "dev"
+  },
+  {
+   "id": "com/google/gson/internal/GsonTypes.java:47:call:UnsupportedOperationException#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/GsonTypes.java:107:call:GenericArrayTypeImpl#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/GsonTypes.java:116:call:GenericArrayTypeImpl#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/GsonTypes.java:191:call:pb.getRawType#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/GsonTypes.java:389:call:resolve#0",
+   "split": "dev"
+  },
+  {
+   "id": "com/google/gson/internal/LazilyParsedNumber.java:73:call:Long.parseLong#0",
+   "split": "dev"
+  },
+  {
+   "id": "com/google/gson/internal/LinkedTreeMap.java:27:import:java.util:AbstractSet#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/LinkedTreeMap.java:34:import:java.util:Set#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/LinkedTreeMap.java:598:call:LinkedTreeMapIterator#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/LinkedTreeMap.java:642:call:nextNode#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/Streams.java:78:base:Writer#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/Streams.java:135:base:CharSequence#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/bind/JavaTimeTypeAdapterFactory.java:300:call:toIntExact#0",
+   "split": "dev"
+  },
+  {
+   "id": "com/google/gson/internal/bind/JavaTimeTypeAdapterFactory.java:310:call:IntegerFieldsTypeAdapter#0",
+   "split": "dev"
+  },
+  {
+   "id": "com/google/gson/internal/bind/JavaTimeTypeAdapterFactory.java:331:call:yearMonth.getYear#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/bind/JavaTimeTypeAdapterFactory.java:368:call:in.getPreviousPath#0",
+   "split": "dev"
+  },
+  {
+   "id": "com/google/gson/internal/bind/JavaTimeTypeAdapterFactory.java:400:call:in.nextName#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/bind/JavaTimeTypeAdapterFactory.java:435:call:zoneIdAdapter.write#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/bind/JdkOptionalTypeAdapters.java:27:import:java.lang.reflect:Type#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/bind/JsonElementTypeAdapter.java:141:call:in.endArray#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/bind/JsonTreeReader.java:39:base:JsonReader#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/bind/JsonTreeReader.java:166:call:IllegalStateException#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/bind/JsonTreeReader.java:197:call:push#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/bind/JsonTreeReader.java:324:call:IllegalStateException#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/bind/JsonTreeWriter.java:150:call:Objects.requireNonNull#0",
+   "split": "dev"
+  },
+  {
+   "id": "com/google/gson/internal/bind/JsonTreeWriter.java:175:call:JsonPrimitive.of#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/bind/MapTypeAdapterFactory.java:235:call:JsonSyntaxException#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/bind/ObjectTypeAdapter.java:30:import:java.util:ArrayList#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/bind/ReflectiveTypeAdapterFactory.java:44:import:java.lang.reflect:Constructor#0",
+   "split": "dev"
+  },
+  {
+   "id": "com/google/gson/internal/bind/ReflectiveTypeAdapterFactory.java:272:call:writeTypeAdapter.write#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/bind/ReflectiveTypeAdapterFactory.java:536:call:in.nextName#0",
+   "split": "dev"
+  },
+  {
+   "id": "com/google/gson/internal/bind/TreeTypeAdapter.java:19:import:com.google.gson:Gson#0",
+   "split": "dev"
+  },
+  {
+   "id": "com/google/gson/internal/bind/TreeTypeAdapter.java:159:call:SingleTypeFactory#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/bind/TypeAdapters.java:53:import:java.util.concurrent.atomic:AtomicInteger#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/bind/TypeAdapters.java:472:call:in.peek#0",
+   "split": "dev"
+  },
+  {
+   "id": "com/google/gson/internal/bind/TypeAdapters.java:779:call:JsonSyntaxException#0",
+   "split": "dev"
+  },
+  {
+   "id": "com/google/gson/internal/bind/TypeAdapters.java:1102:call:requestedType.isInstance#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/bind/util/ISO8601Utils.java:114:call:\"sss\".length#0",
+   "split": "dev"
+  },
+  {
+   "id": "com/google/gson/internal/bind/util/ISO8601Utils.java:235:call:IllegalArgumentException#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/bind/util/ISO8601Utils.java:245:call:date.length#0",
+   "split": "dev"
+  },
+  {
+   "id": "com/google/gson/internal/bind/util/ISO8601Utils.java:249:call:date.substring#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/bind/util/ISO8601Utils.java:301:call:pos.setIndex#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/reflect/ReflectionHelper.java:39:call:RecordNotSupportedHelper#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/reflect/ReflectionHelper.java:110:call:description.charAt#0",
+   "split": "dev"
+  },
+  {
+   "id": "com/google/gson/internal/sql/SqlDateTypeAdapter.java:62:call:in.nextString#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/sql/SqlDateTypeAdapter.java:64:call:format.getTimeZone#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/internal/sql/SqlDateTypeAdapter.java:66:call:format.parse#0",
+   "split": "dev"
+  },
+  {
+   "id": "com/google/gson/internal/sql/SqlTimeTypeAdapter.java:26:import:com.google.gson.stream:JsonWriter#0",
+   "split": "dev"
+  },
+  {
+   "id": "com/google/gson/stream/JsonReader.java:1433:call:nextQuotedValue#0",
+   "split": "test"
+  },
+  {
+   "id": "com/google/gson/stream/JsonWriter.java:897:call:IllegalStateException#0",
+   "split": "test"
+  }
+ ]
+}

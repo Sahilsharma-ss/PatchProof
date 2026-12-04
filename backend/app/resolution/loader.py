@@ -10,7 +10,7 @@ from database.models import File, FunctionCall, Import, Parameter, Snapshot, Sym
 
 from .layer import LayerView
 
-_FILE_COLS = (File.file_id, File.file_path, File.language, File.parse_status, File.is_test, File.extra)
+_FILE_COLS = (File.file_id, File.file_path, File.language, File.parse_status, File.is_test, File.extra, File.package_name, File.module_name)
 
 
 def _rows(db: Session, stmt):

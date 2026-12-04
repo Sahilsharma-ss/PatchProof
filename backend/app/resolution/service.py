@@ -115,6 +115,8 @@ def resolve_incremental(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID,
             dirty = (set(changes.changed_file_ids) & all_files if changes else set()) | (
                 planner.stale_files(db, repo_id, snapshot_id, langs, cls.version) & all_files)
         stage_a = full or changes is None or changes.path_set_changed
+        if stage_a and cls.path_set_sensitive:
+            dirty = set(all_files)
 
         imports_all = None
         if stage_a:
@@ -124,8 +126,10 @@ def resolve_incremental(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID,
             st.imports_write = w
             dirty |= {view.imports[i].file_id for i in w.changed_ids}
             st.stage_a = True
-        if not full and dirty:
+        if not full and dirty and dirty != all_files:
             deps = planner.load_dependencies(db, repo_id, snapshot_id, langs)
+            for src, targets in resolver.implicit_dependencies().items():
+                deps.deps[src] |= targets
             dirty = planner.reverse_closure(dirty, deps) & all_files
         st.dirty_files = len(dirty)
 

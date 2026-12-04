@@ -9,6 +9,9 @@ language adds a line here and in `EXTRACTOR_CLASSES`, nothing else in the shared
 
 Version of the facts each extractor emits, per language.
 
+  java  2   Java reference resolution: calls record the lambda parameter names around them (`lambda_params`) and the
+            pseudo name "<anonymous>" when they sit in an anonymous class or enum-constant body; pattern variables
+            (`instanceof T x`, `case T x`) are stored as LOCAL variables of kind PATTERN.
   javascript, typescript  3   class fields declared in the class body (`x = new Y()`, `x: T;`) are stored as instance
               attributes (they were dropped when no method assigned them).
   javascript, typescript  2   J0 of JavaScript reference resolution: imports carry `kind` (import, reexport, require,
@@ -38,7 +41,7 @@ PARSER_VERSIONS: dict[str, int] = {
     "python": 4,
     "javascript": 3,
     "typescript": 3,
-    "java": 1,
+    "java": 2,
     # registered in the parser manager but without an extractor yet
     "cpp": 1,
     "go": 1,

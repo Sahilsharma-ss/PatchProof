@@ -98,3 +98,10 @@ def client(real):
         return c
 
     return type("C", (), {"alice": login(real.alice), "bob": login(real.bob), "anon": TestClient(app)})
+
+
+@pytest.fixture()
+def no_java_resolver(monkeypatch):
+    """Every extractor language now has a resolver; tests of the PENDING state ingest a language that has none."""
+    from app.resolution import registry
+    monkeypatch.delitem(registry.RESOLVER_CLASSES, "java")

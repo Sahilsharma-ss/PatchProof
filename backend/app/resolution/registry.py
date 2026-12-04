@@ -13,6 +13,7 @@ RESOLVER_CLASSES: dict[str, str] = {
     "python": "app.resolution.python.resolver:PythonResolver",
     "javascript": "app.resolution.javascript.resolver:JavaScriptResolver",
     "typescript": "app.resolution.typescript.resolver:TypeScriptResolver",
+    "java": "app.resolution.java.resolver:JavaResolver",
 }
 
 

@@ -61,6 +61,8 @@ const REASONS = {
   namespace_package: "Namespace package without a defining module",
   asset_module: "A non-code file (JSON, CSS, image): there is no code to link to",
   alias_unsupported: "A path alias (such as @/ or ~/) that depends on bundler or TypeScript configuration, which is not read",
+  overloaded: "Several methods of that name fit the arguments, and the argument types are not all known, so the compiler's choice cannot be named",
+  package_wildcard: "An import of a whole package: which class it provides depends on how the name is used",
   opaque_exports: "The module builds its exports at run time (spread or computed), so a missing name cannot be ruled out",
 };
 export const reasonText = (code) => (code ? REASONS[code] || code.replace(/_/g, " ") : null);

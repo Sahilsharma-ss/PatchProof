@@ -28,6 +28,10 @@ class LanguageResolver(ABC):
     handles_calls: ClassVar[bool] = False
     #: True when `resolve_hierarchy` is implemented (base classes / interfaces and overrides)
     handles_hierarchy: ClassVar[bool] = False
+    #: True when a file's results can depend on WHICH files exist without any import or evidence naming them (a name looked
+    #: up in a namespace). A removed file leaves no trace to find its dependents by, so adding or deleting any file
+    #: re-resolves every file of this resolver's languages (editing one still re-resolves only its dependents).
+    path_set_sensitive: ClassVar[bool] = False
 
     def __init__(self, view: LayerView):
         self.view = view
@@ -39,6 +43,15 @@ class LanguageResolver(ABC):
         SOURCE file is in the set (incremental resolution); the whole view is still the evidence. Results must be a
         pure function of the view: the same facts give the same results whatever subset is asked for.
         """
+
+    def implicit_dependencies(self) -> dict[uuid.UUID, set[uuid.UUID]]:
+        """
+        Files a file's results can depend on WITHOUT naming them in its evidence: name lookups that go through a
+        namespace rather than an import (a class of the same package, an on-demand import). Without this a file added to
+        or edited in such a namespace would not re-resolve the unchanged files that can now see (or no longer see) it.
+        file -> files it implicitly depends on. Default: none.
+        """
+        return {}
 
     def resolve_calls(self, files: Optional[set[uuid.UUID]] = None) -> dict[uuid.UUID, Resolution]:
         """One Resolution per call row (restricted to source `files` when given), keyed by `call_id`. Optional."""

@@ -279,6 +279,7 @@ def _var(repo_id, file_id, symbol_id, v) -> dict[str, Any]:
             is_optional=v.is_optional,
             end_line=v.end_line,
             value_callee=v.value_callee,
+            is_private=v.is_private or None,
         )),
     )
 

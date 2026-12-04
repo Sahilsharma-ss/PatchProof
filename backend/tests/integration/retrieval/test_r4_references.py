@@ -193,7 +193,7 @@ def test_javascript_and_java_imports(db, real, refs):
     assert not next(i for i in java if i.module == "java.util").is_static
 
 
-def test_import_candidates_are_exposed_but_never_treated_as_resolution(db, real, refs):
+def test_import_candidates_are_exposed_but_never_treated_as_resolution(no_java_resolver, db, real, refs):
     with read_transaction(db):
         imports = service(db, real.alice, refs).list_file_imports("Main.java").data
     math = next(i for i in imports if i.module == "java.lang.Math")

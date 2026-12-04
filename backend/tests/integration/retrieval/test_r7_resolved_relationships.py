@@ -219,7 +219,7 @@ def test_reference_evidence_documents_the_proof(db, real, repo):
     assert amb_imp.resolution == "AMBIGUOUS" and sorted(c.file_path for c in amb_imp.candidates) == ["lib/utils.py", "src/utils.py"]
 
 
-def test_pending_references_have_no_evidence_yet(db, real, repo):
+def test_pending_references_have_no_evidence_yet(no_java_resolver, db, real, repo):
     with read_transaction(db):
         svc = service(db, real.alice, repo)
         js = svc.list_file_calls("View.java").data[0]
@@ -229,7 +229,7 @@ def test_pending_references_have_no_evidence_yet(db, real, repo):
 
 # ------------------------------------------------------------------------------------------------ coverage
 
-def test_summary_reports_resolution_coverage_and_why_the_rest_is_not_resolved(db, real, repo):
+def test_summary_reports_resolution_coverage_and_why_the_rest_is_not_resolved(no_java_resolver, db, real, repo):
     with read_transaction(db):
         d = service(db, real.alice, repo).get_repository_summary().data
     c = d.resolution
@@ -339,7 +339,7 @@ def test_http_contract_and_errors(client, real, repo):
 
 # --------------------------------------------------------------------- states the filters exist for (defence in depth)
 
-def test_pending_calls_are_counted_as_pending_not_as_unresolved(db, real, repo):
+def test_pending_calls_are_counted_as_pending_not_as_unresolved(no_java_resolver, db, real, repo):
     with read_transaction(db):
         svc = service(db, real.alice, repo)
         d = svc.get_callees(sid(svc, "View.java", "View.a")).data
