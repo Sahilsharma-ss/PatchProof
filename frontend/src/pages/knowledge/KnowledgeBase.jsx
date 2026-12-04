@@ -9,6 +9,8 @@ import { ParseBadge } from "../../components/retrieval/Badges";
 import { DirectoryNode } from "../../components/retrieval/FileTree";
 import { Pager } from "../../components/retrieval/Pager";
 import { QueryState } from "../../components/retrieval/QueryState";
+import { EntityReferencesTab } from "../../components/retrieval/Entities";
+import { ENTITY_LANGUAGES } from "../../utils/entities";
 import { DependenciesPanel, StatusLegend } from "../../components/retrieval/Resolution";
 import { RawCallsTable, RawImportsTable, RawNotice } from "../../components/retrieval/RefTables";
 import { SourceViewer } from "../../components/retrieval/SourceViewer";
@@ -19,7 +21,7 @@ import { useFileCalls, useFileDetail, useFileImports, useFileSource, useFileSymb
 import { nf } from "../../utils/format";
 
 const WINDOW = 300;
-const TABS = [["source", "Source"], ["symbols", "Symbols"], ["calls", "Raw calls"], ["imports", "Imports"], ["dependencies", "Dependencies"], ["info", "File info"]];
+const TABS = [["source", "Source"], ["symbols", "Symbols"], ["calls", "Raw calls"], ["imports", "Imports"], ["dependencies", "Dependencies"], ["references", "Cross-language references"], ["info", "File info"]];
 
 export default function KnowledgeBase() {
   const { project } = useProject();
@@ -63,8 +65,10 @@ export default function KnowledgeBase() {
 }
 
 function FilePanel({ path, params, update, base }) {
-  const tab = TABS.some(([k]) => k === params.get("tab")) ? params.get("tab") : "source";
   const detail = useFileDetail(path);
+  const hasRefs = ENTITY_LANGUAGES.includes(detail.data?.data.language);
+  const tabs = TABS.filter(([k]) => k !== "references" || hasRefs);
+  const tab = tabs.some(([k]) => k === params.get("tab")) ? params.get("tab") : "source";
   const symbolId = params.get("symbol") || "";
   const line = Number(params.get("line")) || null;
 
@@ -89,7 +93,7 @@ function FilePanel({ path, params, update, base }) {
               </Notice>
             )}
             <div role="tablist" aria-label="File views" className="flex flex-wrap gap-1 border-b border-line">
-              {TABS.map(([k, label]) => (
+              {tabs.map(([k, label]) => (
                 <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => update({ tab: k })}
                   className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === k ? "border-brand font-medium text-fg" : "border-transparent text-muted hover:text-fg"}`}>{label}</button>
               ))}
@@ -99,6 +103,7 @@ function FilePanel({ path, params, update, base }) {
             {tab === "calls" && <CallsTab path={path} base={base} />}
             {tab === "imports" && <ImportsTab path={path} base={base} />}
             {tab === "dependencies" && <DependenciesTab path={path} base={base} />}
+            {tab === "references" && <EntityReferencesTab path={path} base={base} />}
             {tab === "info" && <InfoTab file={f} />}
           </div>
         );

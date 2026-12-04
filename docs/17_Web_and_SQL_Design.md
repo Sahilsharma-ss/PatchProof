@@ -1,6 +1,6 @@
 # HTML, CSS and SQL repository intelligence (design, decisions, limits)
 
-Status: in progress. Phases H1, C1 (sections 1-5), S1, S2 (section 6) and X1 (section 7) are implemented and tested locally; X2, X3, I1, F1, V1 follow and each adds
+Status: in progress. Phases H1, C1 (sections 1-5), S1, S2 (section 6) X1 (section 7), X2, X3 (section 8) and I1, F1 (section 9) are implemented and tested locally; V1 follows and each adds
 its section here. **Nothing in this document has been run against live data or Supabase.** Migration 0007 was applied to the local
 `patchproof_test` database only.
 
@@ -126,3 +126,35 @@ with one language is unchanged (no context files are loaded). Tests: `tests/unit
 is caught by 5 of the 16 seeds.
 
 Limits: `tsconfig` / `package.json` path maps and bundler aliases are still not read (backlog P3); a project that compiles `.ts` to `.js` next to the sources (both present) is resolved by each language's own rule, not by the build.
+
+## 8. Cross-language relationships (phases X2, X3)
+
+**New facts** (a second pass after the language's own extractor, attached by the parser manager so the four extractors are unchanged; parser versions python 5, javascript/typescript 4, java 3 re-extract stored files).
+`crosslang/js_facts.py` (tree-sitter): `JS_DOM_ID` (`getElementById`), `JS_DOM_QUERY` (`querySelector[All]`, `closest`, `matches`, jQuery `$("sel")`), `JS_CLASSLIST` (`classList.add|remove|toggle|contains|replace`, `className =`,
+jQuery class methods, one reference per class), `JS_CSS_MODULE_CLASS` (`styles.box`, `styles["a-b"]`), `JS_STYLE_IMPORT`, JSX / TSX **elements as entities** (`JSX_ELEMENT`: tag, id, static classes and attributes, nesting, `dynamic_class`, the
+CSS-module classes an element uses; components are transparent), inline `<script>` DOM facts at document positions, embedded SQL, explicit ORM mappings (TypeORM, sequelize-typescript, Sequelize). `py_facts.py` (ast) and `java_facts.py`
+(tree-sitter): embedded SQL and SQLAlchemy / Django / Peewee / JPA mappings. A value that is not a static string is kept as a **dynamic** reference.
+
+**Embedded SQL** (`sql_strings.py`) is recognised from CONTEXT, never from text alone ("delete from the list" parses as SQL): an argument of a database call (`execute`, `query`, `prepareStatement`, `text`, ...), a SQL-named variable, a native-query
+annotation; JPQL is not SQL. It parses with sqlglot and gets the same scope analysis as `.sql` files (aliases, CTEs, subqueries), producing a `SQL_EMBEDDED_QUERY` entity and `EMBEDDED_SQL_TABLE` / `EMBEDDED_SQL_COLUMN` references. Offsets are
+exact unless the literal has escapes (then one position per string, marked approximate); placeholders (`?`, `$1`, `:n`, `%s`, `%(n)s`) are neutralised without moving anything; concatenation, f-strings, `.format`, `String.format` make the query dynamic.
+
+**CrossResolver** (`app/resolution/cross/`) reads, as facts, which documents load which scripts and stylesheets (`context_reference_kinds`: the web resolver's `<script>`, `<link>`, `@import` references). A script's DOM is that of the documents that load it
+(directly, or through its relative `import` graph; an inline script sees its own document); a script no document loads is looked up everywhere and capped at INFERRED (`no_known_document`). `getElementById` links the element (EXACT for one element of a complete,
+non-templated document; AMBIGUOUS across several; UNRESOLVED `id_not_found` otherwise); a JSX element of the same file counts, INFERRED. `querySelector` uses the web resolver's three-valued matcher (first match INFERRED with `first_of_N_matches`;
+`querySelectorAll`/`closest`/`matches` link the document with the count as evidence). `classList` operations point at the CSS rules that style the class, never EXACT (`applied_at_run_time`). CSS-module classes resolve to the rule in the imported module (EXACT for one
+plain definition, AMBIGUOUS for several, UNRESOLVED when absent: a typo is caught). Inline `onclick="fn()"` handlers resolve to global functions of the document's scripts (a module script does not export to `window`: `not_a_global`; a browser built-in is EXTERNAL).
+Embedded SQL resolves through the SQL resolver against the **final** state of the schema (renames and drops reported); ORM mappings resolve explicit table and column names (EXACT), implicit ones (JPA default, a field's own name) INFERRED with the assumption named, several plausible
+names AMBIGUOUS. `STYLES_JSX` edges: a selector of a stylesheet imported by a component may style that component's JSX elements (CSS-module selectors through `styles.x`); always INFERRED.
+
+## 9. Persistence, retrieval, frontend (phases I1, F1)
+
+Persistence is the framework of section 1: facts and results on the same row, replaced with the file, inbound references returned to PENDING when a target changes, `ON DELETE SET NULL` plus a trigger as the safety net, candidates in `reference_candidates.ref_id`. A resolver that owns only
+references is not even loaded when the snapshot has none of its kinds and no stored edge (a Python-only repository costs exactly what it cost before). Changed parser or resolver versions re-extract / re-resolve (tested for html, sql, web, cross).
+
+Retrieval (read-only, same scoping, sealing and limits as the rest): `GET entity-references` (kind, status, reason, path, entity filters; paged), `GET entity-references/{id}/evidence`, `GET entities/{symbol_id}` (any symbol with its `attributes` capped at 16 KB), `GET entities/{symbol_id}/relations`
+(references made and received, STYLES / STYLES_JSX edges, capped at 100), and `resolution.entity_references` in the summary (by kind and status, reasons, edge counts; absent when the snapshot has none). JSX elements are counted apart from `symbol_count` and left out of the outline so a component file's functions are not
+pushed out of it. Four existing guardrail tests were updated on purpose: the route matrix (26 to 30 read-only routes) and the summary query budget (+1).
+
+Frontend: a file tab **Cross-language references** (for html, css, sql, javascript, typescript, python, java files) with status filters and per-reference evidence on demand; an **Entity facts** card on the symbol page for every HTML / CSS / SQL / JSX entity with language-aware facts (an element's tag, id, classes, attributes;
+a selector's specificity and parts; a column's type, nullability, default, constraints; a policy; a query), relations on demand; a coverage card on the project overview. The existing `ReferenceBadge` / `StatusPill` vocabulary is reused: a reference is shown as resolved only when the backend says so, every other state shows its reason in words, a dynamic value is flagged.

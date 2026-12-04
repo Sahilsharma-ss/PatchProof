@@ -14,6 +14,7 @@ import { MetricCard } from "../../components/common/MetricCard";
 import { IndexStatusBadge, StatusBadge } from "../../components/common/StatusBadge";
 import { useProject } from "../../components/layout/ProjectLayout";
 import { SCAN_TONES } from "../../constants/scan";
+import { EntityCoverageCard } from "../../components/retrieval/Entities";
 import { ResolutionCoverageCard } from "../../components/retrieval/Resolution";
 import { KnowledgeStats, SourceAvailability } from "../../components/retrieval/Stats";
 import { RESOLVED, sumKeys } from "../../utils/refs";
@@ -104,6 +105,7 @@ export default function ProjectOverview() {
       {summaryError && <ErrorState title="Could not load repository statistics" message={summaryError.message} onRetry={() => summaryQuery.refetch()} />}
       {counts && <KnowledgeStats counts={counts} />}
       <ResolutionCoverageCard coverage={summaryQuery.data?.data.resolution} />
+      <EntityCoverageCard coverage={summaryQuery.data?.data.resolution?.entity_references} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section aria-labelledby="health" className="rounded-lg border border-line bg-surface p-5">

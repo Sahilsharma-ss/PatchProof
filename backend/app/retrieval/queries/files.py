@@ -116,8 +116,12 @@ def get_directory(db: Session, scope: SnapshotScope, path: Optional[str], limit:
 
 def get_file(db: Session, scope: SnapshotScope, path: str) -> FileDetail:
     norm = normalize_file_path(path)
+    # JSX / TSX elements are entities of a programming-language file (docs/17): they are counted apart so a component file's symbol count is still
+    # its functions and classes.
     symbols = select(func.count()).select_from(Symbol).where(
-        Symbol.repo_id == File.repo_id, Symbol.file_id == File.file_id).correlate(File).scalar_subquery()
+        Symbol.repo_id == File.repo_id, Symbol.file_id == File.file_id, Symbol.symbol_type != "JSX_ELEMENT").correlate(File).scalar_subquery()
+    jsx = select(func.count()).select_from(Symbol).where(
+        Symbol.repo_id == File.repo_id, Symbol.file_id == File.file_id, Symbol.symbol_type == "JSX_ELEMENT").correlate(File).scalar_subquery()
     imports = select(func.count()).select_from(Import).where(
         Import.repo_id == File.repo_id, Import.file_id == File.file_id).correlate(File).scalar_subquery()
     calls = select(func.count()).select_from(FunctionCall).where(
@@ -125,12 +129,12 @@ def get_file(db: Session, scope: SnapshotScope, path: str) -> FileDetail:
     ).correlate(File).scalar_subquery()
 
     row = db.execute(
-        select(File, symbols, imports, calls)
+        select(File, symbols, imports, calls, jsx)
         .where(File.repo_id == scope.repo_id, File.snapshot_id == scope.snapshot_id, File.file_path == norm)
     ).first()
     if row is None:
         raise NotFound("File not found.")
-    f, n_symbols, n_imports, n_calls = row
+    f, n_symbols, n_imports, n_calls, n_jsx = row
 
     extra = f.extra if isinstance(f.extra, dict) else {}
     exports = extra.get("exports")
@@ -145,5 +149,5 @@ def get_file(db: Session, scope: SnapshotScope, path: str) -> FileDetail:
         encoding=extra.get("encoding") if isinstance(extra.get("encoding"), str) else None,
         module_docstring=extra.get("docstring") if isinstance(extra.get("docstring"), str) else None,
         has_main=bool(extra.get("has_main")),
-        symbol_count=n_symbols, import_count=n_imports, call_count=n_calls,
+        symbol_count=n_symbols, import_count=n_imports, call_count=n_calls, jsx_element_count=n_jsx,
     )

@@ -174,6 +174,7 @@ class FileDetail(FileEntry):
     module_docstring: Optional[str] = None
     has_main: bool = False
     symbol_count: int
+    jsx_element_count: int = 0                # JSX / TSX elements of a component file, counted apart from symbol_count
     import_count: int
     call_count: int
 
@@ -603,12 +604,79 @@ class HierarchyCoverage(_Model):
     bases_not_linked_by_status: dict[str, int]     # EXTERNAL / AMBIGUOUS / UNRESOLVED base-class references
 
 
+class EntityReferenceCoverage(ReferenceCoverage):
+    """Coverage of the references of HTML, CSS, SQL and cross-language entities (design doc 17), additionally grouped by reference kind."""
+    by_kind: dict[str, dict[str, int]] = {}        # reference kind -> status -> count
+    edges_by_type: dict[str, int] = {}             # derived edges (STYLES, STYLES_JSX)
+
+
 class ResolutionCoverage(_Model):
     """How much of the snapshot's references are resolved, and why the rest is not. Measured on stored results only."""
     calls: ReferenceCoverage
     imports: ReferenceCoverage
     hierarchy: HierarchyCoverage
     resolver_versions: dict[str, int]              # resolver version -> references written by it
+    entity_references: Optional[EntityReferenceCoverage] = None     # absent when the snapshot has none (a repository of programming languages only)
 
 
 RepositorySummary.model_rebuild()
+
+
+# ----------------------------------------------------------------------------- entities (HTML, CSS, SQL, cross-language; design doc 17)
+
+class EntityRef(_Model):
+    """A reference made by an entity that is neither an import nor a call, as stored: the fact and the resolver's result."""
+    ref_id: str
+    kind: str                                      # registered kind, e.g. HTML_SCRIPT_SRC, CSS_VAR_USE, SQL_FOREIGN_KEY, JS_DOM_ID
+    name: str
+    qualifier: Optional[str] = None
+    file_path: str
+    line: Optional[int] = None
+    dynamic: bool = False                          # the value is built at run time: kept, never resolved
+    source_symbol: Optional[SymbolRef] = None
+    resolution: str
+    resolved: bool
+    reason_code: Optional[str] = None
+    method: Optional[str] = None
+    resolver_version: Optional[int] = None
+    target: Optional[EvidenceTarget] = None
+    candidate_count: Optional[int] = None
+    attributes: dict = {}                          # kind-specific facts of the reference (allow-listed scalar values)
+    parse: ParseQuality
+
+
+class EntityRefEvidence(EntityRef):
+    resolved_at: Optional[datetime] = None
+    candidates: list[EvidenceTarget] = []
+    evidence: Optional[dict] = None                # null while PENDING
+
+
+class EdgeOut(_Model):
+    relationship_type: str                         # STYLES | STYLES_JSX
+    source: SymbolRef
+    target: SymbolRef
+    resolution: str
+    method: Optional[str] = None
+    line: Optional[int] = None
+    caveats: list[str] = []
+    detail: dict = {}
+
+
+class EntityDetail(SymbolBrief):
+    """Any symbol, with the free-form facts of non-programming entities (an HTML element's tag, id, classes and attributes; a CSS selector's specificity
+    and declarations; a SQL column's type, constraints and defaults), capped in size."""
+    attributes: dict = {}
+    attributes_truncated: bool = False
+    signature: Optional[str] = None
+    outgoing_by_status: dict[str, int] = {}        # references this entity makes, by resolution
+    incoming_by_status: dict[str, int] = {}        # references that resolved to this entity, by resolution
+    children_count: int = 0
+
+
+class EntityRelations(_Model):
+    outgoing: list[EntityRef]
+    incoming: list[EntityRef]
+    edges_out: list[EdgeOut]
+    edges_in: list[EdgeOut]
+    outgoing_truncated: bool = False
+    incoming_truncated: bool = False

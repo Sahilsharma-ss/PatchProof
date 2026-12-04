@@ -239,7 +239,7 @@ class HierarchyResult:
 # ---------------------------------------------------------------------------- derived symbol-to-symbol edges
 
 #: relationship types a resolver may derive besides the class-hierarchy ones (stored in `relationships`)
-DERIVED_EDGE_TYPES = ("STYLES",)
+DERIVED_EDGE_TYPES = ("STYLES", "STYLES_JSX")
 
 
 @dataclass(frozen=True)

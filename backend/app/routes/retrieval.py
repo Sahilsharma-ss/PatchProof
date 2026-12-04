@@ -15,6 +15,7 @@ from app.retrieval.schemas import (CalleesResult, CallersResult, FileDependencie
                                    HierarchyResult, PossibleCallersResult, ReferenceEvidence, CallSiteSearch, DirectoryListing, Envelope, FileDetail, FileEntry,
                                    ParseProblem, RawCall, RawImport, RepositorySummary, ScanDetail, ScanSummary,
                                    SnapshotInfo, SourceSlice, SymbolBrief, SymbolDetail, SymbolMatches, SymbolOutline, SymbolSource)
+from app.retrieval.schemas import EntityDetail, EntityRef, EntityRefEvidence, EntityRelations
 from database.models.user import User
 
 router = APIRouter(prefix="/api/repositories/{repository_id}", tags=["Retrieval"])
@@ -190,3 +191,28 @@ def call_evidence(call_id: str, svc: RetrievalService = Depends(get_retrieval)):
 @router.get("/references/imports/{import_id}/evidence", response_model=Envelope[ReferenceEvidence])
 def import_evidence(import_id: str, svc: RetrievalService = Depends(get_retrieval)):
     return svc.get_import_evidence(import_id)
+
+
+# ---------------------------------------------------------------------------- entities (HTML, CSS, SQL, cross-language; docs/17)
+
+@router.get("/entity-references", response_model=Envelope[list[EntityRef]])
+def entity_references(kind: Optional[str] = Query(None), status: Optional[str] = Query(None), reason: Optional[str] = Query(None),
+                      path: Optional[str] = Query(None), source_symbol_id: Optional[str] = Query(None), target_symbol_id: Optional[str] = Query(None),
+                      limit: Optional[int] = Query(None), offset: Optional[int] = Query(None), svc: RetrievalService = Depends(get_retrieval)):
+    return svc.list_entity_references(kind=kind, status=status, reason=reason, path=path, source_symbol_id=source_symbol_id,
+                                      target_symbol_id=target_symbol_id, limit=limit, offset=offset)
+
+
+@router.get("/entity-references/{ref_id}/evidence", response_model=Envelope[EntityRefEvidence])
+def entity_reference_evidence(ref_id: str, svc: RetrievalService = Depends(get_retrieval)):
+    return svc.get_entity_reference_evidence(ref_id)
+
+
+@router.get("/entities/{symbol_id}", response_model=Envelope[EntityDetail])
+def entity(symbol_id: str, svc: RetrievalService = Depends(get_retrieval)):
+    return svc.get_entity(symbol_id)
+
+
+@router.get("/entities/{symbol_id}/relations", response_model=Envelope[EntityRelations])
+def entity_relations(symbol_id: str, svc: RetrievalService = Depends(get_retrieval)):
+    return svc.get_entity_relations(symbol_id)

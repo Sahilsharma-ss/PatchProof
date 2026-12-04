@@ -72,6 +72,10 @@ class Ctx:
         self.top: list[SymbolInfo] = []
         self.counter = 0
         self.dml_budget = 5000
+        # Embedded SQL (a query inside Python / JavaScript / Java): references get the kinds of the cross-language resolver, a kind mapped to None is not
+        # emitted, and a string whose source differs from its value (escapes) reports one position for all of its references.
+        self.kind_map: dict[str, Optional[str]] = {}
+        self.fixed_pos: Optional[tuple[int, int]] = None
 
     # ------------------------------------------------------------------ positions
     def pos(self, offset: int) -> tuple[int, int]:
@@ -107,11 +111,15 @@ class Ctx:
     # ------------------------------------------------------------------ references
     def ref(self, kind: str, name: str, st: Statement, node: Any, owner: Optional[SymbolInfo], *, qualifier: Optional[str] = None,
             dynamic: bool = False, offset: Optional[int] = None, **attributes: Any) -> None:
-        if not name:
+        if not name and not dynamic:
             return
+        if kind in self.kind_map:
+            kind = self.kind_map[kind]
+            if kind is None:
+                return
         rng = meta_range(node)
         off = st.start if (rng is None and offset is None) else (offset if offset is not None else st.start + rng[0])
-        line, col = self.pos(off)
+        line, col = self.fixed_pos if self.fixed_pos is not None else self.pos(off)
         self.info.references.append(ReferenceInfo(
             kind=kind, name=name, start_line=line, end_line=line, column=col, owner=owner.symbol_id if owner is not None else None,
             qualifier=qualifier, dynamic=dynamic, attributes={k: v for k, v in attributes.items() if v not in (None, [], {}, "")}))
