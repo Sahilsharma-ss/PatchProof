@@ -1,0 +1,263 @@
+{
+ "package": "commons-io",
+ "seed": 7,
+ "spec": [
+  45,
+  12,
+  6
+ ],
+ "sites": [
+  {
+   "id": "org/apache/commons/io/ByteOrderMark.java:143:call:IllegalArgumentException#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/CloseableURLConnection.java:147:call:urlConnection.getHeaderFieldDate#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/EndianUtils.java:378:call:writeSwappedLong#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/FileSystem.java:22:import:java.nio:ByteBuffer#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/FileSystem.java:778:call:Objects.requireNonNull#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/FileUtils.java:21:import:java.io:File#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/FileUtils.java:1511:call:forceMkdir#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/FileUtils.java:2900:call:FileExistsException#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/FileUtils.java:3147:call:isFileProtocol#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/FileUtils.java:3549:call:BufferedOutputStream#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/IOUtils.java:47:import:java.nio.channels:Channels#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/IOUtils.java:940:call:closeables.forEach#0",
+   "split": "dev"
+  },
+  {
+   "id": "org/apache/commons/io/IOUtils.java:1584:call:copy#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/channels/ByteArraySeekableByteChannel.java:259:call:lock.lock#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/channels/CloseShieldChannelHandler.java:50:call:interfaces.add#0",
+   "split": "dev"
+  },
+  {
+   "id": "org/apache/commons/io/channels/FileChannels.java:23:import:java.nio.channels:ReadableByteChannel#0",
+   "split": "dev"
+  },
+  {
+   "id": "org/apache/commons/io/channels/FileChannels.java:101:call:Buffers.clear#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/channels/FilterByteChannel.java:29:import:org.apache.commons.io.output:ProxyOutputStream#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/channels/FilterWritableByteChannel.java:113:call:super#0",
+   "split": "dev"
+  },
+  {
+   "id": "org/apache/commons/io/comparator/CompositeFileComparator.java:86:call:Stream.of(delegates).map(delegate -> delegate.compare(file1, file2)).filter(r -> r != 0).findFirst#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/comparator/CompositeFileComparator.java:103:call:builder.toString#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/comparator/ReverseFileComparator.java:21:import:java.util:Comparator#0",
+   "split": "dev"
+  },
+  {
+   "id": "org/apache/commons/io/file/AccumulatorPathVisitor.java:201:call:super#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/file/FilesUncheck.java:193:call:Uncheck.apply#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/file/FilesUncheck.java:520:call:Files::newDirectoryStream#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/file/PathUtils.java:1676:call:targetDirectory.resolve#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/file/TempFiles.java:310:call:new ProcessBuilder(\"/bin/chmod\", \"-N\", directory.toAbsolutePath().toString()).redirectInput#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/filefilter/AgeFileFilter.java:79:base:Serializable#0",
+   "split": "dev"
+  },
+  {
+   "id": "org/apache/commons/io/filefilter/MagicNumberFileFilter.java:282:call:Files.isRegularFile#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/filefilter/OrFileFilter.java:188:call:append#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/filefilter/PrefixFileFilter.java:23:import:java.nio.file.attribute:BasicFileAttributes#0",
+   "split": "dev"
+  },
+  {
+   "id": "org/apache/commons/io/filefilter/SuffixFileFilter.java:74:base:Serializable#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/filefilter/SuffixFileFilter.java:147:call:IOCase.value#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/filefilter/WildcardFileFilter.java:271:call:file.getName#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/filefilter/WildcardFileFilter.java:300:call:Stream.of(wildcards).anyMatch#0",
+   "split": "dev"
+  },
+  {
+   "id": "org/apache/commons/io/filefilter/WildcardFilter.java:170:call:Stream.of(wildcards).anyMatch#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/function/IOConsumer.java:56:call:consumer.accept#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/function/IOIntSupplier.java:22:import:java.util.function:IntSupplier#0",
+   "split": "dev"
+  },
+  {
+   "id": "org/apache/commons/io/function/IORunnable.java:21:import:java.io:UncheckedIOException#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/function/IOStream.java:419:call:unwrap#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/function/IOTriFunction.java:54:call:apply#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/function/Uncheck.java:97:call:wrap#0",
+   "split": "dev"
+  },
+  {
+   "id": "org/apache/commons/io/input/AbstractCharacterFilterReader.java:78:call:filter#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/input/BOMInputStream.java:489:call:find#0",
+   "split": "dev"
+  },
+  {
+   "id": "org/apache/commons/io/input/BoundedInputStream.java:105:call:IOBiConsumer.noop#0",
+   "split": "dev"
+  },
+  {
+   "id": "org/apache/commons/io/input/BrokenInputStream.java:33:base:InputStream#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/input/CharSequenceInputStream.java:88:base:AbstractStreamBuilder#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/input/CharSequenceInputStream.java:193:call:this.cBuf.rewind#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/input/CharSequenceInputStream.java:306:call:result.isError#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/input/CharSequenceReader.java:310:call:charSequence.subSequence(start(), end()).toString#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/input/ProxyInputStream.java:117:call:this#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/input/ReversedLinesFileReader.java:351:call:createLeftOver#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/input/Tailer.java:650:call:builder() .setFile(file) .setTailerListener(tailerListener) .setDelayDuration(Duration.ofMillis(delayMillis)) .setTailFromEnd(end) .setReOpen(reOpen).get#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/input/Tailer.java:1189:call:previous.close#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/input/TimestampedObserver.java:20:import:java.io:IOException#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/input/UnsynchronizedBufferedReader.java:29:import:org.apache.commons.io:IOUtils#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/monitor/FileAlterationMonitor.java:78:call:Optional.ofNullable#0",
+   "split": "dev"
+  },
+  {
+   "id": "org/apache/commons/io/monitor/FileAlterationObserver.java:463:call:entry.refresh#0",
+   "split": "dev"
+  },
+  {
+   "id": "org/apache/commons/io/output/DeferredFileOutputStream.java:238:call:defaultPathSupplier.get#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/output/LockableFileWriter.java:27:import:java.util:Objects#0",
+   "split": "dev"
+  },
+  {
+   "id": "org/apache/commons/io/output/NullOutputStream.java:30:base:OutputStream#0",
+   "split": "dev"
+  },
+  {
+   "id": "org/apache/commons/io/output/UncheckedFilterOutputStream.java:39:base:FilterOutputStream#0",
+   "split": "test"
+  },
+  {
+   "id": "org/apache/commons/io/output/UncheckedFilterWriter.java:166:call:Uncheck.accept#0",
+   "split": "dev"
+  }
+ ]
+}

@@ -42,7 +42,7 @@ export default function Docs() {
           <p>
             Calls and imports are first stored as extracted. A resolver then links each one to the definition it refers
             to, only when it can show evidence: otherwise the reference is kept as ambiguous, external, unresolved or
-            pending. Python, JavaScript and TypeScript have resolvers today; other languages stay pending until theirs exists.
+            pending. Python, JavaScript, TypeScript and Java have resolvers today; other languages stay pending until theirs exists.
           </p>
         </Doc>
 

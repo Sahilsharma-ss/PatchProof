@@ -156,6 +156,9 @@ _GENERICS = re.compile(r"<[^<>]*>")
 _IMPORT = re.compile(r"import\s+(static\s+)?([\w$.\s]+?)\s*(\.\s*\*)?\s*;", re.S)
 
 
+ANONYMOUS = "<anonymous>"   # pseudo parameter name of CallInfo.lambda_params: the call sits in an anonymous class body
+
+
 @dataclass
 class _Scan:
     scope: str
@@ -387,6 +390,7 @@ class JavaExtractor(BaseExtractor):
                         is_constant=final and scope == "CLASS",
                         is_final=final,
                         defined_in=qualified,
+                        is_private="private" in fmods,
                     )
                     (static_vars if scope == "CLASS" else instance_vars).append(v)
             elif m.type == "enum_constant":
@@ -412,7 +416,7 @@ class JavaExtractor(BaseExtractor):
                 instance_vars.append(VariableInfo(
                     name=p.name, type_hint=p.type_hint, scope="INSTANCE",
                     start_line=node.start_point.row + 1, end_line=node.start_point.row + 1,
-                    kind="ANNOTATED", is_final=True, defined_in=qualified,
+                    kind="ANNOTATED", is_final=True, defined_in=qualified, is_private=True,
                 ))
         self._scan(roots, scan, ctx)
 
@@ -450,7 +454,7 @@ class JavaExtractor(BaseExtractor):
             interfaces=interfaces,
             class_keywords=keywords,
             type_parameters=self._type_param_list(node, ctx),
-            variables=static_vars,
+            variables=static_vars + scan.variables,                    # + locals of initializer blocks
             calls=sorted(scan.calls, key=lambda c: (c.start_line, c.column)),
             tags=tags,
             visibility=visibility,
@@ -676,9 +680,10 @@ class JavaExtractor(BaseExtractor):
     # ==================================================================
 
     def _scan(self, roots: list[Node], scan: _Scan, ctx: _Ctx) -> None:
-        stack = list(reversed(roots))
+        stack = [(n, ()) for n in reversed(roots)]
         while stack:
-            node = stack.pop()
+            node, shadow = stack.pop()
+            n_calls = len(scan.calls)
             t = node.type
             if t in _COMMENTS:
                 continue
@@ -731,7 +736,7 @@ class JavaExtractor(BaseExtractor):
                     self._declare(nm, scan, ctx)
                 for child in reversed(node.children):
                     if decl is None or child != decl:
-                        stack.append(child)
+                        stack.append((child, shadow))
                 continue
             elif t == "catch_formal_parameter":
                 self._catch_param(node, scan, ctx)
@@ -745,10 +750,18 @@ class JavaExtractor(BaseExtractor):
                 nm = node.child_by_field_name("name")
                 if nm is not None:
                     self._declare(nm, scan, ctx)
+                    scan.variables.append(VariableInfo(
+                        name=self._t(nm, ctx), type_hint=self._type_text(node.child_by_field_name("right"), ctx), scope="LOCAL",
+                        start_line=node.start_point.row + 1, end_line=node.end_point.row + 1, kind="PATTERN", defined_in=scan.owner))
             elif t in ("type_pattern", "record_pattern_component"):
+                ty = next((c for c in node.named_children if c.type != "identifier"), None)
                 for c in node.children:
                     if c.type == "identifier":
                         self._declare(c, scan, ctx)
+                        if ty is not None:
+                            scan.variables.append(VariableInfo(
+                                name=self._t(c, ctx), type_hint=self._type_text(ty, ctx), scope="LOCAL",
+                                start_line=node.start_point.row + 1, end_line=node.end_point.row + 1, kind="PATTERN", defined_in=scan.owner))
             elif t == "type_parameter":
                 first = next((c for c in node.children if c.type == "type_identifier"), None)
                 if first is not None:
@@ -770,8 +783,33 @@ class JavaExtractor(BaseExtractor):
                 if node.start_byte not in scan.skip and name != "var":
                     scan.loads.add(name)
 
+            if shadow and len(scan.calls) > n_calls:       # calls made here sit inside lambda(s) / anonymous class bodies
+                for c in scan.calls[n_calls:]:
+                    c.lambda_params = list(shadow)
+            child_shadow = shadow
+            if t == "lambda_expression":
+                child_shadow = shadow + tuple(n for n in self._lambda_names(node, ctx) if n not in shadow)
             for child in reversed(node.children):
-                stack.append(child)
+                if t in ("object_creation_expression", "enum_constant") and child.type == "class_body":
+                    stack.append((child, shadow + (ANONYMOUS,)))        # members of an anonymous class are not visible to us
+                else:
+                    stack.append((child, child_shadow))
+
+    def _lambda_names(self, node: Node, ctx: _Ctx) -> list[str]:
+        params = node.child_by_field_name("parameters")
+        if params is None:
+            return []
+        if params.type == "identifier":
+            return [self._t(params, ctx)]
+        out = []
+        for c in params.named_children:
+            if c.type == "identifier":
+                out.append(self._t(c, ctx))
+            elif c.type in ("formal_parameter", "spread_parameter"):
+                nm = c.child_by_field_name("name") or next((d.child_by_field_name("name") for d in c.named_children if d.type == "variable_declarator"), None)
+                if nm is not None:
+                    out.append(self._t(nm, ctx))
+        return out
 
     # ----------------------------------------------------------- bindings
 
@@ -870,7 +908,16 @@ class JavaExtractor(BaseExtractor):
             for c in params.named_children:
                 if c.type == "identifier":
                     self._declare(c, scan, ctx)
-        # formal_parameters: handled when the walker reaches each formal_parameter
+        elif params.type == "formal_parameters":                   # explicitly typed: `(Repo y) -> ...`
+            for c in params.named_children:
+                if c.type != "formal_parameter":
+                    continue
+                nm = c.child_by_field_name("name")
+                hint = self._type_text(c.child_by_field_name("type"), ctx)
+                if nm is not None and hint and hint != "var":
+                    scan.variables.append(VariableInfo(
+                        name=self._t(nm, ctx), type_hint=hint, scope="LOCAL", start_line=c.start_point.row + 1,
+                        end_line=c.end_point.row + 1, kind="LAMBDA_PARAM", defined_in=scan.owner))
 
     def _assignment(self, node: Node, scan: _Scan, ctx: _Ctx) -> None:
         left = node.child_by_field_name("left")
@@ -928,6 +975,12 @@ class JavaExtractor(BaseExtractor):
 
     # -------------------------------------------------------------- calls
 
+    def _arguments_text(self, args: Optional[Node], ctx: _Ctx) -> list[str]:
+        """Source text of each argument (capped), so a resolver can read literal and simple argument types."""
+        if args is None:
+            return []
+        return [self._cap(_WS.sub(" ", self._t(c, ctx)), 80) for c in args.named_children if c.type not in _COMMENTS][:12]
+
     def _arg_count(self, args: Optional[Node]) -> int:
         if args is None:
             return 0
@@ -949,6 +1002,7 @@ class JavaExtractor(BaseExtractor):
             callee_expr=self._cap(f"{receiver}.{called}" if receiver else called, 200),
             call_kind="ATTRIBUTE" if obj is not None else "NAME",
             arg_count=self._arg_count(node.child_by_field_name("arguments")),
+            arguments=self._arguments_text(node.child_by_field_name("arguments"), ctx),
             is_self_call=obj is not None and obj.type == "this",
             is_super_call=obj is not None and obj.type == "super",
         ))
@@ -979,6 +1033,7 @@ class JavaExtractor(BaseExtractor):
             callee_expr=self._cap(full, 200),
             call_kind="ATTRIBUTE" if receiver else "NAME",
             arg_count=self._arg_count(node.child_by_field_name("arguments")),
+            arguments=self._arguments_text(node.child_by_field_name("arguments"), ctx),
             is_constructor=True,
         ))
 
@@ -997,6 +1052,7 @@ class JavaExtractor(BaseExtractor):
             callee_expr=word,
             call_kind="NAME",
             arg_count=self._arg_count(node.child_by_field_name("arguments")),
+            arguments=self._arguments_text(node.child_by_field_name("arguments"), ctx),
             is_self_call=word == "this",
             is_super_call=word == "super",
         ))
@@ -1015,6 +1071,7 @@ class JavaExtractor(BaseExtractor):
             callee_expr=scan.type_name,
             call_kind="NAME",
             arg_count=self._arg_count(node.child_by_field_name("arguments")),
+            arguments=self._arguments_text(node.child_by_field_name("arguments"), ctx),
             is_constructor=True,
         ))
 

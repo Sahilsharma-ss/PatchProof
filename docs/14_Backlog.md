@@ -46,6 +46,15 @@ adjudicated ones, and re-score.
 * TypeScript type aliases, getter return types, generic bounds; object-literal methods;
 * `tsconfig` / `package.json` path maps and bundler aliases.
 
+## P3b. Java gaps (from doc 16)
+
+* members declared in anonymous class and enum-constant bodies are not stored, so any simple name or `this.x` call in such a body is withheld
+  (15% of gson's calls): store the body's member names, then resolve names they cannot shadow;
+* JDK return types and generic substitution (`Arrays.asList(...)` as an argument, `List<Foo>.get(0)`, self-typed builders);
+* package-level re-resolution is coarse (an edit re-resolves its whole package and its on-demand importers; adding or deleting a file re-resolves
+  everything): track the type names a file declares before and after an edit;
+* Lombok and other annotation-processor members; multi-module source roots.
+
 ## P4. Live data
 
 JavaScript repositories are resolved in Supabase; no TypeScript or Java repository is stored. A scan of one writes to the

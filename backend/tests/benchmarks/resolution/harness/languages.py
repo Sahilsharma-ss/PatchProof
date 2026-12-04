@@ -66,3 +66,8 @@ JAVASCRIPT = register_language(BenchmarkLanguage(
 TYPESCRIPT = register_language(BenchmarkLanguage(
     name="typescript", file_languages=("typescript",), extensions=(".ts", ".tsx", ".mts", ".cts"), comment_marker="//=>",
     parse=parser_manager_parse("typescript")))
+
+
+JAVA = register_language(BenchmarkLanguage(
+    name="java", file_languages=("java",), extensions=(".java",), comment_marker="//=>",
+    parse=parser_manager_parse("java")))

@@ -1,7 +1,7 @@
 """
 Resolution performance on a synthetic layered Python repository (not part of the test suite; run by hand):
 
-    DATABASE_URL_TEST=... DB_SSLMODE=disable DATABASE_URL=$DATABASE_URL_TEST python3 -m tests.perf.resolution_perf [files] [--js]
+    DATABASE_URL_TEST=... DB_SSLMODE=disable DATABASE_URL=$DATABASE_URL_TEST python3 -m tests.perf.resolution_perf [files] [--js|--java]
 
 Reports wall time and peak Python memory for: scan (parse + persist), full resolution, an unchanged incremental run,
 a leaf edit, and a hub edit (dirty-set size included). One machine, one local PostgreSQL: indicative, not a benchmark.
@@ -29,7 +29,33 @@ from database.models import File, FunctionCall, Import, Repository, Snapshot, Sy
 
 LAYERS = 6
 JS = "--js" in sys.argv
-LANG, EXT = ("javascript", "js") if JS else ("python", "py")
+JAVA = "--java" in sys.argv
+LANG, EXT = ("java", "java") if JAVA else ("javascript", "js") if JS else ("python", "py")
+EDIT = ("\nclass Added { }\n" if JAVA else "\nexport function added() { return 1; }\n" if JS else "\n\ndef added():\n    return 1\n")
+
+
+def generate_java(root: Path, n_files: int) -> dict[int, list[str]]:
+    """The same layered shape in Java: one package per layer, a class per file importing 3 classes of the layer below."""
+    per_layer = max(1, n_files // LAYERS)
+    names = {l: [f"l{l}/Svc{i}" for i in range(per_layer)] for l in range(LAYERS)}
+    for layer in range(LAYERS):
+        (root / f"l{layer}").mkdir(parents=True, exist_ok=True)
+        for i, path in enumerate(names[layer]):
+            below = [(layer - 1, (i + k) % per_layer) for k in range(3)] if layer else []
+            lines = [f"package l{layer};", ""] + [f"import l{bl}.Svc{bi};" for bl, bi in below]
+            lines += ["", f"public class Svc{i} {{", "  private int state;", ""]
+            for m in range(6):
+                lines.append(f"  public int method{m}(int x) {{")
+                lines.append(f"    int y = this.method{(m + 1) % 6}(x);" if m else "    int y = x;")
+                for _, bi in below:
+                    lines.append(f"    Svc{bi}.func{m % 3}(y);")
+                    lines.append(f"    new Svc{bi}().method{m}(y);")
+                lines += ["    return String.valueOf(y).length();", "  }"]
+            for f in range(3):
+                lines.append(f"  public static int func{f}(int x) {{ return new Svc{i}().method0(x); }}")
+            lines.append("}")
+            (root / f"{path}.java").write_text("\n".join(lines) + "\n")
+    return names
 
 
 def generate_js(root: Path, n_files: int) -> dict[int, list[str]]:
@@ -87,7 +113,7 @@ def main(n_files: int = 300) -> None:
     url = os.environ["DATABASE_URL_TEST"]
     engine = create_engine(url, connect_args={"sslmode": os.getenv("DB_SSLMODE", "require")})
     root = Path(tempfile.mkdtemp(prefix="resperf-"))
-    layers = (generate_js if JS else generate)(root, n_files)
+    layers = (generate_java if JAVA else generate_js if JS else generate)(root, n_files)
     with Session(engine) as db:
         n = int(uuid.uuid4().int % 10**9) * 1000
         repo = Repository(github_repo_id=n, repo_name="perf", full_name=f"perf/res-{n}", clone_url="https://example.invalid/x.git")
@@ -140,9 +166,9 @@ def main(n_files: int = 300) -> None:
             print(f"    parse {t_parse:.2f} s, persist {t_persist:.2f} s, resolve {time.perf_counter() - t:.2f} s")
             return out
 
-        out = timed("incremental, leaf edit (layer 5)", lambda: edit(layers[LAYERS - 1][0], ("\nexport function added() { return 1; }\n" if JS else "\n\ndef added():\n    return 1\n")))
+        out = timed("incremental, leaf edit (layer 5)", lambda: edit(layers[LAYERS - 1][0], EDIT))
         print(f"  dirty files: {out.resolvers[LANG].dirty_files} of {out.resolvers[LANG].files}")
-        out = timed("incremental, hub edit (layer 0)", lambda: edit(layers[0][0], ("\nexport function added() { return 1; }\n" if JS else "\n\ndef added():\n    return 1\n")))
+        out = timed("incremental, hub edit (layer 0)", lambda: edit(layers[0][0], EDIT))
         print(f"  dirty files: {out.resolvers[LANG].dirty_files} of {out.resolvers[LANG].files}")
         print(f"process peak RSS: {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6:.0f} MB")
         db.rollback()

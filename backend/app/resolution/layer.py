@@ -28,6 +28,8 @@ class FileFacts:
     is_test: bool = False
     exports: Optional[tuple[str, ...]] = None   # names the file declares as its public surface, None when absent
     extra: Mapping[str, Any] = _extra()
+    package: Optional[str] = None               # declared package / namespace (Java `package a.b;`), None when none
+    module: Optional[str] = None                # the extractor's module name for the file, when it has one
 
     @property
     def complete(self) -> bool:
@@ -185,7 +187,8 @@ class LayerView:
             exports = x.get("exports")
             return FileFacts(r["file_id"], r["file_path"], r.get("language") or default_language, r["parse_status"],
                              bool(r.get("is_test")),
-                             tuple(str(e) for e in exports) if isinstance(exports, list) else None, x)
+                             tuple(str(e) for e in exports) if isinstance(exports, list) else None, x,
+                             r.get("package_name"), r.get("module_name"))
 
         def symbol_facts(r):
             x = _x(r)
