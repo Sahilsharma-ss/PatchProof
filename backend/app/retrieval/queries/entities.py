@@ -7,6 +7,7 @@ import re
 from typing import Optional
 
 from sqlalchemy import and_, func, or_, select
+from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.orm import Session, aliased
 
 from database.models.entity_reference import EntityReference
@@ -74,7 +75,25 @@ def _entity_ref(row, evidence: bool = False):
     return fields
 
 
-def list_references(db: Session, scope: SnapshotScope, *, kind: Optional[str], status: Optional[str], reason: Optional[str], path: Optional[str],
+# ------------------------------------------------------------------------------ databases not yet migrated
+
+def _table_absent(exc: ProgrammingError) -> bool:
+    return getattr(getattr(exc, "orig", None), "sqlstate", None) == "42P01" and "entity_references" in str(exc)
+
+
+def _guarded(db: Session, fn, default):
+    """Run `fn` inside a savepoint; a database that has not applied migration 0007 (no entity_references table) answers `default`
+    instead of failing the whole request. Every other database error propagates. No extra query on the normal path."""
+    try:
+        with db.begin_nested():
+            return fn()
+    except ProgrammingError as exc:
+        if _table_absent(exc):
+            return default() if callable(default) else default
+        raise
+
+
+def _list_references(db: Session, scope: SnapshotScope, *, kind: Optional[str], status: Optional[str], reason: Optional[str], path: Optional[str],
                     source_symbol_id, target_symbol_id, limit: int, offset: int) -> tuple[list[EntityRef], PageInfo]:
     q, src, tgt = _query(scope)
     if kind is not None:
@@ -101,7 +120,19 @@ def list_references(db: Session, scope: SnapshotScope, *, kind: Optional[str], s
     return [EntityRef(**_entity_ref(r)) for r in rows], page
 
 
+def list_references(db: Session, scope: SnapshotScope, *, limit: int, offset: int, **kw):
+    return _guarded(db, lambda: _list_references(db, scope, limit=limit, offset=offset, **kw), lambda: make_page([], limit, offset))
+
+
+def _no_table():
+    raise NotFound("Entity references are not available in this database yet (migration 0007 is not applied).")
+
+
 def reference_evidence(db: Session, scope: SnapshotScope, ref_id) -> EntityRefEvidence:
+    return _guarded(db, lambda: _reference_evidence(db, scope, ref_id), _no_table)
+
+
+def _reference_evidence(db: Session, scope: SnapshotScope, ref_id) -> EntityRefEvidence:
     import uuid
     try:
         rid = uuid.UUID(str(ref_id))
@@ -157,10 +188,12 @@ def entity_detail(db: Session, scope: SnapshotScope, symbol_id) -> EntityDetail:
             kept[k] = v
             size += piece
         attrs = kept
-    out = dict(db.execute(select(EntityReference.resolution, func.count()).where(EntityReference.repo_id == scope.repo_id, EntityReference.source_symbol_id == sid)
-                          .group_by(EntityReference.resolution)).all())
-    inc = dict(db.execute(select(EntityReference.resolution, func.count()).where(EntityReference.repo_id == scope.repo_id, EntityReference.target_symbol_id == sid)
-                          .group_by(EntityReference.resolution)).all())
+    def _counts():
+        return (dict(db.execute(select(EntityReference.resolution, func.count()).where(EntityReference.repo_id == scope.repo_id, EntityReference.source_symbol_id == sid)
+                                .group_by(EntityReference.resolution)).all()),
+                dict(db.execute(select(EntityReference.resolution, func.count()).where(EntityReference.repo_id == scope.repo_id, EntityReference.target_symbol_id == sid)
+                                .group_by(EntityReference.resolution)).all()))
+    out, inc = _guarded(db, _counts, ({}, {}))
     children = db.scalar(select(func.count()).select_from(Symbol).where(Symbol.repo_id == scope.repo_id, Symbol.parent_symbol_id == sid)) or 0
     return EntityDetail(**_brief_fields(*row), attributes=attrs, attributes_truncated=truncated, signature=sym.signature, outgoing_by_status=out,
                         incoming_by_status=inc, children_count=children)
@@ -190,6 +223,12 @@ def _edges(db: Session, scope: SnapshotScope, sid, outgoing: bool) -> list[EdgeO
 
 def entity_relations(db: Session, scope: SnapshotScope, symbol_id) -> EntityRelations:
     sid = parse_symbol_id(symbol_id)
+    return _guarded(db, lambda: _entity_relations(db, scope, symbol_id), lambda: EntityRelations(
+        outgoing=[], incoming=[], edges_out=_edges(db, scope, sid, True), edges_in=_edges(db, scope, sid, False), outgoing_truncated=False, incoming_truncated=False))
+
+
+def _entity_relations(db: Session, scope: SnapshotScope, symbol_id) -> EntityRelations:
+    sid = parse_symbol_id(symbol_id)
     _symbol_row(db, scope, sid)
     q, _, _ = _query(scope)
     n = limits.ENTITY_RELATIONS_MAX
@@ -205,7 +244,11 @@ def entity_relations(db: Session, scope: SnapshotScope, symbol_id) -> EntityRela
 # ------------------------------------------------------------------------------ coverage
 
 def coverage_of_entity_references(db: Session, scope: SnapshotScope):
-    """EntityReferenceCoverage, or None when the snapshot has no entity references."""
+    """EntityReferenceCoverage, or None when the snapshot has no entity references (or the database has no such table yet)."""
+    return _guarded(db, lambda: _coverage_of_entity_references(db, scope), None)
+
+
+def _coverage_of_entity_references(db: Session, scope: SnapshotScope):
     from ..schemas import EntityReferenceCoverage
     rows = db.execute(
         select(EntityReference.ref_kind, EntityReference.resolution, EntityReference.reason_code, File.language, func.count())

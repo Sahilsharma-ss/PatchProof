@@ -115,3 +115,29 @@ def test_http_routes(client, real, repo):
     assert client.alice.get(f"/api/repositories/{repo.github_repo_id}/entity-references", params={"status": "MAYBE"}).status_code == 422
     assert client.bob.get(f"/api/repositories/{repo.github_repo_id}/entity-references").status_code == 404
     assert client.anon.get(f"/api/repositories/{repo.github_repo_id}/entity-references").status_code in (401, 403)
+
+
+def test_database_without_migration_0007_degrades_instead_of_failing(db, real, repo, monkeypatch):
+    """A database still at revision 0006 has no entity_references table: the summary, the list and the detail must answer
+    (empty / absent coverage), not fail with a server error. Regression: the dev database was at 0006 and the overview broke."""
+    sym_id = run(db, real, repo, lambda s: s.list_entity_references(kind="JS_DOM_ID", limit=50)).data[0].target.symbol.symbol_id
+    from database.models.entity_reference import EntityReference
+    engine = db.get_bind().engine
+    monkeypatch.setattr(EntityReference.__table__, "name", "entity_references_missing")      # the queries now address a table that does not exist
+    engine.clear_compiled_cache()                                                           # statements compiled earlier carry the real name
+    try:
+        _assert_degrades(db, real, repo, sym_id)
+    finally:
+        monkeypatch.undo()
+        engine.clear_compiled_cache()
+
+
+def _assert_degrades(db, real, repo, sym_id):
+    summary = run(db, real, repo, lambda s: s.get_repository_summary()).data
+    assert summary.resolution.entity_references is None and summary.resolution.calls is not None
+    assert run(db, real, repo, lambda s: s.list_entity_references(limit=10)).data == []
+    detail = run(db, real, repo, lambda s: s.get_entity(sym_id)).data
+    assert detail.outgoing_by_status == {} and detail.incoming_by_status == {}
+    assert run(db, real, repo, lambda s: s.get_entity_relations(sym_id)).data.outgoing == []
+    with pytest.raises(NotFound):
+        run(db, real, repo, lambda s: s.get_entity_reference_evidence(str(uuid.uuid4())))
