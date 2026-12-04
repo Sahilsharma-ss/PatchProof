@@ -1,6 +1,6 @@
 {
  "language": "typescript",
- "note": "Installed npm packages that ship TypeScript sources, read as source (declaration files removed), never executed, not committed. Proposed by the assistant from the project's installed packages; awaiting the project owner's approval (decision D10, TypeScript).",
+ "note": "Installed npm packages that ship TypeScript sources, read as source (declaration files removed), never executed, not committed. Proposed by the assistant from the project's installed packages; approved by the project owner on 2026-12-04 (decision D10, TypeScript).",
  "packages": [
   {"name": "zod", "version": "4.6.7", "license": "MIT", "path": "src/v4/core and src/v4/classic (tests excluded)"},
   {"name": "@tanstack/query-core", "version": "5.108.4", "license": "MIT", "path": "src/", "dir": "query-core"},

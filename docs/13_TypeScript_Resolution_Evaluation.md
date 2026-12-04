@@ -1,6 +1,6 @@
 # TypeScript resolution: Tier B evaluation
 
-Status: **provisional.** Small sample; the corpus was proposed by the assistant and awaits the project owner's approval (the
+Status: **provisional.** Small sample; the corpus was proposed by the assistant and approved by the project owner on 2026-12-04 (the
 TypeScript counterpart of D10); labels are from model agents, not people. Method as in `docs/09` and `docs/11`.
 
 ## 1. Method
@@ -66,4 +66,4 @@ Resolving the largest (zod, 4,654 sites) takes 0.16 s.
    JavaScript files (imports between the two report `module_not_found`).
 3. Type aliases, getter types, generic bounds, call-result types without annotations, spread objects and object-literal members
    are not followed (doc 12).
-4. Corpus awaiting approval. No live TypeScript data exists to scan.
+4. Corpus approved by the project owner on 2026-12-04. No live TypeScript data exists to scan.
