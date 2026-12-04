@@ -1,6 +1,6 @@
 # HTML, CSS and SQL repository intelligence (design, decisions, limits)
 
-Status: in progress. Phases H1, C1 are implemented and tested locally (sections 1-5); S1, S2, X1-X3, I1, F1, V1 follow and each adds
+Status: in progress. Phases H1, C1 (sections 1-5) and S1, S2 (section 6) are implemented and tested locally; X1-X3, I1, F1, V1 follow and each adds
 its section here. **Nothing in this document has been run against live data or Supabase.** Migration 0007 was applied to the local
 `patchproof_test` database only.
 
@@ -72,3 +72,41 @@ The absence of an edge is **not** a claim that a selector is unused.
 * The cascade is not computed; only definition competition is reported (section 3).
 * tree-sitter-html may accept markup a browser would parse differently (very broken documents); such files are stored PARTIAL with the error lines.
 * Inline script calls and imports are not extracted.
+
+## 6. SQL (phases S1, S2)
+
+**Parser choice (measured, not assumed).** `sqlglot` (MIT) parses standard, MySQL and PostgreSQL DDL/DML/views/indexes/functions/triggers and gives identifier offsets; it returns an
+opaque `Command` (or fails) for PostgreSQL policies, RLS `ALTER`, `CREATE SCHEMA/EXTENSION/DOMAIN`, plpgsql function bodies, `SET search_path`, `DO`, and for MySQL
+procedures, single-statement triggers, `RENAME TABLE`, `REPLACE INTO`, `LOCK TABLES`. Those are read from sqlglot's **tokens** by `opaque.py` (never regular expressions over raw
+text). `pglast` was rejected: **GPL-3.0-or-later** (this repository is MIT) and PostgreSQL only. `sqlparse` is a tokenizer without structure or dialects.
+
+**Dialects** (`extractors/sql/dialects.py`): `standard`, `mysql`, `postgres`, chosen by a `-- dialect:` directive, the extractor option, a path segment, or content features counted from tokens
+(a keyword inside a string or comment counts for nothing); the file records the choice and where it came from. Identifier folding is per dialect (PostgreSQL: unquoted to lower case, quoted exact;
+MySQL: case-insensitive, with the caveat that table names are server-dependent; standard: unquoted case-insensitive).
+
+**Extraction.** Statements are split with locations (`splitter.py`): quotes, comments, `$$ ... $$`, MySQL `DELIMITER` scripts and `BEGIN ... END` routine bodies. Entities: `SQL_DATABASE`,
+`SQL_SCHEMA`, `SQL_TABLE` (with `SQL_COLUMN`, `SQL_CONSTRAINT` primary/foreign/unique/check/exclude, `SQL_INDEX` children), `SQL_VIEW`, `SQL_MATERIALIZED_VIEW`, `SQL_FUNCTION`, `SQL_PROCEDURE`,
+`SQL_TRIGGER`, `SQL_SEQUENCE`, `SQL_ENUM`, `SQL_TYPE` (domains, composites), `SQL_POLICY`, and `SQL_STATEMENT` for queries, DML, ALTER (its **actions as data**: add/drop/rename column, change type,
+add/drop constraint or index, rename table, row level security), DROP, RENAME, TRUNCATE, COMMENT, GRANT, SET, transactions. Column facts: type, default, nullability, identity, serial, auto_increment, generated,
+position, comment. Queries get **scope analysis**: aliases, subqueries, CTEs (which shadow tables and are not table columns), select aliases, `excluded`, trigger `NEW`/`OLD`, routine variables and parameters.
+Each table and column is a reference **bound to its table** whenever the syntax decides it, otherwise listed with its candidate tables. Dynamic SQL (`EXECUTE`, `PREPARE`) is counted, never parsed. Large
+`INSERT`s are parsed up to their first row; at most 5000 data statements per file become entities. A statement that cannot be understood is an `unparsed` `SQL_STATEMENT` with the reason and the file is PARTIAL.
+
+**Migrations** are recognised by convention (Flyway `V<n>__`, `R__`, golang-migrate `.up/.down`, Prisma, `-- migrate:up/down` and `-- +goose` markers, numbered or timestamped files in a `migrations` directory) and
+get an order key; `.down.sql` files and the part of a file after a Down marker are never applied; statements of a rolled-back transaction have no effect.
+
+**Resolution** (`app/resolution/sql/`): `model.py` replays the schema history with per-object records (created, renamed, dropped), so a reference resolves against the state **at its own statement**
+(rename keeps identity; `object_renamed`, `object_dropped`, `column_renamed`, `column_dropped` are reported, not guessed away). Migrations form one group; every other file is a script group; a reference sees
+its own group at its position and the others' final state; an object provided by two groups is AMBIGUOUS, one provided by another script is INFERRED; dialects do not mix (the standard dialect is neutral).
+Schema qualification, `search_path` (default `public`), MySQL `USE`, and identifier case are modelled; `schema_not_in_search_path`, `search_path_assumed`, `multiple_schemas`, `identifier_case_mismatch` are explicit.
+Unqualified columns resolve only when the schema decides (one candidate table has it and every candidate is fully known); `LIKE`, `AS SELECT`, `INHERITS` and `SELECT *` views have columns that are known only when
+statically derivable (`columns_unknown` otherwise). Functions resolve by name and arity (defaults and `VARIADIC` considered), several accepting overloads are AMBIGUOUS, a function the repository does not define is EXTERNAL
+(built-in or extension). `SERIAL` columns own an implicit sequence (`t_id_seq`, INFERRED).
+
+**Tests.** `tests/unit/sql/` (63): splitter and dialect choice, entity facts for every construct above in both dialects, scopes and binding, and resolution including migration ordering (numeric, not textual), renames, drops,
+rollbacks, down migrations, search path, case rules, dialect separation, group ambiguity, overloads, views, policies, MySQL bodies. `tests/integration/test_sql_pipeline.py`: 20 random-edit seeds, incremental == full.
+
+**Limits.** The model replays DDL; it is not a database: procedural control flow is read statement by statement (no branch analysis), `EXECUTE` is opaque, `ALTER ... USING` expressions and generated column
+expressions are not analysed, partitions are recorded but not modelled per child, view output columns come from the select list (`SELECT *` over a known table is not expanded), CTE and derived-table columns are not reported,
+grants are recorded but not modelled, sequences owned by columns are not linked to `DROP COLUMN`, the migration order key is by path convention (a tool that orders differently, or a database whose applied set differs, is not
+known), and a monorepo with several independent schemas in one dialect is reported as ambiguous where they overlap.
