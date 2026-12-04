@@ -1,0 +1,1332 @@
+{
+ "flask#105": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/schema.sql:col password of user",
+  "note": ""
+ },
+ "flask#108": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/schema.sql:col id of post",
+  "note": ""
+ },
+ "flask#110": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/schema.sql:col username of user",
+  "note": ""
+ },
+ "flask#116": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/schema.sql:table post",
+  "note": ""
+ },
+ "flask#165": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/schema.sql:col username of user",
+  "note": "tests data.sql populates flaskr schema"
+ },
+ "flask#168": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/schema.sql:col id of user",
+  "note": ""
+ },
+ "flask#167": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/schema.sql:col author_id of post",
+  "note": ""
+ },
+ "flask#170": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/schema.sql:col id of user",
+  "note": ""
+ },
+ "flask#171": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/schema.sql:table user",
+  "note": ""
+ },
+ "flask#160": {
+  "links": true,
+  "target": "examples/javascript/js_example/templates/base.html:#result",
+  "note": ""
+ },
+ "flask#161": {
+  "links": true,
+  "target": "examples/javascript/js_example/templates/base.html:#result",
+  "note": ""
+ },
+ "flask#159": {
+  "links": true,
+  "target": "examples/javascript/js_example/templates/base.html:#calc",
+  "note": ""
+ },
+ "flask#157": {
+  "links": true,
+  "target": "examples/celery/src/task_app/templates/index.html:#add-result",
+  "note": ""
+ },
+ "flask#138": {
+  "links": true,
+  "target": "examples/celery/src/task_app/templates/index.html",
+  "note": "id used by getElementById in same file script"
+ },
+ "flask#141": {
+  "links": true,
+  "target": "examples/celery/src/task_app/templates/index.html",
+  "note": "id used by getElementById in same file script"
+ },
+ "flask#137": {
+  "links": true,
+  "target": "examples/celery/src/task_app/templates/index.html",
+  "note": "id used by getElementById in same file script"
+ },
+ "flask#145": {
+  "links": false,
+  "target": null,
+  "note": "implicit label, no for"
+ },
+ "flask#146": {
+  "links": false,
+  "target": null,
+  "note": "implicit label, no for"
+ },
+ "flask#147": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/templates/auth/register.html:#password",
+  "note": ""
+ },
+ "flask#153": {
+  "links": false,
+  "target": null,
+  "note": "external URL"
+ },
+ "flask#151": {
+  "links": false,
+  "target": null,
+  "note": "external URL"
+ },
+ "flask#118": {
+  "links": false,
+  "target": null,
+  "note": "external URL"
+ },
+ "flask#120": {
+  "links": true,
+  "target": "examples/javascript/js_example/views.py:function index",
+  "note": ""
+ },
+ "flask#125": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/blog.py:function create",
+  "note": ""
+ },
+ "flask#127": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/blog.py:function delete",
+  "note": ""
+ },
+ "spring-petclinic#71": {
+  "links": true,
+  "target": "src/main/resources/db/postgres/schema.sql:col specialty_id of vet_specialties",
+  "note": ""
+ },
+ "spring-petclinic#95": {
+  "links": true,
+  "target": "src/main/resources/db/postgres/schema.sql:table types",
+  "note": ""
+ },
+ "spring-petclinic#72": {
+  "links": true,
+  "target": "src/main/resources/db/postgres/schema.sql:col name of pets",
+  "note": ""
+ },
+ "spring-petclinic#69": {
+  "links": true,
+  "target": "src/main/resources/db/postgres/schema.sql:col type_id of pets",
+  "note": ""
+ },
+ "spring-petclinic#67": {
+  "links": true,
+  "target": "src/main/resources/db/postgres/schema.sql:col owner_id of pets",
+  "note": ""
+ },
+ "spring-petclinic#96": {
+  "links": true,
+  "target": "src/main/resources/db/postgres/schema.sql:table visits",
+  "note": ""
+ },
+ "spring-petclinic#68": {
+  "links": true,
+  "target": "src/main/resources/db/postgres/schema.sql:col id of owners",
+  "note": ""
+ },
+ "spring-petclinic#91": {
+  "links": true,
+  "target": "src/main/resources/db/postgres/schema.sql:table vet_specialties",
+  "note": ""
+ },
+ "spring-petclinic#86": {
+  "links": true,
+  "target": "src/main/resources/db/postgres/schema.sql:table specialties",
+  "note": ""
+ },
+ "spring-petclinic#89": {
+  "links": true,
+  "target": "src/main/resources/db/mysql/schema.sql:table owners",
+  "note": ""
+ },
+ "spring-petclinic#82": {
+  "links": true,
+  "target": "src/main/resources/db/mysql/schema.sql:col id of types",
+  "note": ""
+ },
+ "spring-petclinic#78": {
+  "links": true,
+  "target": "src/main/resources/db/mysql/schema.sql:col vet_id of vet_specialties",
+  "note": ""
+ },
+ "spring-petclinic#75": {
+  "links": true,
+  "target": "src/main/resources/db/mysql/schema.sql:col id of specialties",
+  "note": ""
+ },
+ "spring-petclinic#94": {
+  "links": true,
+  "target": "src/main/resources/db/mysql/schema.sql:table owners",
+  "note": ""
+ },
+ "spring-petclinic#84": {
+  "links": true,
+  "target": "src/main/resources/db/mysql/schema.sql:col id of vets",
+  "note": ""
+ },
+ "spring-petclinic#88": {
+  "links": true,
+  "target": "src/main/resources/db/mysql/schema.sql:table pets",
+  "note": ""
+ },
+ "spring-petclinic#98": {
+  "links": true,
+  "target": "src/main/resources/db/h2/schema.sql:table specialties",
+  "note": ""
+ },
+ "spring-petclinic#102": {
+  "links": true,
+  "target": "src/main/resources/db/h2/schema.sql:table visits",
+  "note": ""
+ },
+ "spring-petclinic#99": {
+  "links": true,
+  "target": "src/main/resources/db/h2/schema.sql:table pets",
+  "note": ""
+ },
+ "spring-petclinic#76": {
+  "links": true,
+  "target": "src/main/resources/db/h2/schema.sql:col last_name of owners",
+  "note": ""
+ },
+ "spring-petclinic#73": {
+  "links": true,
+  "target": "src/main/resources/db/h2/schema.sql:col id of pets",
+  "note": ""
+ },
+ "spring-petclinic#97": {
+  "links": true,
+  "target": "src/main/resources/db/h2/schema.sql:table vet_specialties",
+  "note": ""
+ },
+ "spring-petclinic#60": {
+  "links": false,
+  "target": null,
+  "note": "ambiguous: h2, mysql and postgres schema.sql all define it"
+ },
+ "spring-petclinic#62": {
+  "links": false,
+  "target": null,
+  "note": "ambiguous: h2, mysql and postgres schema.sql all define it"
+ },
+ "spring-petclinic#57": {
+  "links": false,
+  "target": null,
+  "note": "ambiguous: h2, mysql and postgres schema.sql all define it"
+ },
+ "spring-petclinic#59": {
+  "links": false,
+  "target": null,
+  "note": "ambiguous: h2, mysql and postgres schema.sql all define it"
+ },
+ "spring-petclinic#103": {
+  "links": false,
+  "target": null,
+  "note": "H2 builtin type, not defined in repo"
+ },
+ "spring-petclinic#104": {
+  "links": false,
+  "target": null,
+  "note": "H2 builtin type, not defined in repo"
+ },
+ "spring-petclinic#6": {
+  "links": true,
+  "target": "src/main/resources/static/resources/css/petclinic.css",
+  "note": ""
+ },
+ "spring-petclinic#9": {
+  "links": true,
+  "target": "src/main/resources/static/resources/css/petclinic.css",
+  "note": ""
+ },
+ "spring-petclinic#32": {
+  "links": true,
+  "target": "src/main/resources/static/resources/css/petclinic.css",
+  "note": ""
+ },
+ "spring-petclinic#0": {
+  "links": true,
+  "target": "src/main/resources/static/resources/css/petclinic.css",
+  "note": ""
+ },
+ "spring-petclinic#12": {
+  "links": true,
+  "target": "src/main/resources/static/resources/fonts/montserrat-webfont.eot",
+  "note": ""
+ },
+ "spring-petclinic#17": {
+  "links": true,
+  "target": "src/main/resources/static/resources/images/spring-logo-dataflow.png",
+  "note": ""
+ },
+ "spring-petclinic#22": {
+  "links": false,
+  "target": null,
+  "note": "inline data URI"
+ },
+ "spring-petclinic#21": {
+  "links": false,
+  "target": null,
+  "note": "inline data URI"
+ },
+ "spring-petclinic#19": {
+  "links": false,
+  "target": null,
+  "note": "inline data URI"
+ },
+ "spring-petclinic#23": {
+  "links": false,
+  "target": null,
+  "note": "inline data URI"
+ },
+ "spring-petclinic#50": {
+  "links": true,
+  "target": "src/main/resources/static/resources/images/pets.png",
+  "note": ""
+ },
+ "spring-petclinic#52": {
+  "links": true,
+  "target": "src/main/resources/templates/owners/ownerDetails.html:#error-message",
+  "note": ""
+ },
+ "spring-petclinic#47": {
+  "links": false,
+  "target": null,
+  "note": "no CSS/JS use of #vets in repo"
+ },
+ "todomvc-subset#182": {
+  "links": false,
+  "target": null,
+  "note": "system font family"
+ },
+ "todomvc-subset#183": {
+  "links": false,
+  "target": null,
+  "note": "system font family"
+ },
+ "todomvc-subset#193": {
+  "links": false,
+  "target": null,
+  "note": "target missing"
+ },
+ "todomvc-subset#224": {
+  "links": false,
+  "target": null,
+  "note": "target missing"
+ },
+ "todomvc-subset#212": {
+  "links": false,
+  "target": null,
+  "note": "external"
+ },
+ "todomvc-subset#210": {
+  "links": false,
+  "target": null,
+  "note": "external"
+ },
+ "todomvc-subset#248": {
+  "links": false,
+  "target": null,
+  "note": "no completed CSS rule in repo"
+ },
+ "todomvc-subset#243": {
+  "links": false,
+  "target": null,
+  "note": "node_modules not in repo"
+ },
+ "todomvc-subset#197": {
+  "links": false,
+  "target": null,
+  "note": "hash route, no element target"
+ },
+ "todomvc-subset#199": {
+  "links": false,
+  "target": null,
+  "note": "hash route, no element target"
+ },
+ "todomvc-subset#196": {
+  "links": false,
+  "target": null,
+  "note": "hash route, no element target"
+ },
+ "todomvc-subset#192": {
+  "links": false,
+  "target": null,
+  "note": "dist missing"
+ },
+ "todomvc-subset#263": {
+  "links": true,
+  "target": "examples/javascript-es6/src/app.css",
+  "note": ""
+ },
+ "todomvc-subset#249": {
+  "links": false,
+  "target": null,
+  "note": "dynamic"
+ },
+ "todomvc-subset#245": {
+  "links": false,
+  "target": null,
+  "note": "dynamic"
+ },
+ "todomvc-subset#219": {
+  "links": true,
+  "target": "examples/backbone/index.html:#toggle-all",
+  "note": ""
+ },
+ "todomvc-subset#206": {
+  "links": true,
+  "target": "examples/jquery/src/app.js",
+  "note": "sole use via $('#todo-list')"
+ },
+ "todomvc-subset#231": {
+  "links": false,
+  "target": null,
+  "note": "node_modules not in repo"
+ },
+ "todomvc-subset#240": {
+  "links": false,
+  "target": null,
+  "note": "target missing"
+ },
+ "todomvc-subset#262": {
+  "links": false,
+  "target": null,
+  "note": "dynamic selector param"
+ },
+ "todomvc-subset#252": {
+  "links": true,
+  "target": "examples/jquery/index.html:#main",
+  "note": ""
+ },
+ "todomvc-subset#203": {
+  "links": true,
+  "target": "examples/jquery/src/app.js",
+  "note": "sole use via $('#todo-template')"
+ },
+ "html5-boilerplate#178": {
+  "links": true,
+  "target": "src/icon.svg",
+  "note": ""
+ },
+ "todomvc-subset#250": {
+  "links": false,
+  "target": null,
+  "note": "local variable id, external twitter script"
+ },
+ "spring-petclinic#34": {
+  "links": true,
+  "target": "src/main/resources/static/resources/css/petclinic.css",
+  "note": ""
+ },
+ "todomvc-subset#209": {
+  "links": false,
+  "target": null,
+  "note": "external/missing/not a repo reference"
+ },
+ "html5-boilerplate#176": {
+  "links": true,
+  "target": "src/site.webmanifest",
+  "note": ""
+ },
+ "spring-petclinic#13": {
+  "links": true,
+  "target": "src/main/resources/static/resources/fonts/varela_round-webfont.ttf",
+  "note": ""
+ },
+ "spring-petclinic#29": {
+  "links": true,
+  "target": "src/main/resources/static/resources/css/petclinic.css",
+  "note": ""
+ },
+ "html5-boilerplate#180": {
+  "links": false,
+  "target": null,
+  "note": "src/css/style.css not in repo (built into dist)"
+ },
+ "spring-petclinic#8": {
+  "links": true,
+  "target": "src/main/resources/static/resources/css/petclinic.css",
+  "note": ""
+ },
+ "todomvc-subset#186": {
+  "links": false,
+  "target": null,
+  "note": "external/missing/not a repo reference"
+ },
+ "spring-petclinic#37": {
+  "links": false,
+  "target": null,
+  "note": "custom property not declared in repo"
+ },
+ "spring-petclinic#79": {
+  "links": true,
+  "target": "src/main/resources/db/h2/schema.sql:col id of vets",
+  "note": ""
+ },
+ "flask#154": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/static/style.css",
+  "note": ""
+ },
+ "spring-petclinic#42": {
+  "links": false,
+  "target": null,
+  "note": "custom property not declared in repo"
+ },
+ "todomvc-subset#258": {
+  "links": false,
+  "target": null,
+  "note": "dynamic/tag selector"
+ },
+ "todomvc-subset#184": {
+  "links": false,
+  "target": null,
+  "note": "external/missing/not a repo reference"
+ },
+ "todomvc-subset#194": {
+  "links": false,
+  "target": null,
+  "note": "external/missing/not a repo reference"
+ },
+ "flask#164": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/schema.sql:col password of user",
+  "note": ""
+ },
+ "spring-petclinic#58": {
+  "links": false,
+  "target": null,
+  "note": "ambiguous: h2/mysql/postgres schemas all define it"
+ },
+ "flask#162": {
+  "links": true,
+  "target": "examples/javascript/js_example/templates/base.html:#calc",
+  "note": ""
+ },
+ "todomvc-subset#217": {
+  "links": false,
+  "target": null,
+  "note": "external/missing/not a repo reference"
+ },
+ "spring-petclinic#2": {
+  "links": true,
+  "target": "src/main/resources/static/resources/css/petclinic.css",
+  "note": ""
+ },
+ "todomvc-subset#201": {
+  "links": false,
+  "target": null,
+  "note": "hash route, no element"
+ },
+ "spring-petclinic#92": {
+  "links": true,
+  "target": "src/main/resources/db/h2/schema.sql:table types",
+  "note": ""
+ },
+ "spring-petclinic#11": {
+  "links": true,
+  "target": "src/main/resources/static/resources/fonts/varela_round-webfont.eot",
+  "note": ""
+ },
+ "spring-petclinic#40": {
+  "links": false,
+  "target": null,
+  "note": "custom property not declared in repo"
+ },
+ "spring-petclinic#45": {
+  "links": true,
+  "target": "src/main/resources/templates/owners/ownerDetails.html",
+  "note": "id used by inline script"
+ },
+ "html5-boilerplate#175": {
+  "links": true,
+  "target": "src/icon.png",
+  "note": ""
+ },
+ "spring-petclinic#53": {
+  "links": true,
+  "target": "src/main/resources/templates/owners/ownerDetails.html:#success-message",
+  "note": ""
+ },
+ "todomvc-subset#264": {
+  "links": false,
+  "target": null,
+  "note": "external/missing/not a repo reference"
+ },
+ "flask#152": {
+  "links": false,
+  "target": null,
+  "note": "external/missing/not a repo reference"
+ },
+ "todomvc-subset#261": {
+  "links": false,
+  "target": null,
+  "note": "dynamic/tag selector"
+ },
+ "spring-petclinic#55": {
+  "links": false,
+  "target": null,
+  "note": "ambiguous: h2/mysql/postgres schemas all define it"
+ },
+ "todomvc-subset#218": {
+  "links": true,
+  "target": "index.html:#updated-expander",
+  "note": ""
+ },
+ "spring-petclinic#20": {
+  "links": false,
+  "target": null,
+  "note": "data URI"
+ },
+ "spring-petclinic#28": {
+  "links": true,
+  "target": "src/main/resources/static/resources/css/petclinic.css",
+  "note": ""
+ },
+ "todomvc-subset#215": {
+  "links": false,
+  "target": null,
+  "note": "external/missing/not a repo reference"
+ },
+ "spring-petclinic#85": {
+  "links": true,
+  "target": "src/main/resources/db/mysql/schema.sql:table vets",
+  "note": ""
+ },
+ "flask#126": {
+  "links": false,
+  "target": null,
+  "note": "inline handler, not a reference"
+ },
+ "spring-petclinic#41": {
+  "links": false,
+  "target": null,
+  "note": "custom property not declared in repo"
+ },
+ "flask#124": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/blog.py:function index",
+  "note": "endpoint index = blog.index"
+ },
+ "spring-petclinic#101": {
+  "links": true,
+  "target": "src/main/resources/db/postgres/schema.sql:table pets",
+  "note": ""
+ },
+ "spring-petclinic#24": {
+  "links": false,
+  "target": null,
+  "note": "data URI"
+ },
+ "spring-petclinic#56": {
+  "links": false,
+  "target": null,
+  "note": "ambiguous: h2/mysql/postgres schemas all define it"
+ },
+ "flask#119": {
+  "links": false,
+  "target": null,
+  "note": "external/missing/not a repo reference"
+ },
+ "todomvc-subset#227": {
+  "links": true,
+  "target": "examples/backbone/src/sync/backbone.sync.js",
+  "note": ""
+ },
+ "todomvc-subset#233": {
+  "links": false,
+  "target": null,
+  "note": "external/missing/not a repo reference"
+ },
+ "todomvc-subset#228": {
+  "links": true,
+  "target": "examples/javascript-es5/src/controller.js",
+  "note": ""
+ },
+ "spring-petclinic#93": {
+  "links": true,
+  "target": "src/main/resources/db/h2/schema.sql:table owners",
+  "note": ""
+ },
+ "todomvc-subset#254": {
+  "links": true,
+  "target": "examples/jquery/index.html:#footer",
+  "note": ""
+ },
+ "flask#148": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/templates/auth/register.html:#username",
+  "note": ""
+ },
+ "todomvc-subset#259": {
+  "links": false,
+  "target": null,
+  "note": "dynamic/tag selector"
+ },
+ "todomvc-subset#232": {
+  "links": false,
+  "target": null,
+  "note": "external/missing/not a repo reference"
+ },
+ "flask#144": {
+  "links": false,
+  "target": null,
+  "note": "label without for"
+ },
+ "flask#109": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/schema.sql:col id of post",
+  "note": ""
+ },
+ "todomvc-subset#229": {
+  "links": true,
+  "target": "examples/backbone/src/views/app-view.js",
+  "note": ""
+ },
+ "spring-petclinic#18": {
+  "links": true,
+  "target": "src/main/resources/static/resources/images/spring-logo-dataflow-mobile.png",
+  "note": ""
+ },
+ "spring-petclinic#80": {
+  "links": true,
+  "target": "src/main/resources/db/postgres/schema.sql:col id of vets",
+  "note": ""
+ },
+ "todomvc-subset#216": {
+  "links": false,
+  "target": null,
+  "note": "external/missing/not a repo reference"
+ },
+ "spring-petclinic#100": {
+  "links": true,
+  "target": "src/main/resources/db/postgres/schema.sql:table types",
+  "note": ""
+ },
+ "spring-petclinic#31": {
+  "links": true,
+  "target": "src/main/resources/static/resources/css/petclinic.css",
+  "note": ""
+ },
+ "flask#106": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/schema.sql:col username of user",
+  "note": ""
+ },
+ "todomvc-subset#241": {
+  "links": false,
+  "target": null,
+  "note": "external/missing/not a repo reference"
+ },
+ "flask#114": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/schema.sql:table user",
+  "note": ""
+ },
+ "flask#163": {
+  "links": true,
+  "target": "examples/javascript/js_example/templates/base.html:#result",
+  "note": ""
+ },
+ "flask#172": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/schema.sql:table user",
+  "note": ""
+ },
+ "todomvc-subset#225": {
+  "links": true,
+  "target": "examples/backbone/src/routers/router.js",
+  "note": ""
+ },
+ "flask#133": {
+  "links": false,
+  "target": null,
+  "note": "id used only by label, no css/script"
+ },
+ "todomvc-subset#255": {
+  "links": true,
+  "target": "examples/jquery/index.html:#toggle-all",
+  "note": ""
+ },
+ "todomvc-subset#246": {
+  "links": false,
+  "target": null,
+  "note": "external/missing/not a repo reference"
+ },
+ "flask#122": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/auth.py:function login",
+  "note": ""
+ },
+ "todomvc-subset#214": {
+  "links": false,
+  "target": null,
+  "note": "external/missing/not a repo reference"
+ },
+ "todomvc-subset#265": {
+  "links": false,
+  "target": null,
+  "note": "external/missing/not a repo reference"
+ },
+ "flask#173": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/schema.sql:table user",
+  "note": ""
+ },
+ "html5-boilerplate#177": {
+  "links": true,
+  "target": "src/favicon.ico",
+  "note": "root-relative; src copy"
+ },
+ "spring-petclinic#51": {
+  "links": false,
+  "target": null,
+  "note": "static prototype path does not exist; th:src resolves elsewhere"
+ },
+ "flask#131": {
+  "links": false,
+  "target": null,
+  "note": "id used only by label, no css/script"
+ },
+ "todomvc-subset#200": {
+  "links": false,
+  "target": null,
+  "note": "hash route, no element"
+ },
+ "todomvc-subset#187": {
+  "links": false,
+  "target": null,
+  "note": "external/missing/not a repo reference"
+ },
+ "flask#156": {
+  "links": true,
+  "target": "examples/celery/src/task_app/templates/index.html:#block-result",
+  "note": ""
+ },
+ "todomvc-subset#188": {
+  "links": false,
+  "target": null,
+  "note": "external/missing/not a repo reference"
+ },
+ "flask#113": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/schema.sql:table post",
+  "note": ""
+ },
+ "spring-petclinic#16": {
+  "links": true,
+  "target": "src/main/resources/static/resources/images/spring-logo-dataflow.png",
+  "note": ""
+ },
+ "todomvc-subset#234": {
+  "links": false,
+  "target": null,
+  "note": "external/missing/not a repo reference"
+ },
+ "todomvc-subset#181": {
+  "links": false,
+  "target": null,
+  "note": "external/missing/not a repo reference"
+ },
+ "flask#115": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/schema.sql:table user",
+  "note": ""
+ },
+ "flask#129": {
+  "links": true,
+  "target": "examples/celery/src/task_app/views.py:function block",
+  "note": ""
+ },
+ "spring-petclinic#25": {
+  "links": true,
+  "target": "src/main/resources/static/resources/css/petclinic.css",
+  "note": ""
+ },
+ "spring-petclinic#10": {
+  "links": true,
+  "target": "src/main/resources/static/resources/fonts/varela_round-webfont.eot",
+  "note": ""
+ },
+ "spring-petclinic#70": {
+  "links": true,
+  "target": "src/main/resources/db/postgres/schema.sql:col name of specialties",
+  "note": ""
+ },
+ "spring-petclinic#48": {
+  "links": false,
+  "target": null,
+  "note": "no CSS/JS use of id"
+ },
+ "spring-petclinic#63": {
+  "links": false,
+  "target": null,
+  "note": "ambiguous: table defined in h2, mysql and postgres schema.sql"
+ },
+ "spring-petclinic#61": {
+  "links": false,
+  "target": null,
+  "note": "ambiguous: table defined in h2, mysql and postgres schema.sql"
+ },
+ "spring-petclinic#64": {
+  "links": false,
+  "target": null,
+  "note": "ambiguous: table defined in h2, mysql and postgres schema.sql"
+ },
+ "spring-petclinic#65": {
+  "links": false,
+  "target": null,
+  "note": "ambiguous: table defined in h2, mysql and postgres schema.sql"
+ },
+ "spring-petclinic#54": {
+  "links": false,
+  "target": null,
+  "note": "ambiguous: column in three dialect schemas"
+ },
+ "spring-petclinic#27": {
+  "links": true,
+  "target": "src/main/resources/static/resources/css/petclinic.css",
+  "note": "custom property declared in this file"
+ },
+ "spring-petclinic#30": {
+  "links": true,
+  "target": "src/main/resources/static/resources/css/petclinic.css",
+  "note": "custom property declared in this file"
+ },
+ "spring-petclinic#36": {
+  "links": true,
+  "target": "src/main/resources/static/resources/css/petclinic.css",
+  "note": "custom property declared in this file"
+ },
+ "spring-petclinic#35": {
+  "links": true,
+  "target": "src/main/resources/static/resources/css/petclinic.css",
+  "note": "custom property declared in this file"
+ },
+ "spring-petclinic#26": {
+  "links": true,
+  "target": "src/main/resources/static/resources/css/petclinic.css",
+  "note": "custom property declared in this file"
+ },
+ "spring-petclinic#33": {
+  "links": true,
+  "target": "src/main/resources/static/resources/css/petclinic.css",
+  "note": "custom property declared in this file"
+ },
+ "spring-petclinic#38": {
+  "links": false,
+  "target": null,
+  "note": "not declared anywhere"
+ },
+ "spring-petclinic#39": {
+  "links": false,
+  "target": null,
+  "note": "not declared anywhere (fallback used)"
+ },
+ "spring-petclinic#1": {
+  "links": true,
+  "target": "src/main/resources/static/resources/css/petclinic.css",
+  "note": ""
+ },
+ "spring-petclinic#4": {
+  "links": false,
+  "target": null,
+  "note": "no @keyframes spinner"
+ },
+ "spring-petclinic#3": {
+  "links": false,
+  "target": null,
+  "note": "dynamic var name"
+ },
+ "spring-petclinic#44": {
+  "links": false,
+  "target": null,
+  "note": "only referenced via data-bs-target attribute, no CSS/script"
+ },
+ "spring-petclinic#46": {
+  "links": false,
+  "target": null,
+  "note": "no CSS/JS use"
+ },
+ "spring-petclinic#43": {
+  "links": true,
+  "target": "src/main/resources/templates/owners/ownerDetails.html",
+  "note": "inline script getElementById"
+ },
+ "spring-petclinic#49": {
+  "links": true,
+  "target": "src/main/resources/static/resources/images/pets.png",
+  "note": ""
+ },
+ "spring-petclinic#15": {
+  "links": true,
+  "target": "src/main/resources/static/resources/fonts/montserrat-webfont.ttf",
+  "note": ""
+ },
+ "spring-petclinic#14": {
+  "links": true,
+  "target": "src/main/resources/static/resources/fonts/montserrat-webfont.woff",
+  "note": ""
+ },
+ "spring-petclinic#7": {
+  "links": true,
+  "target": "src/main/resources/static/resources/css/petclinic.css",
+  "note": "@font-face montserratregular"
+ },
+ "spring-petclinic#5": {
+  "links": true,
+  "target": "src/main/resources/static/resources/css/petclinic.css",
+  "note": "@font-face montserratregular"
+ },
+ "spring-petclinic#90": {
+  "links": true,
+  "target": "src/main/resources/db/postgres/schema.sql:table owners",
+  "note": ""
+ },
+ "spring-petclinic#87": {
+  "links": true,
+  "target": "src/main/resources/db/postgres/schema.sql:table pets",
+  "note": ""
+ },
+ "spring-petclinic#83": {
+  "links": true,
+  "target": "src/main/resources/db/mysql/schema.sql:col id of pets",
+  "note": ""
+ },
+ "spring-petclinic#81": {
+  "links": true,
+  "target": "src/main/resources/db/h2/schema.sql:col id of specialties",
+  "note": ""
+ },
+ "spring-petclinic#74": {
+  "links": true,
+  "target": "src/main/resources/db/postgres/schema.sql:col name of types",
+  "note": ""
+ },
+ "spring-petclinic#77": {
+  "links": true,
+  "target": "src/main/resources/db/mysql/schema.sql:col id of pets",
+  "note": ""
+ },
+ "spring-petclinic#66": {
+  "links": true,
+  "target": "src/main/resources/db/postgres/schema.sql:col visit_date of visits",
+  "note": ""
+ },
+ "flask#143": {
+  "links": false,
+  "target": null,
+  "note": "label without for; not a reference"
+ },
+ "flask#123": {
+  "links": true,
+  "target": "examples/javascript/js_example/views.py",
+  "note": "endpoint index"
+ },
+ "flask#121": {
+  "links": true,
+  "target": "examples/javascript/js_example/views.py",
+  "note": "endpoint index"
+ },
+ "flask#135": {
+  "links": false,
+  "target": null,
+  "note": "ambiguous: used by xhr, fetch, jquery templates"
+ },
+ "flask#142": {
+  "links": false,
+  "target": null,
+  "note": "form accessed via document.forms name, not id; no CSS"
+ },
+ "flask#139": {
+  "links": false,
+  "target": null,
+  "note": "same"
+ },
+ "flask#140": {
+  "links": false,
+  "target": null,
+  "note": "same"
+ },
+ "flask#158": {
+  "links": true,
+  "target": "examples/javascript/js_example/templates/base.html:#calc",
+  "note": ""
+ },
+ "flask#155": {
+  "links": true,
+  "target": "examples/celery/src/task_app/templates/index.html:#process-result",
+  "note": ""
+ },
+ "flask#130": {
+  "links": true,
+  "target": "examples/celery/src/task_app/views.py",
+  "note": "tasks.add view"
+ },
+ "flask#128": {
+  "links": true,
+  "target": "examples/celery/src/task_app/views.py",
+  "note": "tasks.process view"
+ },
+ "flask#136": {
+  "links": false,
+  "target": null,
+  "note": "no CSS/JS use"
+ },
+ "flask#132": {
+  "links": false,
+  "target": null,
+  "note": "no CSS/JS use"
+ },
+ "flask#134": {
+  "links": false,
+  "target": null,
+  "note": "ambiguous: CSS and several scripts"
+ },
+ "flask#149": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/templates/auth/login.html:#password",
+  "note": ""
+ },
+ "flask#150": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/templates/blog/create.html:#body",
+  "note": ""
+ },
+ "flask#174": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/schema.sql:table post",
+  "note": ""
+ },
+ "flask#169": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/schema.sql:col id of post",
+  "note": ""
+ },
+ "flask#166": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/schema.sql:col username of user",
+  "note": ""
+ },
+ "flask#112": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/schema.sql:table user",
+  "note": ""
+ },
+ "flask#111": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/schema.sql:table post",
+  "note": ""
+ },
+ "flask#107": {
+  "links": true,
+  "target": "examples/tutorial/flaskr/schema.sql:col author_id of post",
+  "note": ""
+ },
+ "flask#117": {
+  "links": false,
+  "target": null,
+  "note": "external URL"
+ },
+ "todomvc-subset#260": {
+  "links": false,
+  "target": null,
+  "note": "variable selector, not static"
+ },
+ "todomvc-subset#190": {
+  "links": false,
+  "target": null,
+  "note": "target directory not in repo subset"
+ },
+ "todomvc-subset#195": {
+  "links": false,
+  "target": null,
+  "note": "target directory not in repo subset"
+ },
+ "todomvc-subset#191": {
+  "links": false,
+  "target": null,
+  "note": "target directory not in repo subset"
+ },
+ "todomvc-subset#222": {
+  "links": false,
+  "target": null,
+  "note": "es5 has no #toggle-all element"
+ },
+ "todomvc-subset#221": {
+  "links": false,
+  "target": null,
+  "note": "es6 has no #toggle-all element"
+ },
+ "todomvc-subset#226": {
+  "links": true,
+  "target": "examples/javascript-es5/src/view.js",
+  "note": ""
+ },
+ "todomvc-subset#230": {
+  "links": true,
+  "target": "examples/javascript-es5/src/helpers.js",
+  "note": ""
+ },
+ "todomvc-subset#220": {
+  "links": true,
+  "target": "examples/jquery/index.html:#toggle-all",
+  "note": ""
+ },
+ "todomvc-subset#247": {
+  "links": false,
+  "target": null,
+  "note": "only .editing rule is in lit example; node_modules css absent"
+ },
+ "todomvc-subset#244": {
+  "links": false,
+  "target": null,
+  "note": "only .editing rule is in lit example; node_modules css absent"
+ },
+ "todomvc-subset#237": {
+  "links": true,
+  "target": "examples/jquery/src/app.css",
+  "note": ""
+ },
+ "todomvc-subset#236": {
+  "links": false,
+  "target": null,
+  "note": "external or file missing from repo / no static use"
+ },
+ "todomvc-subset#235": {
+  "links": false,
+  "target": null,
+  "note": "external or file missing from repo / no static use"
+ },
+ "todomvc-subset#223": {
+  "links": false,
+  "target": null,
+  "note": "external or file missing from repo / no static use"
+ },
+ "todomvc-subset#239": {
+  "links": false,
+  "target": null,
+  "note": "external or file missing from repo / no static use"
+ },
+ "todomvc-subset#238": {
+  "links": false,
+  "target": null,
+  "note": "external or file missing from repo / no static use"
+ },
+ "todomvc-subset#242": {
+  "links": false,
+  "target": null,
+  "note": "external or file missing from repo / no static use"
+ },
+ "todomvc-subset#208": {
+  "links": false,
+  "target": null,
+  "note": "external or file missing from repo / no static use"
+ },
+ "todomvc-subset#189": {
+  "links": false,
+  "target": null,
+  "note": "external or file missing from repo / no static use"
+ },
+ "todomvc-subset#213": {
+  "links": false,
+  "target": null,
+  "note": "external or file missing from repo / no static use"
+ },
+ "todomvc-subset#211": {
+  "links": false,
+  "target": null,
+  "note": "external or file missing from repo / no static use"
+ },
+ "todomvc-subset#185": {
+  "links": false,
+  "target": null,
+  "note": "external or file missing from repo / no static use"
+ },
+ "todomvc-subset#205": {
+  "links": false,
+  "target": null,
+  "note": "external or file missing from repo / no static use"
+ },
+ "todomvc-subset#207": {
+  "links": false,
+  "target": null,
+  "note": "no id-based CSS/JS use (scripts use class)"
+ },
+ "todomvc-subset#202": {
+  "links": false,
+  "target": null,
+  "note": "ambiguous: CSS rule and script use"
+ },
+ "todomvc-subset#198": {
+  "links": false,
+  "target": null,
+  "note": "router fragment, not an element id"
+ },
+ "todomvc-subset#251": {
+  "links": true,
+  "target": "examples/jquery/index.html:#new-todo",
+  "note": ""
+ },
+ "todomvc-subset#256": {
+  "links": true,
+  "target": "examples/jquery/index.html:#toggle-all",
+  "note": ""
+ },
+ "todomvc-subset#257": {
+  "links": false,
+  "target": null,
+  "note": "tag selector li, no single target"
+ },
+ "todomvc-subset#204": {
+  "links": true,
+  "target": "examples/backbone/src/views/app-view.js",
+  "note": ""
+ },
+ "todomvc-subset#253": {
+  "links": false,
+  "target": null,
+  "note": "class selector; no single rule in repo"
+ },
+ "html5-boilerplate#179": {
+  "links": true,
+  "target": "src/js/app.js",
+  "note": ""
+ }
+}

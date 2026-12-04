@@ -158,3 +158,10 @@ pushed out of it. Four existing guardrail tests were updated on purpose: the rou
 
 Frontend: a file tab **Cross-language references** (for html, css, sql, javascript, typescript, python, java files) with status filters and per-reference evidence on demand; an **Entity facts** card on the symbol page for every HTML / CSS / SQL / JSX entity with language-aware facts (an element's tag, id, classes, attributes;
 a selector's specificity and parts; a column's type, nullability, default, constraints; a policy; a query), relations on demand; a coverage card on the project overview. The existing `ReferenceBadge` / `StatusPill` vocabulary is reused: a reference is shown as resolved only when the backend says so, every other state shows its reason in words, a dynamic value is flagged.
+
+## 10. Evaluation and final regression (phase V1)
+
+Evaluation, mutation results, performance numbers and their limits are in docs/18. Tier B on real repositories found one real defect
+(infinite loop on inline scripts with nested symbols, fixed with a regression test) and a list of open gaps (docs/14, P2).
+Final regression, 2026-12-04: backend 1321 passed, 0 failed (full suite, local PostgreSQL); frontend lint clean, 78 vitest tests pass,
+production build succeeds.

@@ -1,0 +1,2396 @@
+[
+ {
+  "id": "flask#105",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/auth.py",
+  "line": 67,
+  "kind": "EMBEDDED_SQL_COLUMN",
+  "name": "password",
+  "source": "\"INSERT INTO user (username, password) VALUES (?, ?)\","
+ },
+ {
+  "id": "spring-petclinic#71",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/postgres/data.sql",
+  "line": 15,
+  "kind": "SQL_COLUMN_REF",
+  "name": "specialty_id",
+  "source": "INSERT INTO vet_specialties VALUES (4, 2) ON CONFLICT (vet_id, specialty_id) DO NOTHING;"
+ },
+ {
+  "id": "flask#160",
+  "repo": "flask",
+  "file": "examples/javascript/js_example/templates/fetch.html",
+  "line": 26,
+  "kind": "JS_DOM_ID",
+  "name": "result",
+  "source": "var span = document.getElementById('result');"
+ },
+ {
+  "id": "spring-petclinic#60",
+  "repo": "spring-petclinic",
+  "file": "src/main/java/org/springframework/samples/petclinic/owner/Pet.java",
+  "line": 45,
+  "kind": "ORM_TABLE_MAPPING",
+  "name": "pets",
+  "source": "@Table(name = \"pets\")"
+ },
+ {
+  "id": "todomvc-subset#182",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 68,
+  "kind": "CSS_FONT_FAMILY_USE",
+  "name": "Helvetica",
+  "source": "font-family: 'Helvetica Neue', Helvetica, Arial;"
+ },
+ {
+  "id": "todomvc-subset#193",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 198,
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "examples/angular-dart/web/",
+  "source": "<a class=\"applist-item\" href=\"examples/angular-dart/web/\" data-source=\"https://github.com/angular/angular.dart\" data-content=\"Dart firstly targets the development of modern and large scale browser-side web apps. It's an object oriented language with a C-style syntax. AngularDart is a port of Angular"
+ },
+ {
+  "id": "todomvc-subset#224",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 26,
+  "kind": "HTML_LINK_RESOURCE",
+  "name": "bower_components/paper-tabs/paper-tabs.html",
+  "source": "<link rel=\"import\" href=\"bower_components/paper-tabs/paper-tabs.html\">"
+ },
+ {
+  "id": "spring-petclinic#52",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/templates/owners/ownerDetails.html",
+  "line": 85,
+  "kind": "JS_DOM_ID",
+  "name": "error-message",
+  "source": "document.getElementById(\"error-message\")?.style.setProperty(\"display\", \"none\");"
+ },
+ {
+  "id": "spring-petclinic#47",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/templates/vets/vetList.html",
+  "line": 9,
+  "kind": "HTML_ID_DECL",
+  "name": "vets",
+  "source": "<table id=\"vets\" class=\"table table-striped\">"
+ },
+ {
+  "id": "spring-petclinic#89",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/mysql/schema.sql",
+  "line": 45,
+  "kind": "SQL_FOREIGN_KEY",
+  "name": "owners",
+  "source": "FOREIGN KEY (owner_id) REFERENCES owners(id),"
+ },
+ {
+  "id": "spring-petclinic#57",
+  "repo": "spring-petclinic",
+  "file": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java",
+  "line": 57,
+  "kind": "ORM_COLUMN_MAPPING",
+  "name": "city",
+  "source": "@Column"
+ },
+ {
+  "id": "spring-petclinic#98",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/h2/schema.sql",
+  "line": 21,
+  "kind": "SQL_TABLE_REF",
+  "name": "specialties",
+  "source": "CREATE INDEX specialties_name ON specialties (name);"
+ },
+ {
+  "id": "todomvc-subset#212",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 446,
+  "kind": "HTML_IMG_SRC",
+  "name": "https://avatars.githubusercontent.com/u/9906?v=4&s=80",
+  "source": "<a href=\"https://github.com/passy\"><img src=\"https://avatars.githubusercontent.com/u/9906?v=4&s=80\" width=\"40\" height=\"40\" alt=\"Pascal Hartig\">Pascal</a>"
+ },
+ {
+  "id": "todomvc-subset#248",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es6/src/view.js",
+  "line": 18,
+  "kind": "JS_CLASSLIST",
+  "name": "completed ? \"completed\" : \"\"",
+  "source": "listItem.className = completed ? \"completed\" : \"\";"
+ },
+ {
+  "id": "todomvc-subset#243",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es5/index.html",
+  "line": 9,
+  "kind": "HTML_STYLESHEET_LINK",
+  "name": "node_modules/todomvc-common/base.css",
+  "source": "<link rel=\"stylesheet\" href=\"node_modules/todomvc-common/base.css\" />"
+ },
+ {
+  "id": "flask#108",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/blog.py",
+  "line": 21,
+  "kind": "EMBEDDED_SQL_COLUMN",
+  "name": "id",
+  "source": "\"SELECT p.id, title, body, created, author_id, username\""
+ },
+ {
+  "id": "todomvc-subset#210",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 449,
+  "kind": "HTML_IMG_SRC",
+  "name": "https://avatars1.githubusercontent.com/u/6025224?v=3&s=80",
+  "source": "<a href=\"https://github.com/arthurvr\"><img src=\"https://avatars1.githubusercontent.com/u/6025224?v=3&s=80\" width=\"40\" height=\"40\" alt=\"Arthur Verschaeve\">Arthur</a>"
+ },
+ {
+  "id": "todomvc-subset#197",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es5/index.html",
+  "line": 35,
+  "kind": "HTML_FRAGMENT",
+  "name": "/completed",
+  "source": "<a href=\"#/completed\">Completed</a>"
+ },
+ {
+  "id": "spring-petclinic#50",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/templates/welcome.html",
+  "line": 10,
+  "kind": "HTML_IMG_SRC",
+  "name": "../static/resources/images/pets.png",
+  "source": "<img class=\"img-responsive\" src=\"../static/resources/images/pets.png\" th:src=\"@{/resources/images/pets.png}\" />"
+ },
+ {
+  "id": "spring-petclinic#95",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/postgres/data.sql",
+  "line": 20,
+  "kind": "SQL_TABLE_REF",
+  "name": "types",
+  "source": "INSERT INTO types (name) SELECT 'lizard' WHERE NOT EXISTS (SELECT * FROM types WHERE name='lizard');"
+ },
+ {
+  "id": "html5-boilerplate#178",
+  "repo": "html5-boilerplate",
+  "file": "src/index.html",
+  "line": 18,
+  "kind": "HTML_LINK_RESOURCE",
+  "name": "/icon.svg",
+  "source": "<link rel=\"icon\" href=\"/icon.svg\" type=\"image/svg+xml\">"
+ },
+ {
+  "id": "spring-petclinic#102",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/h2/schema.sql",
+  "line": 65,
+  "kind": "SQL_TABLE_REF",
+  "name": "visits",
+  "source": "CREATE INDEX visits_pet_id ON visits (pet_id);"
+ },
+ {
+  "id": "flask#161",
+  "repo": "flask",
+  "file": "examples/javascript/js_example/templates/xhr.html",
+  "line": 22,
+  "kind": "JS_DOM_ID",
+  "name": "result",
+  "source": "var span = document.getElementById('result');"
+ },
+ {
+  "id": "spring-petclinic#6",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 9429,
+  "kind": "CSS_FONT_FAMILY_USE",
+  "name": "varela_roundregular",
+  "source": "font-family: \"varela_roundregular\", sans-serif;"
+ },
+ {
+  "id": "spring-petclinic#72",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/postgres/schema.sql",
+  "line": 45,
+  "kind": "SQL_COLUMN_REF",
+  "name": "name",
+  "source": "CREATE UNIQUE INDEX IF NOT EXISTS unique_owner_pet_name ON pets (owner_id, LOWER(name));"
+ },
+ {
+  "id": "flask#110",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/auth.py",
+  "line": 93,
+  "kind": "EMBEDDED_SQL_COLUMN",
+  "name": "username",
+  "source": "\"SELECT * FROM user WHERE username = ?\", (username,)"
+ },
+ {
+  "id": "spring-petclinic#99",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/h2/schema.sql",
+  "line": 56,
+  "kind": "SQL_TABLE_REF",
+  "name": "pets",
+  "source": "CREATE INDEX pets_name ON pets (name);"
+ },
+ {
+  "id": "todomvc-subset#192",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 389,
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "examples/lit/dist/",
+  "source": "<li><a href=\"examples/lit/dist/\">Lit 3.3</a></li>"
+ },
+ {
+  "id": "spring-petclinic#59",
+  "repo": "spring-petclinic",
+  "file": "src/main/java/org/springframework/samples/petclinic/owner/Pet.java",
+  "line": 52,
+  "kind": "ORM_COLUMN_MAPPING",
+  "name": "type_id",
+  "source": "@ManyToOne"
+ },
+ {
+  "id": "flask#138",
+  "repo": "flask",
+  "file": "examples/celery/src/task_app/templates/index.html",
+  "line": 36,
+  "kind": "HTML_ID_DECL",
+  "name": "process-result",
+  "source": "<p id=process-result></p>"
+ },
+ {
+  "id": "flask#116",
+  "repo": "flask",
+  "file": "examples/tutorial/tests/test_blog.py",
+  "line": 53,
+  "kind": "EMBEDDED_SQL_TABLE",
+  "name": "post",
+  "source": "count = db.execute(\"SELECT COUNT(id) FROM post\").fetchone()[0]"
+ },
+ {
+  "id": "todomvc-subset#199",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es5/index.html",
+  "line": 32,
+  "kind": "HTML_FRAGMENT",
+  "name": "/active",
+  "source": "<a href=\"#/active\">Active</a>"
+ },
+ {
+  "id": "spring-petclinic#22",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 5018,
+  "kind": "CSS_URL",
+  "name": "data:image/svg+xml,%3csvg xmlns='http://www.w3.o",
+  "source": "background-image: url(\"data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23fff'%3e%3cpath d='M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708'/%3e%3c/svg%3e\") /*rtl:url(\"data:image/svg+xml,%3cs"
+ },
+ {
+  "id": "spring-petclinic#62",
+  "repo": "spring-petclinic",
+  "file": "src/main/java/org/springframework/samples/petclinic/owner/PetType.java",
+  "line": 27,
+  "kind": "ORM_TABLE_MAPPING",
+  "name": "types",
+  "source": "@Table(name = \"types\")"
+ },
+ {
+  "id": "todomvc-subset#196",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es5/index.html",
+  "line": 29,
+  "kind": "HTML_FRAGMENT",
+  "name": "/",
+  "source": "<a href=\"#/\" class=\"selected\">All</a>"
+ },
+ {
+  "id": "spring-petclinic#32",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 3526,
+  "kind": "CSS_VAR_USE",
+  "name": "--bs-border-width",
+  "source": "--bs-card-border-width: var(--bs-border-width);"
+ },
+ {
+  "id": "flask#145",
+  "repo": "flask",
+  "file": "examples/celery/src/task_app/templates/index.html",
+  "line": 15,
+  "kind": "HTML_LABEL_FOR",
+  "name": "",
+  "source": "<label>A <input type=number name=a value=4></label><br>"
+ },
+ {
+  "id": "flask#141",
+  "repo": "flask",
+  "file": "examples/celery/src/task_app/templates/index.html",
+  "line": 27,
+  "kind": "HTML_ID_DECL",
+  "name": "block-result",
+  "source": "<p id=block-result></p>"
+ },
+ {
+  "id": "flask#159",
+  "repo": "flask",
+  "file": "examples/javascript/js_example/templates/fetch.html",
+  "line": 30,
+  "kind": "JS_DOM_ID",
+  "name": "calc",
+  "source": "var form = document.getElementById('calc');"
+ },
+ {
+  "id": "flask#168",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/schema.sql",
+  "line": 8,
+  "kind": "SQL_CONSTRAINT_COLUMN",
+  "name": "id",
+  "source": "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+ },
+ {
+  "id": "flask#157",
+  "repo": "flask",
+  "file": "examples/celery/src/task_app/templates/index.html",
+  "line": 72,
+  "kind": "JS_DOM_ID",
+  "name": "add-result",
+  "source": "const el = document.getElementById(\"add-result\")"
+ },
+ {
+  "id": "flask#146",
+  "repo": "flask",
+  "file": "examples/celery/src/task_app/templates/index.html",
+  "line": 33,
+  "kind": "HTML_LABEL_FOR",
+  "name": "",
+  "source": "<label>Total <input type=number name=total value=\"10\"></label><br>"
+ },
+ {
+  "id": "spring-petclinic#82",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/mysql/schema.sql",
+  "line": 46,
+  "kind": "SQL_FK_COLUMN",
+  "name": "id",
+  "source": "FOREIGN KEY (type_id) REFERENCES types(id),"
+ },
+ {
+  "id": "spring-petclinic#12",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 9422,
+  "kind": "CSS_FONT_SRC",
+  "name": "../fonts/montserrat-webfont.eot?#iefix",
+  "source": "src: url(\"../fonts/montserrat-webfont.eot?#iefix\") format(\"embedded-opentype\"), url(\"../fonts/montserrat-webfont.woff\") format(\"woff\"), url(\"../fonts/montserrat-webfont.ttf\") format(\"truetype\"), url(\"../fonts/montserrat-webfont.svg#montserratregular\") format(\"svg\");"
+ },
+ {
+  "id": "todomvc-subset#263",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es6/src/app.js",
+  "line": 9,
+  "kind": "JS_STYLE_IMPORT",
+  "name": "./app.css",
+  "source": "import \"./app.css\";"
+ },
+ {
+  "id": "todomvc-subset#249",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es5/src/view.js",
+  "line": 66,
+  "kind": "JS_CLASSLIST",
+  "name": "`${listItem.className} editing`",
+  "source": "listItem.className = `${listItem.className} editing`;"
+ },
+ {
+  "id": "spring-petclinic#86",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/postgres/schema.sql",
+  "line": 16,
+  "kind": "SQL_FOREIGN_KEY",
+  "name": "specialties",
+  "source": "specialty_id INT NOT NULL REFERENCES specialties (id),"
+ },
+ {
+  "id": "flask#147",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/templates/auth/register.html",
+  "line": 11,
+  "kind": "HTML_LABEL_FOR",
+  "name": "password",
+  "source": "<label for=\"password\">Password</label>"
+ },
+ {
+  "id": "flask#153",
+  "repo": "flask",
+  "file": "examples/javascript/js_example/templates/base.html",
+  "line": 4,
+  "kind": "HTML_STYLESHEET_LINK",
+  "name": "https://unpkg.com/sakura.css@1.3.1/css/sakura.css",
+  "source": "<link rel=\"stylesheet\" href=\"https://unpkg.com/sakura.css@1.3.1/css/sakura.css\">"
+ },
+ {
+  "id": "todomvc-subset#219",
+  "repo": "todomvc-subset",
+  "file": "examples/backbone/index.html",
+  "line": 21,
+  "kind": "HTML_LABEL_FOR",
+  "name": "toggle-all",
+  "source": "<label for=\"toggle-all\">Mark all as complete</label>"
+ },
+ {
+  "id": "flask#151",
+  "repo": "flask",
+  "file": "examples/javascript/js_example/templates/jquery.html",
+  "line": 10,
+  "kind": "HTML_SCRIPT_SRC",
+  "name": "https://code.jquery.com/jquery-3.3.1.min.js",
+  "source": "<script src=\"https://code.jquery.com/jquery-3.3.1.min.js\"></script>"
+ },
+ {
+  "id": "spring-petclinic#78",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/mysql/schema.sql",
+  "line": 19,
+  "kind": "SQL_CONSTRAINT_COLUMN",
+  "name": "vet_id",
+  "source": "UNIQUE (vet_id,specialty_id)"
+ },
+ {
+  "id": "spring-petclinic#69",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/postgres/data.sql",
+  "line": 45,
+  "kind": "SQL_COLUMN_REF",
+  "name": "type_id",
+  "source": "INSERT INTO pets (name, birth_date, type_id, owner_id) SELECT 'Mulligan', '1997-02-24', 2, 8 WHERE NOT EXISTS (SELECT * FROM pets WHERE id=10);"
+ },
+ {
+  "id": "todomvc-subset#206",
+  "repo": "todomvc-subset",
+  "file": "examples/jquery/index.html",
+  "line": 24,
+  "kind": "HTML_ID_DECL",
+  "name": "todo-list",
+  "source": "<ul id=\"todo-list\" class=\"todo-list\"></ul>"
+ },
+ {
+  "id": "flask#137",
+  "repo": "flask",
+  "file": "examples/celery/src/task_app/templates/index.html",
+  "line": 19,
+  "kind": "HTML_ID_DECL",
+  "name": "add-result",
+  "source": "<p>Result: <span id=add-result></span></p>"
+ },
+ {
+  "id": "spring-petclinic#17",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 9475,
+  "kind": "CSS_URL",
+  "name": "../images/spring-logo-dataflow.png",
+  "source": "background: url(\"../images/spring-logo-dataflow.png\") -1px -48px no-repeat;"
+ },
+ {
+  "id": "todomvc-subset#245",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es6/src/view.js",
+  "line": 30,
+  "kind": "JS_CLASSLIST",
+  "name": "`${listItem.className} editing`",
+  "source": "listItem.className = `${listItem.className} editing`;"
+ },
+ {
+  "id": "spring-petclinic#75",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/mysql/schema.sql",
+  "line": 9,
+  "kind": "SQL_CONSTRAINT_COLUMN",
+  "name": "id",
+  "source": "id INT(4) UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,"
+ },
+ {
+  "id": "spring-petclinic#21",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 1938,
+  "kind": "CSS_URL",
+  "name": "data:image/svg+xml,%3csvg xmlns='http://www.w3.o",
+  "source": "--bs-form-switch-bg: url(\"data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23fff'/%3e%3c/svg%3e\"); }"
+ },
+ {
+  "id": "spring-petclinic#0",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 5571,
+  "kind": "CSS_ANIMATION_NAME",
+  "name": "placeholder-glow",
+  "source": "animation: placeholder-glow 2s ease-in-out infinite; }"
+ },
+ {
+  "id": "spring-petclinic#94",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/mysql/data.sql",
+  "line": 27,
+  "kind": "SQL_TABLE_REF",
+  "name": "owners",
+  "source": "INSERT IGNORE INTO owners VALUES (3, 'Eduardo', 'Rodriquez', '2693 Commerce St.', 'McFarland', '6085558763');"
+ },
+ {
+  "id": "todomvc-subset#231",
+  "repo": "todomvc-subset",
+  "file": "examples/jquery/index.html",
+  "line": 64,
+  "kind": "HTML_SCRIPT_SRC",
+  "name": "node_modules/handlebars/dist/handlebars.min.js",
+  "source": "<script src=\"node_modules/handlebars/dist/handlebars.min.js\"></script>"
+ },
+ {
+  "id": "flask#120",
+  "repo": "flask",
+  "file": "examples/javascript/js_example/templates/base.html",
+  "line": 19,
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "{{ url_for('index', js='xhr') }}",
+  "source": "<a href=\"{{ url_for('index', js='xhr') }}\">XHR</a>"
+ },
+ {
+  "id": "spring-petclinic#67",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/postgres/data.sql",
+  "line": 37,
+  "kind": "SQL_COLUMN_REF",
+  "name": "owner_id",
+  "source": "INSERT INTO pets (name, birth_date, type_id, owner_id) SELECT 'Basil', '2002-08-06', 6, 2 WHERE NOT EXISTS (SELECT * FROM pets WHERE id=2);"
+ },
+ {
+  "id": "spring-petclinic#96",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/postgres/data.sql",
+  "line": 51,
+  "kind": "SQL_TABLE_REF",
+  "name": "visits",
+  "source": "INSERT INTO visits (pet_id, visit_date, description) SELECT 8, '2011-03-04', 'rabies shot' WHERE NOT EXISTS (SELECT * FROM visits WHERE id=2);"
+ },
+ {
+  "id": "todomvc-subset#183",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 68,
+  "kind": "CSS_FONT_FAMILY_USE",
+  "name": "Helvetica Neue",
+  "source": "font-family: 'Helvetica Neue', Helvetica, Arial;"
+ },
+ {
+  "id": "todomvc-subset#240",
+  "repo": "todomvc-subset",
+  "file": "learn.html",
+  "line": 10,
+  "kind": "HTML_STYLESHEET_LINK",
+  "name": "site-assets/main.css",
+  "source": "<link rel=\"stylesheet\" href=\"site-assets/main.css\">"
+ },
+ {
+  "id": "spring-petclinic#84",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/mysql/schema.sql",
+  "line": 17,
+  "kind": "SQL_FK_COLUMN",
+  "name": "id",
+  "source": "FOREIGN KEY (vet_id) REFERENCES vets(id),"
+ },
+ {
+  "id": "spring-petclinic#76",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/h2/schema.sql",
+  "line": 44,
+  "kind": "SQL_CONSTRAINT_COLUMN",
+  "name": "last_name",
+  "source": "CREATE INDEX owners_last_name ON owners (last_name);"
+ },
+ {
+  "id": "spring-petclinic#103",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/h2/schema.sql",
+  "line": 46,
+  "kind": "SQL_TYPE_REF",
+  "name": "VARCHAR_IGNORECASE",
+  "source": "CREATE TABLE pets ("
+ },
+ {
+  "id": "todomvc-subset#262",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es6/src/helpers.js",
+  "line": 5,
+  "kind": "JS_DOM_QUERY",
+  "name": "selector",
+  "source": "return (scope || document).querySelector(selector);"
+ },
+ {
+  "id": "spring-petclinic#9",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 9442,
+  "kind": "CSS_FONT_FAMILY_USE",
+  "name": "montserratregular",
+  "source": "font-family: \"montserratregular\", sans-serif; }"
+ },
+ {
+  "id": "flask#125",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/templates/blog/index.html",
+  "line": 6,
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "{{ url_for('blog.create') }}",
+  "source": "<a class=\"action\" href=\"{{ url_for('blog.create') }}\">New</a>"
+ },
+ {
+  "id": "spring-petclinic#88",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/mysql/schema.sql",
+  "line": 55,
+  "kind": "SQL_FOREIGN_KEY",
+  "name": "pets",
+  "source": "FOREIGN KEY (pet_id) REFERENCES pets(id)"
+ },
+ {
+  "id": "flask#171",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/schema.sql",
+  "line": 19,
+  "kind": "SQL_FOREIGN_KEY",
+  "name": "user",
+  "source": "FOREIGN KEY (author_id) REFERENCES user (id)"
+ },
+ {
+  "id": "flask#165",
+  "repo": "flask",
+  "file": "examples/tutorial/tests/data.sql",
+  "line": 1,
+  "kind": "SQL_COLUMN_REF",
+  "name": "username",
+  "source": "INSERT INTO user (username, password)"
+ },
+ {
+  "id": "todomvc-subset#203",
+  "repo": "todomvc-subset",
+  "file": "examples/jquery/index.html",
+  "line": 34,
+  "kind": "HTML_ID_DECL",
+  "name": "todo-template",
+  "source": "<script id=\"todo-template\" type=\"text/x-handlebars-template\">"
+ },
+ {
+  "id": "flask#127",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/templates/blog/update.html",
+  "line": 16,
+  "kind": "HTML_FORM_ACTION",
+  "name": "{{ url_for('blog.delete', id=post['id']) }}",
+  "source": "<form action=\"{{ url_for('blog.delete', id=post['id']) }}\" method=\"post\">"
+ },
+ {
+  "id": "flask#167",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/schema.sql",
+  "line": 19,
+  "kind": "SQL_CONSTRAINT_COLUMN",
+  "name": "author_id",
+  "source": "FOREIGN KEY (author_id) REFERENCES user (id)"
+ },
+ {
+  "id": "spring-petclinic#73",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/h2/schema.sql",
+  "line": 47,
+  "kind": "SQL_CONSTRAINT_COLUMN",
+  "name": "id",
+  "source": "id         INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,"
+ },
+ {
+  "id": "spring-petclinic#97",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/h2/schema.sql",
+  "line": 27,
+  "kind": "SQL_TABLE_REF",
+  "name": "vet_specialties",
+  "source": "ALTER TABLE vet_specialties ADD CONSTRAINT fk_vet_specialties_vets FOREIGN KEY (vet_id) REFERENCES vets (id);"
+ },
+ {
+  "id": "spring-petclinic#68",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/postgres/data.sql",
+  "line": 29,
+  "kind": "SQL_COLUMN_REF",
+  "name": "id",
+  "source": "INSERT INTO owners (first_name, last_name, address, city, telephone) SELECT 'Peter', 'McTavish', '2387 S. Fair Way', 'Madison', '6085552765' WHERE NOT EXISTS (SELECT * FROM owners WHERE id=5);"
+ },
+ {
+  "id": "spring-petclinic#19",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 3784,
+  "kind": "CSS_URL",
+  "name": "data:image/svg+xml,%3csvg xmlns='http://www.w3.o",
+  "source": "--bs-accordion-btn-icon: url(\"data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%236ea8fe'%3e%3cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708'/%3e%3c/svg%3e\");"
+ },
+ {
+  "id": "flask#118",
+  "repo": "flask",
+  "file": "examples/javascript/js_example/templates/xhr.html",
+  "line": 4,
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "https://developer.mozilla.org/en-US/docs/Web/API/XMLHttpRequest",
+  "source": "<a href=\"https://developer.mozilla.org/en-US/docs/Web/API/XMLHttpRequest\"><code>XMLHttpRequest</code></a>"
+ },
+ {
+  "id": "spring-petclinic#91",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/postgres/data.sql",
+  "line": 16,
+  "kind": "SQL_TABLE_REF",
+  "name": "vet_specialties",
+  "source": "INSERT INTO vet_specialties VALUES (5, 1) ON CONFLICT (vet_id, specialty_id) DO NOTHING;"
+ },
+ {
+  "id": "todomvc-subset#252",
+  "repo": "todomvc-subset",
+  "file": "examples/jquery/src/app.js",
+  "line": 67,
+  "kind": "JS_DOM_QUERY",
+  "name": "#main",
+  "source": "$('#main').toggle(todos.length > 0);"
+ },
+ {
+  "id": "flask#170",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/schema.sql",
+  "line": 19,
+  "kind": "SQL_FK_COLUMN",
+  "name": "id",
+  "source": "FOREIGN KEY (author_id) REFERENCES user (id)"
+ },
+ {
+  "id": "spring-petclinic#104",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/h2/schema.sql",
+  "line": 36,
+  "kind": "SQL_TYPE_REF",
+  "name": "VARCHAR_IGNORECASE",
+  "source": "CREATE TABLE owners ("
+ },
+ {
+  "id": "spring-petclinic#23",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 1857,
+  "kind": "CSS_URL",
+  "name": "data:image/svg+xml,%3csvg xmlns='http://www.w3.o",
+  "source": "--bs-form-select-bg-img: url(\"data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23dee2e6' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e\"); }"
+ },
+ {
+  "id": "todomvc-subset#250",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 460,
+  "kind": "JS_DOM_ID",
+  "name": "id",
+  "source": "<script>!function(d,s,id){var js,fjs=d.getElementsByTagName(s)[0];if(!d.getElementById(id)){js=d.createElement(s);js.id=id;js.async=true;js.src=\"//platform.twitter.com/widgets.js\";fjs.parentNode.insertBefore(js,fjs);}}(document,\"script\",\"twitter-wjs\");</script>"
+ },
+ {
+  "id": "spring-petclinic#34",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 3147,
+  "kind": "CSS_VAR_USE",
+  "name": "--bs-nav-underline-link-active-color",
+  "source": "color: var(--bs-nav-underline-link-active-color);"
+ },
+ {
+  "id": "todomvc-subset#209",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 448,
+  "kind": "HTML_IMG_SRC",
+  "name": "https://avatars.githubusercontent.com/u/1098110?v=4&s=80",
+  "source": "<a href=\"https://github.com/colineberhardt\"><img src=\"https://avatars.githubusercontent.com/u/1098110?v=4&s=80\" width=\"40\" height=\"40\" alt=\"Colin Eberhardt\">Colin</a>"
+ },
+ {
+  "id": "html5-boilerplate#176",
+  "repo": "html5-boilerplate",
+  "file": "src/index.html",
+  "line": 21,
+  "kind": "HTML_LINK_RESOURCE",
+  "name": "site.webmanifest",
+  "source": "<link rel=\"manifest\" href=\"site.webmanifest\">"
+ },
+ {
+  "id": "spring-petclinic#13",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 9415,
+  "kind": "CSS_FONT_SRC",
+  "name": "../fonts/varela_round-webfont.ttf",
+  "source": "src: url(\"../fonts/varela_round-webfont.eot?#iefix\") format(\"embedded-opentype\"), url(\"../fonts/varela_round-webfont.woff\") format(\"woff\"), url(\"../fonts/varela_round-webfont.ttf\") format(\"truetype\"), url(\"../fonts/varela_round-webfont.svg#varela_roundregular\") format(\"svg\");"
+ },
+ {
+  "id": "spring-petclinic#29",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 2386,
+  "kind": "CSS_VAR_USE",
+  "name": "--bs-btn-disabled-bg",
+  "source": "background-color: var(--bs-btn-disabled-bg);"
+ },
+ {
+  "id": "html5-boilerplate#180",
+  "repo": "html5-boilerplate",
+  "file": "src/index.html",
+  "line": 8,
+  "kind": "HTML_STYLESHEET_LINK",
+  "name": "css/style.css",
+  "source": "<link rel=\"stylesheet\" href=\"css/style.css\">"
+ },
+ {
+  "id": "spring-petclinic#8",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 9452,
+  "kind": "CSS_FONT_FAMILY_USE",
+  "name": "montserratregular",
+  "source": "font-family: \"montserratregular\", sans-serif; }"
+ },
+ {
+  "id": "todomvc-subset#186",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 415,
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "https://github.com/tastejs/todomvc/wiki",
+  "source": "<p>If so, feel free to fork the repo, read our <a href=\"https://github.com/tastejs/todomvc/wiki\">contribution guidelines</a>, and submit a pull request &mdash; we'll be happy to review it for inclusion.</p>"
+ },
+ {
+  "id": "spring-petclinic#37",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 5692,
+  "kind": "CSS_VAR_USE",
+  "name": "--bs-focus-ring-y",
+  "source": "box-shadow: var(--bs-focus-ring-x, 0) var(--bs-focus-ring-y, 0) var(--bs-focus-ring-blur, 0) var(--bs-focus-ring-width) var(--bs-focus-ring-color); }"
+ },
+ {
+  "id": "spring-petclinic#79",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/h2/schema.sql",
+  "line": 27,
+  "kind": "SQL_FK_COLUMN",
+  "name": "id",
+  "source": "ALTER TABLE vet_specialties ADD CONSTRAINT fk_vet_specialties_vets FOREIGN KEY (vet_id) REFERENCES vets (id);"
+ },
+ {
+  "id": "flask#154",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/templates/base.html",
+  "line": 3,
+  "kind": "HTML_STYLESHEET_LINK",
+  "name": "{{ url_for('static', filename='style.css') }}",
+  "source": "<link rel=\"stylesheet\" href=\"{{ url_for('static', filename='style.css') }}\">"
+ },
+ {
+  "id": "spring-petclinic#42",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 5692,
+  "kind": "CSS_VAR_USE",
+  "name": "--bs-focus-ring-x",
+  "source": "box-shadow: var(--bs-focus-ring-x, 0) var(--bs-focus-ring-y, 0) var(--bs-focus-ring-blur, 0) var(--bs-focus-ring-width) var(--bs-focus-ring-color); }"
+ },
+ {
+  "id": "todomvc-subset#258",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es5/src/helpers.js",
+  "line": 10,
+  "kind": "JS_DOM_QUERY",
+  "name": "selector",
+  "source": "return (scope || document).querySelectorAll(selector);"
+ },
+ {
+  "id": "todomvc-subset#184",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 438,
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "https://webkit.org/blog/15131/speedometer-3-0-the-best-way-yet-to-measure-browser-performance/",
+  "source": "<p>TodoMVC has also become foundational to how the web platform itself is measured. Since <strong>Speedometer 1.0</strong>, the cross-browser benchmark every major browser engine uses to optimize UI performance has been built around TodoMVC implementations. Each generation of Speedometer has expande"
+ },
+ {
+  "id": "todomvc-subset#194",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 115,
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "examples/angular/dist/browser/",
+  "source": "<a class=\"applist-item\" href=\"examples/angular/dist/browser/\" data-source=\"https://angular.dev\" data-content=\"Angular is a web framework that empowers developers to build fast, reliable applications.\">"
+ },
+ {
+  "id": "flask#164",
+  "repo": "flask",
+  "file": "examples/tutorial/tests/data.sql",
+  "line": 1,
+  "kind": "SQL_COLUMN_REF",
+  "name": "password",
+  "source": "INSERT INTO user (username, password)"
+ },
+ {
+  "id": "spring-petclinic#58",
+  "repo": "spring-petclinic",
+  "file": "src/main/java/org/springframework/samples/petclinic/owner/Pet.java",
+  "line": 48,
+  "kind": "ORM_COLUMN_MAPPING",
+  "name": "birthDate",
+  "source": "@Column"
+ },
+ {
+  "id": "flask#162",
+  "repo": "flask",
+  "file": "examples/javascript/js_example/templates/jquery.html",
+  "line": 25,
+  "kind": "JS_DOM_QUERY",
+  "name": "#calc",
+  "source": "$('#calc').on('submit', addSubmit);"
+ },
+ {
+  "id": "todomvc-subset#217",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 370,
+  "kind": "HTML_IMG_SRC",
+  "name": "site-assets/screenshot.png",
+  "source": "<img class=\"screenshot\" src=\"site-assets/screenshot.png\" width=\"558\" height=\"246\" alt=\"Todo app screenshot\">"
+ },
+ {
+  "id": "spring-petclinic#2",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 5582,
+  "kind": "CSS_ANIMATION_NAME",
+  "name": "placeholder-wave",
+  "source": "animation: placeholder-wave 2s linear infinite; }"
+ },
+ {
+  "id": "todomvc-subset#201",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es6/src/index.html",
+  "line": 26,
+  "kind": "HTML_FRAGMENT",
+  "name": "/",
+  "source": "<a href=\"#/\" class=\"selected\">All</a>"
+ },
+ {
+  "id": "spring-petclinic#92",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/h2/data.sql",
+  "line": 21,
+  "kind": "SQL_TABLE_REF",
+  "name": "types",
+  "source": "INSERT INTO types VALUES (default, 'snake');"
+ },
+ {
+  "id": "spring-petclinic#11",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 9415,
+  "kind": "CSS_FONT_SRC",
+  "name": "../fonts/varela_round-webfont.eot?#iefix",
+  "source": "src: url(\"../fonts/varela_round-webfont.eot?#iefix\") format(\"embedded-opentype\"), url(\"../fonts/varela_round-webfont.woff\") format(\"woff\"), url(\"../fonts/varela_round-webfont.ttf\") format(\"truetype\"), url(\"../fonts/varela_round-webfont.svg#varela_roundregular\") format(\"svg\");"
+ },
+ {
+  "id": "spring-petclinic#40",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 3800,
+  "kind": "CSS_VAR_USE",
+  "name": "--bs-breadcrumb-font-size",
+  "source": "font-size: var(--bs-breadcrumb-font-size);"
+ },
+ {
+  "id": "spring-petclinic#45",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/templates/owners/ownerDetails.html",
+  "line": 9,
+  "kind": "HTML_ID_DECL",
+  "name": "success-message",
+  "source": "<div th:if=\"${message}\" class=\"alert alert-success\" id=\"success-message\">"
+ },
+ {
+  "id": "html5-boilerplate#175",
+  "repo": "html5-boilerplate",
+  "file": "src/index.html",
+  "line": 19,
+  "kind": "HTML_LINK_RESOURCE",
+  "name": "icon.png",
+  "source": "<link rel=\"apple-touch-icon\" href=\"icon.png\">"
+ },
+ {
+  "id": "spring-petclinic#53",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/templates/owners/ownerDetails.html",
+  "line": 84,
+  "kind": "JS_DOM_ID",
+  "name": "success-message",
+  "source": "document.getElementById(\"success-message\")?.style.setProperty(\"display\", \"none\");"
+ },
+ {
+  "id": "todomvc-subset#264",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es6/src/app.js",
+  "line": 8,
+  "kind": "JS_STYLE_IMPORT",
+  "name": "todomvc-common/base.css",
+  "source": "import \"todomvc-common/base.css\";"
+ },
+ {
+  "id": "flask#152",
+  "repo": "flask",
+  "file": "examples/javascript/js_example/templates/base.html",
+  "line": 3,
+  "kind": "HTML_STYLESHEET_LINK",
+  "name": "https://unpkg.com/normalize.css@8.0.1/normalize.css",
+  "source": "<link rel=\"stylesheet\" href=\"https://unpkg.com/normalize.css@8.0.1/normalize.css\">"
+ },
+ {
+  "id": "todomvc-subset#261",
+  "repo": "todomvc-subset",
+  "file": "examples/jquery/src/app.js",
+  "line": 123,
+  "kind": "JS_DOM_QUERY",
+  "name": "li",
+  "source": "var id = $(el).closest('li').data('id');"
+ },
+ {
+  "id": "spring-petclinic#55",
+  "repo": "spring-petclinic",
+  "file": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java",
+  "line": 62,
+  "kind": "ORM_COLUMN_MAPPING",
+  "name": "telephone",
+  "source": "@Column"
+ },
+ {
+  "id": "todomvc-subset#218",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 381,
+  "kind": "HTML_LABEL_FOR",
+  "name": "updated-expander",
+  "source": "<label class=\"link\" for=\"updated-expander\">Examples \u25bc</label>"
+ },
+ {
+  "id": "spring-petclinic#20",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 1908,
+  "kind": "CSS_URL",
+  "name": "data:image/svg+xml,%3csvg xmlns='http://www.w3.o",
+  "source": "--bs-form-check-bg-image: url(\"data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='2' fill='%23fff'/%3e%3c/svg%3e\"); }"
+ },
+ {
+  "id": "spring-petclinic#28",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 7151,
+  "kind": "CSS_VAR_USE",
+  "name": "--bs-warning-bg-subtle",
+  "source": "background-color: var(--bs-warning-bg-subtle) !important; }"
+ },
+ {
+  "id": "todomvc-subset#215",
+  "repo": "todomvc-subset",
+  "file": "learn.html",
+  "line": 26,
+  "kind": "HTML_IMG_SRC",
+  "name": "site-assets/logo.svg",
+  "source": "<img class=\"logo\" src=\"site-assets/logo.svg\" width=\"400\" alt=\"TodoMVC\" style=\"margin-top: 0;\">"
+ },
+ {
+  "id": "spring-petclinic#85",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/mysql/schema.sql",
+  "line": 17,
+  "kind": "SQL_FOREIGN_KEY",
+  "name": "vets",
+  "source": "FOREIGN KEY (vet_id) REFERENCES vets(id),"
+ },
+ {
+  "id": "flask#126",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/templates/blog/update.html",
+  "line": 17,
+  "kind": "HTML_EVENT_HANDLER",
+  "name": "return confirm('Are you sure?');",
+  "source": "<input class=\"danger\" type=\"submit\" value=\"Delete\" onclick=\"return confirm('Are you sure?');\">"
+ },
+ {
+  "id": "spring-petclinic#41",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 5692,
+  "kind": "CSS_VAR_USE",
+  "name": "--bs-focus-ring-blur",
+  "source": "box-shadow: var(--bs-focus-ring-x, 0) var(--bs-focus-ring-y, 0) var(--bs-focus-ring-blur, 0) var(--bs-focus-ring-width) var(--bs-focus-ring-color); }"
+ },
+ {
+  "id": "flask#124",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/templates/base.html",
+  "line": 5,
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "{{ url_for('index') }}",
+  "source": "<h1><a href=\"{{ url_for('index') }}\">Flaskr</a></h1>"
+ },
+ {
+  "id": "spring-petclinic#101",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/postgres/schema.sql",
+  "line": 44,
+  "kind": "SQL_TABLE_REF",
+  "name": "pets",
+  "source": "CREATE INDEX IF NOT EXISTS idx_pets_owner_id ON pets (owner_id);"
+ },
+ {
+  "id": "spring-petclinic#24",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 2294,
+  "kind": "CSS_URL",
+  "name": "data:image/svg+xml,%3csvg xmlns='http://www.w3.o",
+  "source": "--bs-form-select-bg-icon: url(\"data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' width='12' height='12' fill='none' stroke='%23dc3545'%3e%3ccircle cx='6' cy='6' r='4.5'/%3e%3cpath stroke-linejoin='round' d='M5.8 3.6h.4L6 6.5z'/%3e%3ccircle cx='6' cy='8.2' r='.6' fill='"
+ },
+ {
+  "id": "spring-petclinic#56",
+  "repo": "spring-petclinic",
+  "file": "src/main/java/org/springframework/samples/petclinic/owner/Pet.java",
+  "line": 56,
+  "kind": "ORM_COLUMN_MAPPING",
+  "name": "pet_id",
+  "source": "@OneToMany(cascade = CascadeType.ALL, fetch = FetchType.EAGER)"
+ },
+ {
+  "id": "flask#119",
+  "repo": "flask",
+  "file": "examples/javascript/js_example/templates/fetch.html",
+  "line": 4,
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "https://developer.mozilla.org/en-US/docs/Web/API/WindowOrWorkerGlobalScope/fetch",
+  "source": "<a href=\"https://developer.mozilla.org/en-US/docs/Web/API/WindowOrWorkerGlobalScope/fetch\"><code>fetch</code></a>"
+ },
+ {
+  "id": "todomvc-subset#227",
+  "repo": "todomvc-subset",
+  "file": "examples/backbone/index.html",
+  "line": 61,
+  "kind": "HTML_SCRIPT_SRC",
+  "name": "src/sync/backbone.sync.js",
+  "source": "<script src=\"src/sync/backbone.sync.js\"></script>"
+ },
+ {
+  "id": "todomvc-subset#233",
+  "repo": "todomvc-subset",
+  "file": "examples/lit/index.html",
+  "line": 53,
+  "kind": "HTML_SCRIPT_SRC",
+  "name": "./base.js",
+  "source": "<script src=\"./base.js\"></script>"
+ },
+ {
+  "id": "todomvc-subset#228",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es5/index.html",
+  "line": 54,
+  "kind": "HTML_SCRIPT_SRC",
+  "name": "src/controller.js",
+  "source": "<script src=\"src/controller.js\"></script>"
+ },
+ {
+  "id": "spring-petclinic#93",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/h2/data.sql",
+  "line": 28,
+  "kind": "SQL_TABLE_REF",
+  "name": "owners",
+  "source": "INSERT INTO owners VALUES (default, 'Harold', 'Davis', '563 Friendly St.', 'Windsor', '6085553198');"
+ },
+ {
+  "id": "todomvc-subset#254",
+  "repo": "todomvc-subset",
+  "file": "examples/jquery/src/app.js",
+  "line": 83,
+  "kind": "JS_DOM_QUERY",
+  "name": "#footer",
+  "source": "$('#footer').toggle(todoCount > 0).html(template);"
+ },
+ {
+  "id": "flask#148",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/templates/auth/register.html",
+  "line": 9,
+  "kind": "HTML_LABEL_FOR",
+  "name": "username",
+  "source": "<label for=\"username\">Username</label>"
+ },
+ {
+  "id": "todomvc-subset#259",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es6/src/helpers.js",
+  "line": 9,
+  "kind": "JS_DOM_QUERY",
+  "name": "selector",
+  "source": "return (scope || document).querySelectorAll(selector);"
+ },
+ {
+  "id": "todomvc-subset#232",
+  "repo": "todomvc-subset",
+  "file": "examples/jquery/index.html",
+  "line": 62,
+  "kind": "HTML_SCRIPT_SRC",
+  "name": "node_modules/todomvc-common/base.js",
+  "source": "<script src=\"node_modules/todomvc-common/base.js\"></script>"
+ },
+ {
+  "id": "flask#144",
+  "repo": "flask",
+  "file": "examples/javascript/js_example/templates/base.html",
+  "line": 27,
+  "kind": "HTML_LABEL_FOR",
+  "name": "",
+  "source": "<label>a <input name=\"a\"></label>"
+ },
+ {
+  "id": "flask#109",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/blog.py",
+  "line": 43,
+  "kind": "EMBEDDED_SQL_COLUMN",
+  "name": "id",
+  "source": "\"SELECT p.id, title, body, created, author_id, username\""
+ },
+ {
+  "id": "todomvc-subset#229",
+  "repo": "todomvc-subset",
+  "file": "examples/backbone/index.html",
+  "line": 65,
+  "kind": "HTML_SCRIPT_SRC",
+  "name": "src/views/app-view.js",
+  "source": "<script src=\"src/views/app-view.js\"></script>"
+ },
+ {
+  "id": "spring-petclinic#18",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 9527,
+  "kind": "CSS_URL",
+  "name": "../images/spring-logo-dataflow-mobile.png",
+  "source": "background: url(\"../images/spring-logo-dataflow-mobile.png\") 0 center no-repeat; }"
+ },
+ {
+  "id": "spring-petclinic#80",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/postgres/schema.sql",
+  "line": 15,
+  "kind": "SQL_FK_COLUMN",
+  "name": "id",
+  "source": "vet_id       INT NOT NULL REFERENCES vets (id),"
+ },
+ {
+  "id": "todomvc-subset#216",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 32,
+  "kind": "HTML_IMG_SRC",
+  "name": "site-assets/logo.svg",
+  "source": "<img class=\"logo\" src=\"site-assets/logo.svg\" width=\"500\" height=\"86\" alt=\"TodoMVC\">"
+ },
+ {
+  "id": "spring-petclinic#100",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/postgres/schema.sql",
+  "line": 24,
+  "kind": "SQL_TABLE_REF",
+  "name": "types",
+  "source": "CREATE INDEX IF NOT EXISTS idx_types_name ON types (name);"
+ },
+ {
+  "id": "spring-petclinic#31",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 4764,
+  "kind": "CSS_VAR_USE",
+  "name": "--bs-tooltip-arrow-width",
+  "source": "border-width: calc(var(--bs-tooltip-arrow-width) * .5) 0 calc(var(--bs-tooltip-arrow-width) * .5) var(--bs-tooltip-arrow-height);"
+ },
+ {
+  "id": "flask#106",
+  "repo": "flask",
+  "file": "examples/tutorial/tests/test_auth.py",
+  "line": 19,
+  "kind": "EMBEDDED_SQL_COLUMN",
+  "name": "username",
+  "source": "get_db().execute(\"SELECT * FROM user WHERE username = 'a'\").fetchone()"
+ },
+ {
+  "id": "todomvc-subset#241",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 23,
+  "kind": "HTML_STYLESHEET_LINK",
+  "name": "bower_components/bootstrap/dist/css/bootstrap.min.css",
+  "source": "<link rel=\"stylesheet\" href=\"bower_components/bootstrap/dist/css/bootstrap.min.css\">"
+ },
+ {
+  "id": "flask#114",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/blog.py",
+  "line": 21,
+  "kind": "EMBEDDED_SQL_TABLE",
+  "name": "user",
+  "source": "\"SELECT p.id, title, body, created, author_id, username\""
+ },
+ {
+  "id": "flask#163",
+  "repo": "flask",
+  "file": "examples/javascript/js_example/templates/jquery.html",
+  "line": 22,
+  "kind": "JS_DOM_QUERY",
+  "name": "#result",
+  "source": "$('#result').text(data.result);"
+ },
+ {
+  "id": "flask#172",
+  "repo": "flask",
+  "file": "examples/tutorial/tests/data.sql",
+  "line": 1,
+  "kind": "SQL_TABLE_REF",
+  "name": "user",
+  "source": "INSERT INTO user (username, password)"
+ },
+ {
+  "id": "todomvc-subset#225",
+  "repo": "todomvc-subset",
+  "file": "examples/backbone/index.html",
+  "line": 66,
+  "kind": "HTML_SCRIPT_SRC",
+  "name": "src/routers/router.js",
+  "source": "<script src=\"src/routers/router.js\"></script>"
+ },
+ {
+  "id": "flask#133",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/templates/auth/login.html",
+  "line": 12,
+  "kind": "HTML_ID_DECL",
+  "name": "password",
+  "source": "<input type=\"password\" name=\"password\" id=\"password\" required>"
+ },
+ {
+  "id": "todomvc-subset#255",
+  "repo": "todomvc-subset",
+  "file": "examples/jquery/src/app.js",
+  "line": 68,
+  "kind": "JS_DOM_QUERY",
+  "name": "#toggle-all",
+  "source": "$('#toggle-all').prop('checked', this.getActiveTodos().length === 0);"
+ },
+ {
+  "id": "todomvc-subset#246",
+  "repo": "todomvc-subset",
+  "file": "examples/backbone/src/views/app-view.js",
+  "line": 71,
+  "kind": "JS_CLASSLIST",
+  "name": "selected",
+  "source": ".removeClass(\"selected\")"
+ },
+ {
+  "id": "flask#122",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/templates/base.html",
+  "line": 12,
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "{{ url_for('auth.login') }}",
+  "source": "<li><a href=\"{{ url_for('auth.login') }}\">Log In</a>"
+ },
+ {
+  "id": "todomvc-subset#214",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 41,
+  "kind": "HTML_IMG_SRC",
+  "name": "site-assets/logo-icon.png",
+  "source": "<img class=\"logo-icon\" src=\"site-assets/logo-icon.png\" width=\"330\" height=\"330\" alt=\"TodoMVC\">"
+ },
+ {
+  "id": "todomvc-subset#265",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es6/src/app.js",
+  "line": 7,
+  "kind": "JS_STYLE_IMPORT",
+  "name": "todomvc-app-css/index.css",
+  "source": "import \"todomvc-app-css/index.css\";"
+ },
+ {
+  "id": "flask#173",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/schema.sql",
+  "line": 4,
+  "kind": "SQL_TABLE_REF",
+  "name": "user",
+  "source": "DROP TABLE IF EXISTS user;"
+ },
+ {
+  "id": "html5-boilerplate#177",
+  "repo": "html5-boilerplate",
+  "file": "src/index.html",
+  "line": 17,
+  "kind": "HTML_LINK_RESOURCE",
+  "name": "/favicon.ico",
+  "source": "<link rel=\"icon\" href=\"/favicon.ico\" sizes=\"any\">"
+ },
+ {
+  "id": "spring-petclinic#51",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/templates/fragments/layout.html",
+  "line": 76,
+  "kind": "HTML_IMG_SRC",
+  "name": "../static/images/spring-logo.svg",
+  "source": "<img src=\"../static/images/spring-logo.svg\" th:src=\"@{/resources/images/spring-logo.svg}\""
+ },
+ {
+  "id": "flask#131",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/templates/auth/register.html",
+  "line": 12,
+  "kind": "HTML_ID_DECL",
+  "name": "password",
+  "source": "<input type=\"password\" name=\"password\" id=\"password\" required>"
+ },
+ {
+  "id": "todomvc-subset#200",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es6/src/index.html",
+  "line": 32,
+  "kind": "HTML_FRAGMENT",
+  "name": "/completed",
+  "source": "<a href=\"#/completed\">Completed</a>"
+ },
+ {
+  "id": "todomvc-subset#187",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es5/index.html",
+  "line": 46,
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "http://todomvc.com",
+  "source": "<p>Part of <a href=\"http://todomvc.com\">TodoMVC</a></p>"
+ },
+ {
+  "id": "flask#156",
+  "repo": "flask",
+  "file": "examples/celery/src/task_app/templates/index.html",
+  "line": 86,
+  "kind": "JS_DOM_ID",
+  "name": "block-result",
+  "source": "document.getElementById(\"block-result\").innerText = ("
+ },
+ {
+  "id": "todomvc-subset#188",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 449,
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "https://github.com/arthurvr",
+  "source": "<a href=\"https://github.com/arthurvr\"><img src=\"https://avatars1.githubusercontent.com/u/6025224?v=3&s=80\" width=\"40\" height=\"40\" alt=\"Arthur Verschaeve\">Arthur</a>"
+ },
+ {
+  "id": "flask#113",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/blog.py",
+  "line": 21,
+  "kind": "EMBEDDED_SQL_TABLE",
+  "name": "post",
+  "source": "\"SELECT p.id, title, body, created, author_id, username\""
+ },
+ {
+  "id": "spring-petclinic#16",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 9463,
+  "kind": "CSS_URL",
+  "name": "../images/spring-logo-dataflow.png",
+  "source": "background: url(\"../images/spring-logo-dataflow.png\") -1px -1px no-repeat;"
+ },
+ {
+  "id": "todomvc-subset#234",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 456,
+  "kind": "HTML_SCRIPT_SRC",
+  "name": "bower_components/jquery/dist/jquery.min.js",
+  "source": "<script src=\"bower_components/jquery/dist/jquery.min.js\"></script>"
+ },
+ {
+  "id": "todomvc-subset#181",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 68,
+  "kind": "CSS_FONT_FAMILY_USE",
+  "name": "Arial",
+  "source": "font-family: 'Helvetica Neue', Helvetica, Arial;"
+ },
+ {
+  "id": "flask#115",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/auth.py",
+  "line": 93,
+  "kind": "EMBEDDED_SQL_TABLE",
+  "name": "user",
+  "source": "\"SELECT * FROM user WHERE username = ?\", (username,)"
+ },
+ {
+  "id": "flask#129",
+  "repo": "flask",
+  "file": "examples/celery/src/task_app/templates/index.html",
+  "line": 24,
+  "kind": "HTML_FORM_ACTION",
+  "name": "{{ url_for(",
+  "source": "<form id=block method=post action=\"{{ url_for(\"tasks.block\") }}\">"
+ },
+ {
+  "id": "spring-petclinic#25",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 1553,
+  "kind": "CSS_VAR_USE",
+  "name": "--bs-table-border-color",
+  "source": "border-color: var(--bs-table-border-color); }"
+ },
+ {
+  "id": "spring-petclinic#10",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 9414,
+  "kind": "CSS_FONT_SRC",
+  "name": "../fonts/varela_round-webfont.eot",
+  "source": "src: url(\"../fonts/varela_round-webfont.eot\");"
+ },
+ {
+  "id": "spring-petclinic#70",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/postgres/data.sql",
+  "line": 8,
+  "kind": "SQL_COLUMN_REF",
+  "name": "name",
+  "source": "INSERT INTO specialties (name) SELECT 'radiology' WHERE NOT EXISTS (SELECT * FROM specialties WHERE name='radiology');"
+ },
+ {
+  "id": "spring-petclinic#48",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/templates/owners/findOwners.html",
+  "line": 9,
+  "kind": "HTML_ID_DECL",
+  "name": "search-owner-form",
+  "source": "<form th:object=\"${owner}\" th:action=\"@{/owners}\" method=\"get\" class=\"form-horizontal\" id=\"search-owner-form\">"
+ },
+ {
+  "id": "spring-petclinic#63",
+  "repo": "spring-petclinic",
+  "file": "src/main/java/org/springframework/samples/petclinic/owner/Visit.java",
+  "line": 36,
+  "kind": "ORM_TABLE_MAPPING",
+  "name": "visits",
+  "source": "@Table(name = \"visits\")"
+ },
+ {
+  "id": "todomvc-subset#260",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es5/src/helpers.js",
+  "line": 7,
+  "kind": "JS_DOM_QUERY",
+  "name": "selector",
+  "source": "return (scope || document).querySelector(selector);"
+ },
+ {
+  "id": "flask#143",
+  "repo": "flask",
+  "file": "examples/javascript/js_example/templates/base.html",
+  "line": 29,
+  "kind": "HTML_LABEL_FOR",
+  "name": "",
+  "source": "<label>b <input name=\"b\"></label>"
+ },
+ {
+  "id": "spring-petclinic#27",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 1539,
+  "kind": "CSS_VAR_USE",
+  "name": "--bs-table-color",
+  "source": "color: var(--bs-table-color);"
+ },
+ {
+  "id": "flask#123",
+  "repo": "flask",
+  "file": "examples/javascript/js_example/templates/xhr.html",
+  "line": 7,
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "{{ url_for(",
+  "source": "<a href=\"{{ url_for(\"index\", js=\"fetch\") }}\"><code>fetch</code></a>."
+ },
+ {
+  "id": "todomvc-subset#190",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 256,
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "examples/angularjs_require/",
+  "source": "<a class=\"applist-item\" href=\"examples/angularjs_require/\" data-source=\"http://angularjs.org\" data-content=\"What HTML would have been had it been designed for web apps. This is an example of using it with AMD modules.\">"
+ },
+ {
+  "id": "flask#135",
+  "repo": "flask",
+  "file": "examples/javascript/js_example/templates/base.html",
+  "line": 26,
+  "kind": "HTML_ID_DECL",
+  "name": "calc",
+  "source": "<form id=\"calc\">"
+ },
+ {
+  "id": "todomvc-subset#222",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es5/index.html",
+  "line": 21,
+  "kind": "HTML_LABEL_FOR",
+  "name": "toggle-all",
+  "source": "<label class=\"toggle-all-label\" for=\"toggle-all\">Mark all as complete</label>"
+ },
+ {
+  "id": "flask#174",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/schema.sql",
+  "line": 5,
+  "kind": "SQL_TABLE_REF",
+  "name": "post",
+  "source": "DROP TABLE IF EXISTS post;"
+ },
+ {
+  "id": "todomvc-subset#226",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es5/index.html",
+  "line": 53,
+  "kind": "HTML_SCRIPT_SRC",
+  "name": "src/view.js",
+  "source": "<script src=\"src/view.js\"></script>"
+ },
+ {
+  "id": "todomvc-subset#220",
+  "repo": "todomvc-subset",
+  "file": "examples/jquery/index.html",
+  "line": 22,
+  "kind": "HTML_LABEL_FOR",
+  "name": "toggle-all",
+  "source": "<label for=\"toggle-all\">Mark all as complete</label>"
+ },
+ {
+  "id": "flask#142",
+  "repo": "flask",
+  "file": "examples/celery/src/task_app/templates/index.html",
+  "line": 24,
+  "kind": "HTML_ID_DECL",
+  "name": "block",
+  "source": "<form id=block method=post action=\"{{ url_for(\"tasks.block\") }}\">"
+ },
+ {
+  "id": "spring-petclinic#30",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 4247,
+  "kind": "CSS_VAR_USE",
+  "name": "--bs-emphasis-color",
+  "source": "--bs-list-group-action-active-color: var(--bs-emphasis-color);"
+ },
+ {
+  "id": "todomvc-subset#247",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es6/src/view.js",
+  "line": 49,
+  "kind": "JS_CLASSLIST",
+  "name": "listItem.className.replace(\" editing\", \"\")",
+  "source": "listItem.className = listItem.className.replace(\" editing\", \"\");"
+ },
+ {
+  "id": "flask#158",
+  "repo": "flask",
+  "file": "examples/javascript/js_example/templates/xhr.html",
+  "line": 26,
+  "kind": "JS_DOM_ID",
+  "name": "calc",
+  "source": "var form = document.getElementById('calc');"
+ },
+ {
+  "id": "flask#121",
+  "repo": "flask",
+  "file": "examples/javascript/js_example/templates/base.html",
+  "line": 21,
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "{{ url_for('index', js='jquery') }}",
+  "source": "<a href=\"{{ url_for('index', js='jquery') }}\">jQuery</a>"
+ },
+ {
+  "id": "spring-petclinic#36",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 4178,
+  "kind": "CSS_VAR_USE",
+  "name": "--bs-list-group-border-width",
+  "source": "border-left-width: var(--bs-list-group-border-width); } }"
+ },
+ {
+  "id": "spring-petclinic#44",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/templates/fragments/layout.html",
+  "line": 26,
+  "kind": "HTML_ID_DECL",
+  "name": "main-navbar",
+  "source": "<div class=\"collapse navbar-collapse\" id=\"main-navbar\" style>"
+ },
+ {
+  "id": "todomvc-subset#207",
+  "repo": "todomvc-subset",
+  "file": "examples/backbone/index.html",
+  "line": 20,
+  "kind": "HTML_ID_DECL",
+  "name": "toggle-all",
+  "source": "<input class=\"toggle-all\" id=\"toggle-all\" type=\"checkbox\" />"
+ },
+ {
+  "id": "todomvc-subset#202",
+  "repo": "todomvc-subset",
+  "file": "examples/jquery/index.html",
+  "line": 19,
+  "kind": "HTML_ID_DECL",
+  "name": "main",
+  "source": "<main id=\"main\" class=\"main\">"
+ },
+ {
+  "id": "spring-petclinic#1",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 4050,
+  "kind": "CSS_ANIMATION_NAME",
+  "name": "progress-bar-stripes",
+  "source": "animation: 1s linear infinite progress-bar-stripes; }"
+ },
+ {
+  "id": "flask#155",
+  "repo": "flask",
+  "file": "examples/celery/src/task_app/templates/index.html",
+  "line": 92,
+  "kind": "JS_DOM_ID",
+  "name": "process-result",
+  "source": "const el = document.getElementById(\"process-result\")"
+ },
+ {
+  "id": "spring-petclinic#46",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/templates/owners/ownersList.html",
+  "line": 9,
+  "kind": "HTML_ID_DECL",
+  "name": "owners",
+  "source": "<table id=\"owners\" class=\"table table-striped\">"
+ },
+ {
+  "id": "todomvc-subset#198",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es6/src/index.html",
+  "line": 29,
+  "kind": "HTML_FRAGMENT",
+  "name": "/active",
+  "source": "<a href=\"#/active\">Active</a>"
+ },
+ {
+  "id": "flask#112",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/auth.py",
+  "line": 42,
+  "kind": "EMBEDDED_SQL_TABLE",
+  "name": "user",
+  "source": "get_db().execute(\"SELECT * FROM user WHERE id = ?\", (user_id,)).fetchone()"
+ },
+ {
+  "id": "spring-petclinic#4",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 9399,
+  "kind": "CSS_ANIMATION_NAME",
+  "name": "spinner",
+  "source": "animation-name: spinner;"
+ },
+ {
+  "id": "flask#130",
+  "repo": "flask",
+  "file": "examples/celery/src/task_app/templates/index.html",
+  "line": 14,
+  "kind": "HTML_FORM_ACTION",
+  "name": "{{ url_for(",
+  "source": "<form id=add method=post action=\"{{ url_for(\"tasks.add\") }}\">"
+ },
+ {
+  "id": "todomvc-subset#244",
+  "repo": "todomvc-subset",
+  "file": "examples/backbone/src/views/todo-view.js",
+  "line": 96,
+  "kind": "JS_CLASSLIST",
+  "name": "editing",
+  "source": "this.$el.removeClass(\"editing\");"
+ },
+ {
+  "id": "spring-petclinic#38",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 3075,
+  "kind": "CSS_VAR_USE",
+  "name": "--bs-nav-link-font-size",
+  "source": "font-size: var(--bs-nav-link-font-size);"
+ },
+ {
+  "id": "flask#136",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/templates/blog/update.html",
+  "line": 10,
+  "kind": "HTML_ID_DECL",
+  "name": "title",
+  "source": "<input name=\"title\" id=\"title\" value=\"{{ request.form['title'] or post['title'] }}\" required>"
+ },
+ {
+  "id": "todomvc-subset#221",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es6/src/index.html",
+  "line": 18,
+  "kind": "HTML_LABEL_FOR",
+  "name": "toggle-all",
+  "source": "<label class=\"toggle-all-label\" for=\"toggle-all\">Mark all as complete</label>"
+ },
+ {
+  "id": "todomvc-subset#230",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es5/index.html",
+  "line": 49,
+  "kind": "HTML_SCRIPT_SRC",
+  "name": "src/helpers.js",
+  "source": "<script src=\"src/helpers.js\"></script>"
+ },
+ {
+  "id": "todomvc-subset#237",
+  "repo": "todomvc-subset",
+  "file": "examples/jquery/index.html",
+  "line": 11,
+  "kind": "HTML_STYLESHEET_LINK",
+  "name": "src/app.css",
+  "source": "<link rel=\"stylesheet\" href=\"src/app.css\">"
+ },
+ {
+  "id": "todomvc-subset#236",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 458,
+  "kind": "HTML_SCRIPT_SRC",
+  "name": "site-assets/main.js",
+  "source": "<script src=\"site-assets/main.js\"></script>"
+ },
+ {
+  "id": "flask#132",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/templates/blog/create.html",
+  "line": 10,
+  "kind": "HTML_ID_DECL",
+  "name": "title",
+  "source": "<input name=\"title\" id=\"title\" value=\"{{ request.form['title'] }}\" required>"
+ },
+ {
+  "id": "todomvc-subset#208",
+  "repo": "todomvc-subset",
+  "file": "learn.html",
+  "line": 20,
+  "kind": "HTML_IMG_SRC",
+  "name": "https://camo.githubusercontent.com/365986a132ccd6a44c23a9169022c0b5c890c387/68747470733a2f2f73332e616d617a6f6e6177732e636f6d2f6769746875622f726962626f6e732f666f726b6d655f72696768745f7265645f6161303030302e706e67",
+  "source": "src=\"https://camo.githubusercontent.com/365986a132ccd6a44c23a9169022c0b5c890c387/68747470733a2f2f73332e616d617a6f6e6177732e636f6d2f6769746875622f726962626f6e732f666f726b6d655f72696768745f7265645f6161303030302e706e67\""
+ },
+ {
+  "id": "flask#149",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/templates/auth/login.html",
+  "line": 11,
+  "kind": "HTML_LABEL_FOR",
+  "name": "password",
+  "source": "<label for=\"password\">Password</label>"
+ },
+ {
+  "id": "flask#169",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/schema.sql",
+  "line": 14,
+  "kind": "SQL_CONSTRAINT_COLUMN",
+  "name": "id",
+  "source": "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+ },
+ {
+  "id": "flask#117",
+  "repo": "flask",
+  "file": "examples/javascript/js_example/templates/jquery.html",
+  "line": 4,
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "https://jquery.com/",
+  "source": "<a href=\"https://jquery.com/\">jQuery</a> is a popular library that"
+ },
+ {
+  "id": "spring-petclinic#90",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/postgres/schema.sql",
+  "line": 41,
+  "kind": "SQL_FOREIGN_KEY",
+  "name": "owners",
+  "source": "owner_id   INT REFERENCES owners (id)"
+ },
+ {
+  "id": "todomvc-subset#189",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 450,
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "https://github.com/samccone",
+  "source": "<a href=\"https://github.com/samccone\"><img src=\"https://avatars0.githubusercontent.com/u/883126?v=3&s=80\" width=\"40\" height=\"40\" alt=\"Sam Saccone\">Sam</a>"
+ },
+ {
+  "id": "spring-petclinic#15",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 9422,
+  "kind": "CSS_FONT_SRC",
+  "name": "../fonts/montserrat-webfont.ttf",
+  "source": "src: url(\"../fonts/montserrat-webfont.eot?#iefix\") format(\"embedded-opentype\"), url(\"../fonts/montserrat-webfont.woff\") format(\"woff\"), url(\"../fonts/montserrat-webfont.ttf\") format(\"truetype\"), url(\"../fonts/montserrat-webfont.svg#montserratregular\") format(\"svg\");"
+ },
+ {
+  "id": "todomvc-subset#251",
+  "repo": "todomvc-subset",
+  "file": "examples/jquery/src/app.js",
+  "line": 70,
+  "kind": "JS_DOM_QUERY",
+  "name": "#new-todo",
+  "source": "$('#new-todo').focus();"
+ },
+ {
+  "id": "todomvc-subset#213",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 451,
+  "kind": "HTML_IMG_SRC",
+  "name": "https://avatars.githubusercontent.com/u/7483806?v=4&s=80",
+  "source": "<a href=\"https://github.com/FadySamirSadek\"><img src=\"https://avatars.githubusercontent.com/u/7483806?v=4&s=80\" width=\"40\" height=\"40\" alt=\"Sam Saccone\">Fady</a>"
+ },
+ {
+  "id": "flask#107",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/blog.py",
+  "line": 77,
+  "kind": "EMBEDDED_SQL_COLUMN",
+  "name": "author_id",
+  "source": "\"INSERT INTO post (title, body, author_id) VALUES (?, ?, ?)\","
+ },
+ {
+  "id": "flask#139",
+  "repo": "flask",
+  "file": "examples/celery/src/task_app/templates/index.html",
+  "line": 32,
+  "kind": "HTML_ID_DECL",
+  "name": "process",
+  "source": "<form id=process method=post action=\"{{ url_for(\"tasks.process\") }}\">"
+ },
+ {
+  "id": "spring-petclinic#66",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/postgres/data.sql",
+  "line": 53,
+  "kind": "SQL_COLUMN_REF",
+  "name": "visit_date",
+  "source": "INSERT INTO visits (pet_id, visit_date, description) SELECT 7, '2008-09-04', 'spayed' WHERE NOT EXISTS (SELECT * FROM visits WHERE id=4);"
+ },
+ {
+  "id": "spring-petclinic#83",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/mysql/schema.sql",
+  "line": 55,
+  "kind": "SQL_FK_COLUMN",
+  "name": "id",
+  "source": "FOREIGN KEY (pet_id) REFERENCES pets(id)"
+ },
+ {
+  "id": "flask#150",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/templates/blog/create.html",
+  "line": 11,
+  "kind": "HTML_LABEL_FOR",
+  "name": "body",
+  "source": "<label for=\"body\">Body</label>"
+ },
+ {
+  "id": "todomvc-subset#195",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 138,
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "examples/dojo/",
+  "source": "<a class=\"applist-item\" href=\"examples/dojo/\" data-source=\"http://dojotoolkit.org\" data-content=\"Dojo saves you time and scales with your development process, using web standards as its platform. It\u2019s the toolkit experienced developers turn to for building high quality desktop and mobile web applica"
+ },
+ {
+  "id": "spring-petclinic#61",
+  "repo": "spring-petclinic",
+  "file": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java",
+  "line": 49,
+  "kind": "ORM_TABLE_MAPPING",
+  "name": "owners",
+  "source": "@Table(name = \"owners\")"
+ },
+ {
+  "id": "flask#128",
+  "repo": "flask",
+  "file": "examples/celery/src/task_app/templates/index.html",
+  "line": 32,
+  "kind": "HTML_FORM_ACTION",
+  "name": "{{ url_for(",
+  "source": "<form id=process method=post action=\"{{ url_for(\"tasks.process\") }}\">"
+ },
+ {
+  "id": "todomvc-subset#257",
+  "repo": "todomvc-subset",
+  "file": "examples/jquery/src/app.js",
+  "line": 157,
+  "kind": "JS_DOM_QUERY",
+  "name": "li",
+  "source": "var $input = $(e.target).closest('li').addClass('editing').find('.edit');"
+ },
+ {
+  "id": "todomvc-subset#235",
+  "repo": "todomvc-subset",
+  "file": "learn.html",
+  "line": 36,
+  "kind": "HTML_SCRIPT_SRC",
+  "name": "site-assets/lodash.custom.js",
+  "source": "<script src=\"site-assets/lodash.custom.js\"></script>"
+ },
+ {
+  "id": "spring-petclinic#64",
+  "repo": "spring-petclinic",
+  "file": "src/main/java/org/springframework/samples/petclinic/vet/Vet.java",
+  "line": 44,
+  "kind": "ORM_TABLE_MAPPING",
+  "name": "vets",
+  "source": "@Table(name = \"vets\")"
+ },
+ {
+  "id": "spring-petclinic#7",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 9435,
+  "kind": "CSS_FONT_FAMILY_USE",
+  "name": "montserratregular",
+  "source": "font-family: \"montserratregular\", sans-serif; }"
+ },
+ {
+  "id": "spring-petclinic#54",
+  "repo": "spring-petclinic",
+  "file": "src/main/java/org/springframework/samples/petclinic/owner/Visit.java",
+  "line": 39,
+  "kind": "ORM_COLUMN_MAPPING",
+  "name": "visit_date",
+  "source": "@Column(name = \"visit_date\")"
+ },
+ {
+  "id": "todomvc-subset#256",
+  "repo": "todomvc-subset",
+  "file": "examples/jquery/src/app.js",
+  "line": 55,
+  "kind": "JS_DOM_QUERY",
+  "name": "#toggle-all",
+  "source": "$('#toggle-all').on('change', this.toggleAll.bind(this));"
+ },
+ {
+  "id": "todomvc-subset#211",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 444,
+  "kind": "HTML_IMG_SRC",
+  "name": "https://avatars.githubusercontent.com/u/110953?v=4&s=80",
+  "source": "<a href=\"https://github.com/addyosmani\"><img src=\"https://avatars.githubusercontent.com/u/110953?v=4&s=80\" width=\"40\" height=\"40\" alt=\"Addy Osmani\">Addy</a>"
+ },
+ {
+  "id": "spring-petclinic#49",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/templates/error.html",
+  "line": 6,
+  "kind": "HTML_IMG_SRC",
+  "name": "../static/resources/images/pets.png",
+  "source": "<img src=\"../static/resources/images/pets.png\" th:src=\"@{/resources/images/pets.png}\" />"
+ },
+ {
+  "id": "todomvc-subset#223",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 17,
+  "kind": "HTML_LINK_RESOURCE",
+  "name": "site-assets/favicon.ico",
+  "source": "<link rel=\"shortcut icon\" href=\"site-assets/favicon.ico\">"
+ },
+ {
+  "id": "flask#111",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/blog.py",
+  "line": 77,
+  "kind": "EMBEDDED_SQL_TABLE",
+  "name": "post",
+  "source": "\"INSERT INTO post (title, body, author_id) VALUES (?, ?, ?)\","
+ },
+ {
+  "id": "spring-petclinic#35",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 5628,
+  "kind": "CSS_VAR_USE",
+  "name": "--bs-primary-rgb",
+  "source": "color: RGBA(var(--bs-primary-rgb), var(--bs-link-opacity, 1)) !important;"
+ },
+ {
+  "id": "todomvc-subset#239",
+  "repo": "todomvc-subset",
+  "file": "examples/backbone/index.html",
+  "line": 10,
+  "kind": "HTML_STYLESHEET_LINK",
+  "name": "node_modules/todomvc-app-css/index.css",
+  "source": "<link rel=\"stylesheet\" href=\"node_modules/todomvc-app-css/index.css\" />"
+ },
+ {
+  "id": "todomvc-subset#191",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 261,
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "examples/canjs_require/",
+  "source": "<a class=\"applist-item\" href=\"examples/canjs_require/\" data-source=\"http://canjs.us\" data-content=\"CanJS is a client-side, JavaScript framework that makes building rich web applications easy. The AMD version lets you use the framework in a fully modular fashion and will only what you actually need.\""
+ },
+ {
+  "id": "flask#134",
+  "repo": "flask",
+  "file": "examples/javascript/js_example/templates/base.html",
+  "line": 32,
+  "kind": "HTML_ID_DECL",
+  "name": "result",
+  "source": "<span>= <span id=\"result\"></span></span>"
+ },
+ {
+  "id": "spring-petclinic#26",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 3836,
+  "kind": "CSS_VAR_USE",
+  "name": "--bs-border-color",
+  "source": "--bs-pagination-disabled-border-color: var(--bs-border-color);"
+ },
+ {
+  "id": "flask#166",
+  "repo": "flask",
+  "file": "examples/tutorial/flaskr/schema.sql",
+  "line": 9,
+  "kind": "SQL_CONSTRAINT_COLUMN",
+  "name": "username",
+  "source": "username TEXT UNIQUE NOT NULL,"
+ },
+ {
+  "id": "todomvc-subset#185",
+  "repo": "todomvc-subset",
+  "file": "index.html",
+  "line": 37,
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "https://medium.com/@tastejs",
+  "source": "<a href=\"https://medium.com/@tastejs\" class=\"zocial ltgray\">Blog</a>"
+ },
+ {
+  "id": "todomvc-subset#204",
+  "repo": "todomvc-subset",
+  "file": "examples/backbone/index.html",
+  "line": 40,
+  "kind": "HTML_ID_DECL",
+  "name": "stats-template",
+  "source": "<script type=\"text/template\" id=\"stats-template\">"
+ },
+ {
+  "id": "spring-petclinic#3",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 5089,
+  "kind": "CSS_ANIMATION_NAME",
+  "name": "",
+  "source": "animation: var(--bs-spinner-animation-speed) linear infinite var(--bs-spinner-animation-name); }"
+ },
+ {
+  "id": "spring-petclinic#5",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 9485,
+  "kind": "CSS_FONT_FAMILY_USE",
+  "name": "montserratregular",
+  "source": "font-family: \"montserratregular\", sans-serif;"
+ },
+ {
+  "id": "spring-petclinic#33",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 5433,
+  "kind": "CSS_VAR_USE",
+  "name": "--bs-offcanvas-border-color",
+  "source": "border-left: var(--bs-offcanvas-border-width) solid var(--bs-offcanvas-border-color);"
+ },
+ {
+  "id": "todomvc-subset#253",
+  "repo": "todomvc-subset",
+  "file": "examples/backbone/src/views/app-view.js",
+  "line": 35,
+  "kind": "JS_DOM_QUERY",
+  "name": ".todo-list",
+  "source": "this.$list = $(\".todo-list\");"
+ },
+ {
+  "id": "flask#140",
+  "repo": "flask",
+  "file": "examples/celery/src/task_app/templates/index.html",
+  "line": 14,
+  "kind": "HTML_ID_DECL",
+  "name": "add",
+  "source": "<form id=add method=post action=\"{{ url_for(\"tasks.add\") }}\">"
+ },
+ {
+  "id": "spring-petclinic#39",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 2934,
+  "kind": "CSS_VAR_USE",
+  "name": "--bs-dropdown-item-border-radius",
+  "source": "border-radius: var(--bs-dropdown-item-border-radius, 0); }"
+ },
+ {
+  "id": "html5-boilerplate#179",
+  "repo": "html5-boilerplate",
+  "file": "src/index.html",
+  "line": 29,
+  "kind": "HTML_SCRIPT_SRC",
+  "name": "js/app.js",
+  "source": "<script src=\"js/app.js\"></script>"
+ },
+ {
+  "id": "todomvc-subset#242",
+  "repo": "todomvc-subset",
+  "file": "learn.html",
+  "line": 9,
+  "kind": "HTML_STYLESHEET_LINK",
+  "name": "bower_components/bootstrap/dist/css/bootstrap.min.css",
+  "source": "<link rel=\"stylesheet\" href=\"bower_components/bootstrap/dist/css/bootstrap.min.css\">"
+ },
+ {
+  "id": "spring-petclinic#74",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/postgres/schema.sql",
+  "line": 24,
+  "kind": "SQL_CONSTRAINT_COLUMN",
+  "name": "name",
+  "source": "CREATE INDEX IF NOT EXISTS idx_types_name ON types (name);"
+ },
+ {
+  "id": "todomvc-subset#238",
+  "repo": "todomvc-subset",
+  "file": "examples/javascript-es5/index.html",
+  "line": 10,
+  "kind": "HTML_STYLESHEET_LINK",
+  "name": "node_modules/todomvc-app-css/index.css",
+  "source": "<link rel=\"stylesheet\" href=\"node_modules/todomvc-app-css/index.css\" />"
+ },
+ {
+  "id": "spring-petclinic#77",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/mysql/schema.sql",
+  "line": 39,
+  "kind": "SQL_CONSTRAINT_COLUMN",
+  "name": "id",
+  "source": "id INT(4) UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,"
+ },
+ {
+  "id": "spring-petclinic#14",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/static/resources/css/petclinic.css",
+  "line": 9422,
+  "kind": "CSS_FONT_SRC",
+  "name": "../fonts/montserrat-webfont.woff",
+  "source": "src: url(\"../fonts/montserrat-webfont.eot?#iefix\") format(\"embedded-opentype\"), url(\"../fonts/montserrat-webfont.woff\") format(\"woff\"), url(\"../fonts/montserrat-webfont.ttf\") format(\"truetype\"), url(\"../fonts/montserrat-webfont.svg#montserratregular\") format(\"svg\");"
+ },
+ {
+  "id": "spring-petclinic#65",
+  "repo": "spring-petclinic",
+  "file": "src/main/java/org/springframework/samples/petclinic/vet/Specialty.java",
+  "line": 29,
+  "kind": "ORM_TABLE_MAPPING",
+  "name": "specialties",
+  "source": "@Table(name = \"specialties\")"
+ },
+ {
+  "id": "spring-petclinic#87",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/postgres/schema.sql",
+  "line": 49,
+  "kind": "SQL_FOREIGN_KEY",
+  "name": "pets",
+  "source": "pet_id      INT REFERENCES pets (id),"
+ },
+ {
+  "id": "spring-petclinic#81",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/db/h2/schema.sql",
+  "line": 28,
+  "kind": "SQL_FK_COLUMN",
+  "name": "id",
+  "source": "ALTER TABLE vet_specialties ADD CONSTRAINT fk_vet_specialties_specialties FOREIGN KEY (specialty_id) REFERENCES specialties (id);"
+ },
+ {
+  "id": "spring-petclinic#43",
+  "repo": "spring-petclinic",
+  "file": "src/main/resources/templates/owners/ownerDetails.html",
+  "line": 13,
+  "kind": "HTML_ID_DECL",
+  "name": "error-message",
+  "source": "<div th:if=\"${error}\" class=\"alert alert-danger\" id=\"error-message\">"
+ },
+ {
+  "id": "todomvc-subset#205",
+  "repo": "todomvc-subset",
+  "file": "learn.html",
+  "line": 15,
+  "kind": "HTML_ID_DECL",
+  "name": "menu-drawer",
+  "source": "<nav id=\"menu-drawer\" class=\"list\"></nav>"
+ }
+]

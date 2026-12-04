@@ -101,6 +101,17 @@ def test_inline_script_lines_are_document_lines():
     assert (fn.start_line, fn.end_line) == (5, 7)
 
 
+def test_inline_script_with_nested_symbols_terminates_and_keeps_the_tree():
+    """Regression (found on pallets/flask templates): a class with methods / a nested function in an inline script used to loop
+    forever, because descendants were re-attached to the list being walked."""
+    info = parse('<html>\n<script>\nclass K {\n  m() { function inner() {} }\n}\n</script></html>')
+    syms = {s.name: s for s in walk(info.symbols)}
+    k = syms["K"]
+    assert [c.name for c in k.children] == ["m"]
+    assert syms["m"].qualified_name.startswith("/html[1]/script[1]>") and syms["m"].start_line == 4
+    assert sum(1 for s in walk(info.symbols) if s.name == "m") == 1
+
+
 def test_malformed_markup_is_partial_not_lost():
     info = parse('<div id="a"><p>one<p>two</div><span id="b">x</span></section><div><</div>')
     ids = {s.attributes.get("id") for s in walk(info.symbols)}
