@@ -242,7 +242,7 @@ def test_summary_and_scans_use_a_constant_number_of_queries(db, engine, real, tm
     small, large = measure(real.alpha), measure(big)
     print(f"query counts (summary, scans, problems): small repo {small}, large repo {large}")
     assert small == large                                                           # does not grow with data
-    assert small[0] <= 13 and small[1] <= 2 and small[2] <= 2                       # budget (coverage adds 4 grouped queries, entity references 1 more)
+    assert small[0] <= 15 and small[1] <= 2 and small[2] <= 2                       # budget (coverage adds 4 grouped queries, entity references 1 more, plus SAVEPOINT/RELEASE that tolerate a database without migration 0007)
 
 
 # ---------------------------------------------------------------------------- HTTP
