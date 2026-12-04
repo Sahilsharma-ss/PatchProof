@@ -2,7 +2,9 @@
 
 Ordered by priority. Each item says why it matters, what is known, and what would close it.
 
-## P1. Mixed JavaScript / TypeScript resolution (priority)
+## P1. Mixed JavaScript / TypeScript resolution: DONE (docs/17 section 7)
+
+Kept below for the record; the design was implemented as written, with every cross-language link INFERRED.
 
 **Problem.** The JavaScript and TypeScript resolvers each see only the files of their own language (`LanguageResolver.languages`,
 `load_layer(languages)`). In a repository that has both (a React app with `.jsx` and `.tsx`, a TypeScript project with `.js`

@@ -143,6 +143,8 @@ class ImportResolver:
         target = look.file
         ev.step("module", spec=imp.module, file=target.path, via=look.via)
         ev.consulted(target.path, target.parse_status)
+        if target.language != f.language:
+            ev.downgrade("cross_language_module")           # a bundler / `allowJs` assumption (design doc 17, section 7)
         if target.failed:
             ev.step("module_failed", file=target.path)
             return Outcome("UNRESOLVED", "import_module", reason="module_failed")

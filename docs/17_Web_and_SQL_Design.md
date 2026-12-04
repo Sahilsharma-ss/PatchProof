@@ -1,6 +1,6 @@
 # HTML, CSS and SQL repository intelligence (design, decisions, limits)
 
-Status: in progress. Phases H1, C1 (sections 1-5) and S1, S2 (section 6) are implemented and tested locally; X1-X3, I1, F1, V1 follow and each adds
+Status: in progress. Phases H1, C1 (sections 1-5), S1, S2 (section 6) and X1 (section 7) are implemented and tested locally; X2, X3, I1, F1, V1 follow and each adds
 its section here. **Nothing in this document has been run against live data or Supabase.** Migration 0007 was applied to the local
 `patchproof_test` database only.
 
@@ -110,3 +110,19 @@ rollbacks, down migrations, search path, case rules, dialect separation, group a
 expressions are not analysed, partitions are recorded but not modelled per child, view output columns come from the select list (`SELECT *` over a known table is not expanded), CTE and derived-table columns are not reported,
 grants are recorded but not modelled, sequences owned by columns are not linked to `DROP COLUMN`, the migration order key is by path convention (a tool that orders differently, or a database whose applied set differs, is not
 known), and a monorepo with several independent schemas in one dialect is reported as ambiguous where they overlap.
+
+## 7. Mixed JavaScript / TypeScript (phase X1; closes backlog P1)
+
+`LanguageResolver.context_languages` (JavaScript: `typescript`, TypeScript: `javascript`). The loader reads the other language's files as **read-only context**: their symbols, variables and imports (so
+exports, classes and declared types are visible), not their calls; their own references are resolved only by their own resolver (the service passes the resolver's own file set, never `None`, when a view has
+context files). `LayerView.files` holds the own files; indexing it with a context file's id still works, so code that looks up the file of any symbol it meets is unchanged.
+
+Module resolution over both sets: TypeScript keeps its order (`.ts`, `.tsx`, `.d.ts`, then `index.*`, a written `.js` names the `.ts` that compiles to it), then falls back to JavaScript files (`allowJs`); JavaScript keeps
+Node's order and then tries `.ts/.tsx/.mts/.cts`, and a written `./a.js` whose file does not exist names `a.ts`. **Every link that crosses the boundary is INFERRED** (`cross_language_module`): it holds only where the bundler
+or compiler of the project resolves across the two languages, which the layer cannot see. Resolver versions were bumped (JavaScript 3, TypeScript 2), so stored results are recomputed.
+
+Incremental: a changed context file seeds the dependency closure (an import's target and every file named in evidence are already dependency edges), and the differential test now includes edits that cross the boundary. A repository
+with one language is unchanged (no context files are loaded). Tests: `tests/unit/resolution/test_mixed_js_ts.py` (7), `tests/integration/test_resolution_incremental_mixed.py` (16 seeds + 4); a mutation that disables the context-change seed
+is caught by 5 of the 16 seeds.
+
+Limits: `tsconfig` / `package.json` path maps and bundler aliases are still not read (backlog P3); a project that compiles `.ts` to `.js` next to the sources (both present) is resolved by each language's own rule, not by the build.

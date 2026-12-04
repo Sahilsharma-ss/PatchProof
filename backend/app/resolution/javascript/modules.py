@@ -20,10 +20,20 @@ class ModuleLookup:
     via: Optional[str] = None                   # how it was found (evidence)
 
 
+#: a written `.js` specifier names this family of files when it exists (TypeScript's rule), per extension
+FROM_JS_EXTENSION = {".js": (".ts", ".tsx", ".d.ts"), ".jsx": (".tsx", ".d.ts"), ".mjs": (".mts", ".d.mts"), ".cjs": (".cts", ".d.cts")}
+
+
 class ModuleIndex:
+    #: extensions of the OTHER language (design doc 17, section 7) tried after this language's own for an extension-less specifier, and the
+    #: written-extension mapping used when the named file does not exist. A result found this way is an assumption (INFERRED): it holds only
+    #: where the bundler or compiler of the project resolves across the two languages.
+    context_extensions: tuple = (".ts", ".tsx", ".mts", ".cts")
+    context_from_written: dict = FROM_JS_EXTENSION
+
     def __init__(self, view: LayerView):
         self.view = view
-        self._paths = {f.path: f for f in view.files.values()}
+        self._paths = {f.path: f for f in (*view.files.values(), *view.context_files.values())}
         self._top_dirs = {p.split("/")[0] for p in self._paths if "/" in p}
 
     def find(self, spec: str, importer: FileFacts) -> ModuleLookup:
@@ -57,6 +67,11 @@ class ModuleIndex:
         exact = self._paths.get(base) if ext in SOURCE_EXTENSIONS else None
         if exact is not None:
             return ModuleLookup("FILE", exact, (exact,), via="exact_path")
+        if ext in self.context_from_written:                                   # `./a.js` where only `a.ts` exists
+            stem = base[: -len(ext)]
+            for e in self.context_from_written[ext]:
+                if stem + e in self._paths:
+                    return ModuleLookup("FILE", self._paths[stem + e], (self._paths[stem + e],), via="written_extension_names_other_language")
         # file candidates: base + each extension (a path may itself end in a dot-part, e.g. "./app.config")
         files = [self._paths[base + e] for e in SOURCE_EXTENSIONS if base + e in self._paths]
         if len(files) == 1:
@@ -69,4 +84,11 @@ class ModuleIndex:
             return ModuleLookup("FILE", index[0], (index[0],), via="directory_index")
         if len(index) > 1:
             return ModuleLookup("AMBIGUOUS", files=tuple(index), via="several_index_files")
+        for e in self.context_extensions:
+            if base + e in self._paths:
+                return ModuleLookup("FILE", self._paths[base + e], (self._paths[base + e],), via="extension_of_other_language")
+        for e in self.context_extensions:
+            p2 = f"{base}/index{e}" if base else f"index{e}"
+            if p2 in self._paths:
+                return ModuleLookup("FILE", self._paths[p2], (self._paths[p2],), via="directory_index_of_other_language")
         return ModuleLookup("MISSING", reason="module_not_found", via="not_found")
