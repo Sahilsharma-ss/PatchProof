@@ -1,0 +1,231 @@
+{
+ "package": "css-color",
+ "seed": 7,
+ "spec": [
+  45,
+  10,
+  0
+ ],
+ "sites": [
+  {
+   "id": "src/index.ts:9:import:./js/css-gradient:resolveGradient#0",
+   "split": "test"
+  },
+  {
+   "id": "src/index.ts:10:import:./js/css-var:cssVar#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/cache.ts:80:call:genCache.get#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/cache.ts:100:call:JSON.stringify#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/color.ts:9:import:./cache:getCache#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/color.ts:200:call:RegExp#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/js/color.ts:1255:call:value.toLowerCase().trim#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/js/color.ts:1318:call:value.trim#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/color.ts:1423:call:parseAlpha#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/color.ts:1757:call:Math.sin#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/js/color.ts:2194:call:parseLch#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/color.ts:2362:call:Math.max#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/color.ts:2654:call:parseColorValue#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/convert.ts:12:import:./color:convertColorToHwb#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/convert.ts:55:call:NullObject#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/convert.ts:128:call:getCache#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/convert.ts:182:call:setCache#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/css-calc.ts:20:import:./constant:VAL_SPEC#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/css-calc.ts:51:call:RegExp#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/css-calc.ts:330:call:calc#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/css-calc.ts:446:call:calc#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/css-calc.ts:542:call:Error#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/css-calc.ts:689:call:resolvedValue.endsWith#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/css-calc.ts:758:call:tokenize({ css: value }) .map#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/css-calc.ts:805:call:flatItems.push#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/js/css-calc.ts:979:call:values.join#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/css-gradient.ts:39:call:[ `(?:${CTR}|${AXIS_X})\\\\s+(?:${CTR}|${AXIS_Y})`, `(?:${CTR}|${AXIS_Y})\\\\s+(?:${CTR}|${AXIS_X})`, `(?:${CTR}|${AXIS_X}|${DIM_LEN_PCT})\\\\s+(?:${CTR}|${AXIS_Y}|${DIM_LEN_PCT})`, `(?:${CTR}|${BLOCK})\\\\s+\u2026#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/js/css-gradient.ts:65:call:[ `(?:${DIM_ANGLE}|${TO_SIDE_CORNER})(?:\\\\s+${IN_COLOR_SPACE})?`, `${IN_COLOR_SPACE}(?:\\\\s+(?:${DIM_ANGLE}|${TO_SIDE_CORNER}))?` ].join#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/css-gradient.ts:149:call:value.match#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/js/css-gradient.ts:299:call:validateColorStopList#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/js/css-var.ts:19:import:./constant:FN_VAR#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/js/css-var.ts:19:import:./constant:SYN_FN_CALC#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/css-var.ts:66:call:items.push#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/css-var.ts:86:call:isColor#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/css-var.ts:231:call:resolveVar#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/relative-color.ts:11:import:./cache:NullObject#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/relative-color.ts:22:import:./util:splitValue#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/relative-color.ts:146:call:TypeError#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/relative-color.ts:288:call:channel.push#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/js/relative-color.ts:305:call:isStringOrNumber#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/js/relative-color.ts:329:call:isString#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/relative-color.ts:368:call:value.includes#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/js/relative-color.ts:516:call:REG_FN_REL.test#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/relative-color.ts:540:call:setCache#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/js/relative-color.ts:621:call:Number.isNaN#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/resolve.ts:12:import:./color:convertRgbToHex#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/resolve.ts:73:call:getCache#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/js/resolve.ts:122:call:setCache#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/resolve.ts:197:call:resolveColorValue#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/js/resolve.ts:214:call:value.startsWith#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/js/resolve.ts:257:call:value.startsWith#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/js/util.ts:160:call:getCache#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/util.ts:378:call:Math.min#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/util.ts:412:call:isString#0",
+   "split": "test"
+  },
+  {
+   "id": "src/js/util.ts:421:call:isAbsoluteSizeOrLength#0",
+   "split": "test"
+  }
+ ]
+}

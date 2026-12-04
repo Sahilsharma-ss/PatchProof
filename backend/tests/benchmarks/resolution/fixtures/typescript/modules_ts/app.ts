@@ -1,0 +1,26 @@
+import { u } from "./src/utils";  //=> import ./src/utils:u | internal src/utils/index.ts::u exact
+import { s } from "./src/utils/str.js";  //=> import ./src/utils/str.js:s | internal src/utils/str.ts::s exact
+import { s as s2 } from "./src/utils/str";  //=> import ./src/utils/str:s | internal src/utils/str.ts::s exact
+import { fromTs } from "./src/utils/both";  //=> import ./src/utils/both:fromTs | internal src/utils/both.ts::fromTs exact
+import { fromTsx } from "./src/utils/both";  //=> import ./src/utils/both:fromTsx | unresolvable member_not_found
+import { declared } from "./src/utils/decl";  //=> import ./src/utils/decl:declared | internal src/utils/decl.d.ts::declared exact
+import { m } from "./src/utils/esm.mjs";  //=> import ./src/utils/esm.mjs:m | internal src/utils/esm.mts::m exact
+import Button, { Icon } from "./src/ui/Button";  //=> import ./src/ui/Button:default | internal src/ui/Button.tsx::Button exact ;; import ./src/ui/Button:Icon | internal src/ui/Button.tsx::Icon exact
+import type { Opts } from "./src/utils";  //=> import ./src/utils:Opts | internal src/utils/index.ts::Opts exact
+import x from "@/aliased";  //=> import @/aliased:default | unresolvable alias_unsupported
+import y from "src/utils";  //=> import src/utils:default | unresolvable module_not_found
+import data from "./data.json";  //=> import ./data.json:default | unresolvable asset_module
+import fs from "node:fs";  //=> import node:fs:default | external stdlib fs
+import { z } from "zod";  //=> import zod:z | external third_party zod.z
+import missing from "./missing";  //=> import ./missing:default | unresolvable module_not_found
+
+u();  //=> u | internal src/utils/index.ts::u exact
+s();  //=> s | internal src/utils/str.ts::s exact
+s2();  //=> s2 | internal src/utils/str.ts::s exact
+fromTs();  //=> fromTs | internal src/utils/both.ts::fromTs exact
+declared(1);  //=> declared | internal src/utils/decl.d.ts::declared exact
+m();  //=> m | internal src/utils/esm.mts::m exact
+Button();  //=> Button | internal src/ui/Button.tsx::Button exact
+Icon();  //=> Icon | internal src/ui/Button.tsx::Icon exact
+missing();  //=> missing | unresolvable import_unresolved
+fromTsx();  //=> fromTsx | unresolvable import_unresolved

@@ -61,3 +61,8 @@ PYTHON = register_language(BenchmarkLanguage(
 JAVASCRIPT = register_language(BenchmarkLanguage(
     name="javascript", file_languages=("javascript",), extensions=(".js", ".jsx", ".mjs", ".cjs"), comment_marker="//=>",
     parse=parser_manager_parse("javascript")))
+
+
+TYPESCRIPT = register_language(BenchmarkLanguage(
+    name="typescript", file_languages=("typescript",), extensions=(".ts", ".tsx", ".mts", ".cts"), comment_marker="//=>",
+    parse=parser_manager_parse("typescript")))

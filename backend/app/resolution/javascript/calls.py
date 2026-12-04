@@ -33,7 +33,8 @@ MAX_ALIAS_DEPTH = 4
 
 @dataclass
 class Val:
-    kind: str                                  # SYMBOL | MODULE | INSTANCE | EXTERNAL | VALUE | SUPER | DEAD
+    kind: str                                  # SYMBOL | MODULE | INSTANCE | INSTANCES | EXTERNAL | VALUE | SUPER | DEAD
+    candidates: tuple = ()                     # INSTANCES: the classes a value may be an instance of (TypeScript unions)
     symbol: Optional[SymbolFacts] = None       # SYMBOL / INSTANCE (the class) / SUPER (the enclosing class)
     file: Optional[FileFacts] = None           # MODULE
     external: Optional[dict] = None            # EXTERNAL
@@ -48,11 +49,14 @@ def dead(kind: str, reason: str, via: str = "scope", candidates: Optional[list[C
 
 
 class CallResolver:
+    class_graph_cls = ClassGraph
+
     def __init__(self, view: LayerView, imports: ImportResolver, scopes: Scopes):
         self.view = view
         self.imports = imports
         self.scopes = scopes
-        self.classes = ClassGraph(view, self._expression_outcome)
+        self.classes = self.class_graph_cls(view, self._expression_outcome)
+        self._space = "value"
         self._alias_active: set[tuple] = set()
 
     # ------------------------------------------------------------------ public
@@ -76,6 +80,9 @@ class CallResolver:
     # ------------------------------------------------------------------ callee value
 
     def _callee(self, call: CallFacts, expr: str, f: FileFacts, owner: Optional[SymbolFacts], ev: EvidenceBuilder) -> Val:
+        special = self._special_callee(call, expr, f, owner, ev)
+        if special is not None:
+            return special
         new = parse_new(expr)
         if new is not None:
             base = self._chain_value(new.callee, f, owner, ev, frozenset(call.extra.get("lambda_params") or ()))
@@ -90,6 +97,10 @@ class CallResolver:
         if segs is None:
             return dead("UNRESOLVED", "untyped_receiver" if call.call_kind == "ATTRIBUTE" else "dynamic_callee")
         return self._chain_value(segs, f, owner, ev, frozenset(call.extra.get("lambda_params") or ()))
+
+    def _special_callee(self, call: CallFacts, expr: str, f: FileFacts, owner: Optional[SymbolFacts], ev: EvidenceBuilder) -> Optional[Val]:
+        """Hook: callee shapes a language adds (TypeScript: call results, casts, non-null). JavaScript: none."""
+        return None
 
     def _chain_value(self, segs: list[str], f: FileFacts, owner: Optional[SymbolFacts], ev: EvidenceBuilder,
                      shadow: frozenset = frozenset()) -> Val:
@@ -110,8 +121,8 @@ class CallResolver:
         if name in shadow:
             ev.step("scope", scope="callback_parameter", name=name)
             return Val("VALUE", via="parameter")
-        lk = self.scopes.lookup(name, f, owner)
-        if lk.kind != "NONE" and owner is not None and name not in (owner.extra.get("free_names") or ()) \
+        lk = self.scopes.lookup(name, f, owner, self._space)
+        if lk.kind != "NONE" and self._space == "value" and owner is not None and name not in (owner.extra.get("free_names") or ()) \
                 and not any(d.level == 0 for d in lk.decls):
             # the extractor binds the name inside this function (e.g. a pattern or catch parameter), but the only
             # declarations the resolver can see are outside it: the outer one is hidden, so it must not be linked
@@ -129,6 +140,8 @@ class CallResolver:
         return self._decl_value(lk.decl, name, f, owner, ev)
 
     def _free_name(self, name: str, f: FileFacts, owner: Optional[SymbolFacts], ev: EvidenceBuilder) -> Val:
+        if self._space == "type":                       # a type name nobody declares is a library or global type
+            return dead("UNRESOLVED", "name_not_found")
         if owner is not None and name not in (owner.extra.get("free_names") or ()):
             # the extractor binds this name inside the function, but no declaration of it is visible to the resolver
             ev.step("scope", name=name, via="local_binding_not_visible")
@@ -142,7 +155,7 @@ class CallResolver:
     def _decl_value(self, d: Decl, name: str, f: FileFacts, owner: Optional[SymbolFacts], ev: EvidenceBuilder) -> Val:
         if d.kind == "param":
             ev.step("scope", scope="parameter", name=name)
-            return Val("VALUE", via="parameter")
+            return self._parameter_value(d.param, name, f, owner, ev)
         if d.kind == "symbol":
             s = d.symbol
             ev.step("scope", scope="module" if d.level == len(self.scopes.chain(owner)) else "function", name=name,
@@ -159,8 +172,19 @@ class CallResolver:
             return self._from_outcome(out, "import")
         return self._variable(d.var, name, f, ev)
 
+    def _parameter_value(self, p, name: str, f: FileFacts, owner: Optional[SymbolFacts], ev: EvidenceBuilder) -> Val:
+        """Hook: what a parameter denotes. JavaScript has no declared types: an unknown value."""
+        return Val("VALUE", via="parameter")
+
+    def _declared_variable(self, v: VariableFacts, name: str, f: FileFacts, ev: EvidenceBuilder) -> Optional[Val]:
+        """Hook: a variable whose declared type is known. JavaScript: none."""
+        return None
+
     def _variable(self, v: VariableFacts, name: str, f: FileFacts, ev: EvidenceBuilder) -> Val:
         ev.step("scope", scope="variable", name=name, line=v.line)
+        declared = self._declared_variable(v, name, f, ev)
+        if declared is not None:
+            return declared
         text = (v.value or "").strip()
         const = bool(v.extra.get("is_constant")) and v.kind == "ASSIGN"
         owner = self.view.symbols.get(v.symbol_id) if v.symbol_id else None
@@ -269,6 +293,9 @@ class CallResolver:
                 return Val("SYMBOL", symbol=m, via=via)
             if len(found) > 1:
                 return dead("UNRESOLVED", "rebound", via)
+            declared = self._declared_attribute(cls, name, static, ev)
+            if declared is not None:
+                return declared
             # an attribute (this.x = ...) holds a value: typed when it is only ever assigned `new X()`
             typed, caveats = self.classes.attribute_class(cls, name, static, self._resolve_new)
             if typed is not None:
@@ -282,6 +309,10 @@ class CallResolver:
                 "EXTERNAL": dead("UNRESOLVED", "external_base", via),
                 "UNKNOWN": dead("UNRESOLVED", "mro_incomplete", via),
                 "INVALID": dead("UNRESOLVED", "cycle", via)}[ch.state]
+
+    def _declared_attribute(self, cls: SymbolFacts, name: str, static: bool, ev: EvidenceBuilder) -> Optional[Val]:
+        """Hook: the declared type of an attribute. JavaScript: none."""
+        return None
 
     def _resolve_new(self, text: str, owner: Optional[SymbolFacts]) -> Optional[SymbolFacts]:
         new = parse_new(text)

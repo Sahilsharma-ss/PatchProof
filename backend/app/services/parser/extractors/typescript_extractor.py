@@ -402,6 +402,13 @@ class TypeScriptExtractor(JavaScriptExtractor):
                 self._t(ident, ctx) if ident is not None else None, False, cond, kind="require",
             )
 
+    def _declared_names(self, decl: Node, ctx: _Ctx) -> list[str]:
+        """`export declare function f(): void;` wraps the declaration in an ambient_declaration node."""
+        if decl.type == "ambient_declaration":
+            inner = next((c for c in decl.named_children if c.type != "comment"), None)
+            return self._declared_names(inner, ctx) if inner is not None else []
+        return super()._declared_names(decl, ctx)
+
     def _collect_exports(self, root: Node, ctx: _Ctx) -> tuple[list[str], dict[str, str], bool]:
         public, locals_map, opaque = super()._collect_exports(root, ctx)
         for node in root.named_children:                       # export = Foo;

@@ -26,7 +26,7 @@ TREE = {
     "src/utils.py": "def u():\n    return 1\n",
     "lib/utils.py": "def u():\n    return 2\n",
     "scripts/go.py": "import utils\n\n\ndef run():\n    return utils.u()\n",
-    "view.ts": "function a() { return b(); }\n",
+    "View.java": "class View {\n  int a() { return b(); }\n}\n",
 }
 
 
@@ -222,7 +222,7 @@ def test_reference_evidence_documents_the_proof(db, real, repo):
 def test_pending_references_have_no_evidence_yet(db, real, repo):
     with read_transaction(db):
         svc = service(db, real.alice, repo)
-        js = svc.list_file_calls("view.ts").data[0]
+        js = svc.list_file_calls("View.java").data[0]
         e = svc.get_call_evidence(js.call_id).data
     assert (e.resolution, e.resolved, e.evidence, e.method, e.resolver_version) == ("PENDING", False, None, None, None)
 
@@ -237,7 +237,7 @@ def test_summary_reports_resolution_coverage_and_why_the_rest_is_not_resolved(db
     assert {"EXACT", "INFERRED", "EXTERNAL", "UNRESOLVED", "AMBIGUOUS", "PENDING"} == set(c.calls.by_status)
     assert c.calls.reasons == {"name_not_found": 1, "partial_file": 1, "multiple_roots": 1}
     assert c.calls.affected_by_incomplete_files == 1                              # `nothing_here()` in the PARTIAL file
-    assert c.calls.pending_by_language == {"typescript": 1}                       # nobody has attempted TypeScript (no resolver yet)
+    assert c.calls.pending_by_language == {"java": 1}                             # nobody has attempted Java (no resolver yet)
     attempted = c.calls.total - 1
     assert c.calls.classified_fraction == round((c.calls.by_status["EXACT"] + c.calls.by_status["INFERRED"] + c.calls.by_status["EXTERNAL"]) / attempted, 4)
     assert c.imports.pending_by_language == {} and set(c.imports.by_status) <= {"EXACT", "EXTERNAL", "AMBIGUOUS", "UNRESOLVED", "INFERRED"}
@@ -342,7 +342,7 @@ def test_http_contract_and_errors(client, real, repo):
 def test_pending_calls_are_counted_as_pending_not_as_unresolved(db, real, repo):
     with read_transaction(db):
         svc = service(db, real.alice, repo)
-        d = svc.get_callees(sid(svc, "view.ts", "a")).data
+        d = svc.get_callees(sid(svc, "View.java", "View.a")).data
     assert (d.total_calls, d.pending_count, d.unresolved_by_reason, d.ambiguous_count, d.resolved, d.external) == (1, 1, {}, 0, [], [])
 
 

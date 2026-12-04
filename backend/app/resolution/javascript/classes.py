@@ -68,7 +68,11 @@ class ClassGraph:
                if m.name == name and m.type in ("METHOD", "FUNCTION") and ("static" in m.tags) == static]
         if static:
             out += self._static_assigned.get((cls.symbol_id, name), [])
-        return out
+        return self.collapse(out)
+
+    def collapse(self, defs: list[SymbolFacts]) -> list[SymbolFacts]:
+        """Hook: definitions that are one member (TypeScript overload signatures). JavaScript: as they are."""
+        return defs
 
     def attribute_owners(self, cls: SymbolFacts, name: str, static: bool) -> list:
         """Variable declarations of `this.name = ...` (or static fields) inside `cls`."""
@@ -127,7 +131,7 @@ class ClassGraph:
                 out.state = "UNKNOWN"
                 break
             nxt = self.view.symbols.get(o.symbol_id)
-            if nxt is None or nxt.type != "CLASS":
+            if nxt is None or nxt.type not in ("CLASS", "INTERFACE"):
                 out.state = "UNKNOWN"
                 break
             if nxt.symbol_id in seen:

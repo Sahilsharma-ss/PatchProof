@@ -1,0 +1,227 @@
+{
+ "package": "react-query",
+ "seed": 7,
+ "spec": [
+  40,
+  14,
+  0
+ ],
+ "sites": [
+  {
+   "id": "src/HydrationBoundary.tsx:90:call:useQueryClient#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/HydrationBoundary.tsx:92:call:React.useRef#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/HydrationBoundary.tsx:93:call:React.useEffect#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/HydrationBoundary.tsx:113:call:React.useMemo#0",
+   "split": "test"
+  },
+  {
+   "id": "src/QueryClientProvider.tsx:2:import:react:*#0",
+   "split": "test"
+  },
+  {
+   "id": "src/QueryClientProvider.tsx:3:import:@tanstack/query-core:QueryClient#0",
+   "split": "test"
+  },
+  {
+   "id": "src/QueryClientProvider.tsx:8:call:React.createContext#0",
+   "split": "test"
+  },
+  {
+   "id": "src/QueryClientProvider.tsx:75:call:client.unmount#0",
+   "split": "test"
+  },
+  {
+   "id": "src/QueryClientProvider.tsx:80:call:QueryClientContext.Provider#0",
+   "split": "test"
+  },
+  {
+   "id": "src/QueryErrorResetBoundary.tsx:103:call:React.useContext#0",
+   "split": "test"
+  },
+  {
+   "id": "src/QueryErrorResetBoundary.tsx:166:call:children#0",
+   "split": "test"
+  },
+  {
+   "id": "src/errorBoundaryUtils.ts:2:import:@tanstack/query-core:shouldThrowError#0",
+   "split": "test"
+  },
+  {
+   "id": "src/index.ts:36:import:./useQueries:QueriesResults#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/infiniteQueryOptions.ts:1:import:@tanstack/query-core:QueryKey#0",
+   "split": "test"
+  },
+  {
+   "id": "src/queryOptions.ts:1:import:@tanstack/query-core:OmitKeyof#0",
+   "split": "test"
+  },
+  {
+   "id": "src/suspense.ts:45:call:Math.max#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/suspense.ts:50:call:clamp#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/suspense.ts:100:call:observer.fetchOptimistic#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/suspense.ts:100:call:observer.fetchOptimistic(defaultedOptions).catch#0",
+   "split": "test"
+  },
+  {
+   "id": "src/suspense.ts:101:call:errorResetBoundary.clearReset#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/types.ts:3:import:@tanstack/query-core:Override#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/useBaseQuery.ts:64:call:useQueryErrorResetBoundary#0",
+   "split": "test"
+  },
+  {
+   "id": "src/useBaseQuery.ts:95:call:React.useState#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/useBaseQuery.ts:97:call:Observer#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/useBaseQuery.ts:115:call:notifyManager.batchCalls#0",
+   "split": "test"
+  },
+  {
+   "id": "src/useBaseQuery.ts:127:call:observer.getCurrentResult#0",
+   "split": "test"
+  },
+  {
+   "id": "src/useBaseQuery.ts:131:call:shouldSuspend#0",
+   "split": "test"
+  },
+  {
+   "id": "src/useBaseQuery.ts:132:call:fetchOptimistic#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/useInfiniteQuery.ts:359:call:useBaseQuery#0",
+   "split": "test"
+  },
+  {
+   "id": "src/useIsFetching.ts:50:call:notifyManager.batchCalls#0",
+   "split": "test"
+  },
+  {
+   "id": "src/useIsFetching.ts:50:call:queryCache.subscribe#0",
+   "split": "test"
+  },
+  {
+   "id": "src/useMutation.ts:2:import:@tanstack/query-core:MutationObserver#0",
+   "split": "test"
+  },
+  {
+   "id": "src/useMutation.ts:9:import:./QueryClientProvider:useQueryClient#0",
+   "split": "test"
+  },
+  {
+   "id": "src/useMutation.ts:206:call:React.useEffect#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/useMutation.ts:213:call:observer.subscribe#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/useMutation.ts:217:call:observer.getCurrentResult#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/useMutationState.ts:98:call:mutations.map#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/useMutationState.ts:192:call:createSnapshotFactory#0",
+   "split": "test"
+  },
+  {
+   "id": "src/usePrefetchInfiniteQuery.tsx:70:call:client.getQueryState#0",
+   "split": "test"
+  },
+  {
+   "id": "src/usePrefetchQuery.tsx:56:call:client.getQueryState#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/useQueries.ts:22:import:@tanstack/query-core:ThrowOnError#0",
+   "split": "test"
+  },
+  {
+   "id": "src/useQueries.ts:386:call:useIsRestoring#0",
+   "split": "test"
+  },
+  {
+   "id": "src/useQueries.ts:428:call:observer.getOptimisticResult#0",
+   "split": "test"
+  },
+  {
+   "id": "src/useQueries.ts:433:call:React.useEffect#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/useQueries.ts:441:call:React.useSyncExternalStore#0",
+   "split": "test"
+  },
+  {
+   "id": "src/useQueries.ts:458:call:optimisticResult.flatMap#0",
+   "split": "test"
+  },
+  {
+   "id": "src/useQueries.ts:461:call:shouldSuspend#0",
+   "split": "test"
+  },
+  {
+   "id": "src/useQueries.ts:492:call:getCombinedResult#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/useQuery.ts:4:import:@tanstack/query-core:QueryKey#0",
+   "split": "test"
+  },
+  {
+   "id": "src/useSuspenseInfiniteQuery.ts:124:call:useBaseQuery#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/useSuspenseQueries.ts:3:import:./suspense:defaultThrowOnError#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/useSuspenseQueries.ts:5:import:@tanstack/query-core:QueryClient#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/useSuspenseQuery.ts:2:import:@tanstack/query-core:skipToken#0",
+   "split": "test"
+  },
+  {
+   "id": "src/useSuspenseQuery.ts:84:call:console.error#0",
+   "split": "test"
+  }
+ ]
+}
