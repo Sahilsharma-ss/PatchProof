@@ -22,6 +22,7 @@ class FileContents:
     variables: list[dict[str, Any]] = field(default_factory=list)
     function_calls: list[dict[str, Any]] = field(default_factory=list)
     unresolved_references: list[dict[str, Any]] = field(default_factory=list)
+    entity_references: list[dict[str, Any]] = field(default_factory=list)
 
 
 def _clean(d: dict[str, Any]) -> dict[str, Any]:
@@ -44,7 +45,7 @@ def is_recovered(info: FileInfo) -> bool:
     stored as PARTIAL (its symbols are kept). A file with an error and nothing extracted is FAILED.
     """
     return bool(info.parse_error) and bool(
-        info.symbols or info.imports or info.global_variables or info.module_calls
+        info.symbols or info.imports or info.global_variables or info.module_calls or info.references
     )
 
 
@@ -89,6 +90,7 @@ def map_file_row(
             has_main=info.has_main_guard,
             module_system=info.module_system,
             exports_opaque=info.exports_opaque or None,
+            attrs=info.attributes,
             encoding=info.encoding,
             start_line=info.start_line,
             end_line=info.end_line,
@@ -201,6 +203,7 @@ def map_contents(
                 class_keywords=s.class_keywords,
                 global_declarations=s.global_declarations,
                 nonlocal_declarations=s.nonlocal_declarations,
+                attrs=s.attributes,
             )),
         ))
 
@@ -255,6 +258,20 @@ def map_contents(
 
     for c in info.module_calls:
         out.function_calls.append(_call(repo_id, file_id, None, c))
+
+    for r in info.references:
+        owner = symbol_id_map.get(r.owner) if r.owner else None
+        out.entity_references.append(dict(
+            repo_id=repo_id,
+            file_id=file_id,
+            source_symbol_id=owner,
+            ref_kind=r.kind,
+            ref_name=r.name,
+            qualifier=r.qualifier,
+            line_number=r.start_line,
+            is_dynamic=r.dynamic,
+            extra=_clean(dict(end_line=r.end_line, column=r.column, **r.attributes)),
+        ))
 
     return out
 

@@ -113,6 +113,20 @@ class CallFacts:
     extra: Mapping[str, Any] = _extra()     # language flags: self call, lambda, constructor, ...
 
 
+@dataclass(frozen=True)
+class ReferenceFacts:
+    """A reference of an entity that is not an import or a call (HTML/CSS/SQL/cross-language), as extracted."""
+    ref_id: uuid.UUID
+    file_id: uuid.UUID
+    source_symbol_id: Optional[uuid.UUID]   # None = made by the file itself
+    kind: str                               # registered kind, e.g. HTML_SCRIPT_SRC
+    name: str
+    qualifier: Optional[str]
+    line: Optional[int]
+    dynamic: bool = False
+    extra: Mapping[str, Any] = _extra()
+
+
 def _x(row: Mapping[str, Any]) -> Mapping[str, Any]:
     x = row.get("extra")
     return x if isinstance(x, dict) else {}
@@ -122,7 +136,8 @@ class LayerView:
     def __init__(self, repo_id, snapshot_id, languages: str | Iterable[str], *, files: Iterable[FileFacts],
                  symbols: Iterable[SymbolFacts] = (), variables: Iterable[VariableFacts] = (),
                  imports: Iterable[ImportFacts] = (), calls: Iterable[CallFacts] = (),
-                 parameters: Iterable[ParameterFacts] = (), extra_roots: Iterable[str] = ()):
+                 parameters: Iterable[ParameterFacts] = (), extra_roots: Iterable[str] = (),
+                 references: Iterable[ReferenceFacts] = (), context_files: Iterable[FileFacts] = ()):
         self.repo_id = repo_id
         self.snapshot_id = snapshot_id
         self.languages: tuple[str, ...] = (languages,) if isinstance(languages, str) else tuple(languages)
@@ -139,8 +154,17 @@ class LayerView:
         self.imports_by_file: dict[uuid.UUID, list[ImportFacts]] = defaultdict(list)
         self.calls: dict[uuid.UUID, CallFacts] = {}
         self.calls_by_file: dict[uuid.UUID, list[CallFacts]] = defaultdict(list)
+        self.references: dict[uuid.UUID, ReferenceFacts] = {}
+        self.references_by_file: dict[uuid.UUID, list[ReferenceFacts]] = defaultdict(list)
+        # Read-only files of other languages (design doc 17, section 7): they can be targets and sources of facts but
+        # their own references are resolved by the resolver that owns them. Symbols/imports/... of a context file
+        # live in the same dicts as the own files' (a file id tells them apart through `context_file_ids`).
+        self.context_files: dict[uuid.UUID, FileFacts] = {f.file_id: f for f in context_files}
+        self.context_file_ids = frozenset(self.context_files)
+        self.all_files_by_path: dict[str, FileFacts] = {f.path: f for f in self.context_files.values()}
+        self.all_files_by_path.update(self.files_by_path)
         for s in symbols:
-            if s.file_id in self.files:
+            if s.file_id in self.files or s.file_id in self.context_files:
                 self.symbols[s.symbol_id] = s
                 self.symbols_by_file[s.file_id].append(s)
         for s in self.symbols.values():
@@ -148,17 +172,21 @@ class LayerView:
         for p in parameters:
             if p.symbol_id in self.symbols:
                 self.parameters[p.symbol_id].append(p)
+        for r in references:
+            if r.file_id in self.files:
+                self.references[r.ref_id] = r
+                self.references_by_file[r.file_id].append(r)
         for v in variables:
-            if v.file_id in self.files:
+            if v.file_id in self.files or v.file_id in self.context_files:
                 self.variables_by_file[v.file_id].append(v)
                 if v.symbol_id is not None:
                     self.variables_by_symbol[v.symbol_id].append(v)
         for i in imports:
-            if i.file_id in self.files:
+            if i.file_id in self.files or i.file_id in self.context_files:
                 self.imports[i.import_id] = i
                 self.imports_by_file[i.file_id].append(i)
         for c in calls:
-            if c.file_id in self.files:
+            if c.file_id in self.files or c.file_id in self.context_files:
                 self.calls[c.call_id] = c
                 self.calls_by_file[c.file_id].append(c)
         for lst in self.symbols_by_file.values():
@@ -171,15 +199,22 @@ class LayerView:
             lst.sort(key=lambda i: (i.line or 0, i.module, i.name or ""))
         for lst in self.calls_by_file.values():
             lst.sort(key=lambda c: (c.line or 0, str(c.call_id)))
+        for lst in self.references_by_file.values():
+            lst.sort(key=lambda r: (r.line or 0, r.kind, r.name, str(r.ref_id)))
 
     def path_of(self, file_id: uuid.UUID) -> str:
-        return self.files[file_id].path
+        f = self.files.get(file_id) or self.context_files[file_id]
+        return f.path
+
+    def file(self, file_id: uuid.UUID) -> FileFacts:
+        return self.files.get(file_id) or self.context_files[file_id]
 
     @classmethod
     def from_rows(cls, repo_id, snapshot_id, languages: str | Iterable[str], *, files: Iterable[Mapping],
                   symbols: Iterable[Mapping] = (), variables: Iterable[Mapping] = (), imports: Iterable[Mapping] = (),
                   calls: Iterable[Mapping] = (), parameters: Iterable[Mapping] = (),
-                  extra_roots: Iterable[str] = ()) -> "LayerView":
+                  extra_roots: Iterable[str] = (), references: Iterable[Mapping] = (),
+                  context_files: Iterable[Mapping] = ()) -> "LayerView":
         default_language = languages if isinstance(languages, str) else next(iter(languages), "")
 
         def file_facts(r):
@@ -220,7 +255,13 @@ class LayerView:
                              x.get("callee_expr") or "", x.get("arg_count") or 0,
                              tuple(str(a) for a in (r.get("arguments") or ())), x)
 
+        def reference_facts(r):
+            return ReferenceFacts(r["ref_id"], r["file_id"], r.get("source_symbol_id"), r["ref_kind"], r["ref_name"],
+                                  r.get("qualifier"), r.get("line_number"), bool(r.get("is_dynamic")), _x(r))
+
         return cls(repo_id, snapshot_id, languages, files=[file_facts(r) for r in files],
                    symbols=[symbol_facts(r) for r in symbols], variables=[variable_facts(r) for r in variables],
                    imports=[import_facts(r) for r in imports], calls=[call_facts(r) for r in calls],
-                   parameters=[parameter_facts(r) for r in parameters], extra_roots=extra_roots)
+                   parameters=[parameter_facts(r) for r in parameters], extra_roots=extra_roots,
+                   references=[reference_facts(r) for r in references],
+                   context_files=[file_facts(r) for r in context_files])

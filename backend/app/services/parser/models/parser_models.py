@@ -145,6 +145,33 @@ class ImportInfo:
 
 
 @dataclass
+class ReferenceInfo:
+    """
+    A reference an entity makes to something else, as WRITTEN (a fact). Used by languages whose constructs are not
+    function calls or imports: an HTML `<script src>`, a `<label for>`, a CSS `var(--x)`, a SQL foreign key or table
+    reference, a `getElementById('x')`. Resolution (what it denotes) is derived later and stored beside it
+    (`entity_references`); the extractor never resolves.
+    """
+    # Registered kind (app/resolution/reference_kinds.py), e.g. HTML_SCRIPT_SRC, CSS_VAR_USE, SQL_FOREIGN_KEY.
+    kind: str
+    # The referenced name or path exactly as written (quotes and url() wrappers removed): "./app.js", "#top", "--gap".
+    name: str
+    start_line: int = 0
+    end_line: int = 0
+    # 0-based offset within start_line, in UTF-8 bytes (like CallInfo.column).
+    column: int = 0
+    # Parser symbol_id of the entity that contains the reference; None = the file itself.
+    owner: Optional[str] = None
+    # Kind-specific context that is part of the reference's identity (a SQL table qualifier, the CSS property a
+    # var() sits in, the form a label belongs to ...).
+    qualifier: Optional[str] = None
+    # The value is built at run time (a template, a concatenation, a variable): the extractor kept what it saw but
+    # a resolver must not guess the target.
+    dynamic: bool = False
+    attributes: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
 class SymbolInfo:
     name: str
     # CLASS | FUNCTION | METHOD, plus INTERFACE | ENUM | STRUCT | NAMESPACE
@@ -223,6 +250,9 @@ class SymbolInfo:
     # name -> module/package candidates the resolver should try (Java: wildcard-import
     # packages and the file's own package) for WILDCARD / PACKAGE names.
     free_name_candidates: dict[str, list[str]] = field(default_factory=dict)
+    # Entity facts that have no home in the programming-language fields above (HTML tag/id/classes/attributes, CSS
+    # selector and declarations, SQL column types and constraints, ...). JSON-compatible; stored as extra["attrs"].
+    attributes: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -265,6 +295,10 @@ class FileInfo:
     content_hash: str = ""
     # Set when the file could not be read/parsed; other fields are partial.
     parse_error: Optional[str] = None
+    # References made by the file's entities that are not imports or calls (see ReferenceInfo).
+    references: list[ReferenceInfo] = field(default_factory=list)
+    # File-level facts of languages with their own (doctype, SQL dialect, charset ...). Stored as extra["attrs"].
+    attributes: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

@@ -16,6 +16,9 @@ tree-sitter
 tree-sitter-java
 tree-sitter-javascript
 tree-sitter-typescript
+tree-sitter-html     # MIT
+tree-sitter-css      # MIT
+sqlglot>=30,<31      # MIT: SQL parsing (standard, MySQL, PostgreSQL dialects); pglast was rejected, it is GPL-3.0
 
 # Tests
 pytest

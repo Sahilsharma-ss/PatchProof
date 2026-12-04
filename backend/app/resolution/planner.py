@@ -52,9 +52,11 @@ def _params(repo_id, snapshot_id, languages, **more):
     return {"r": repo_id, "s": snapshot_id, "langs": list(languages), **more}
 
 
-def stale_files(db: Session, repo_id, snapshot_id, languages: Iterable[str], version: int) -> set[uuid.UUID]:
+def stale_files(db: Session, repo_id, snapshot_id, languages: Iterable[str], version: int, *,
+                ref_kinds: Iterable[str] = (), edge_types: Iterable[str] = ()) -> set[uuid.UUID]:
     """Files holding a reference that is PENDING, from an older resolver version, or inconsistent with its candidates."""
-    p = _params(repo_id, snapshot_id, languages, v=version, cap=MAX_CANDIDATES)
+    p = _params(repo_id, snapshot_id, languages, v=version, cap=MAX_CANDIDATES, kinds=list(ref_kinds),
+                edges=list(edge_types))
     out: set[uuid.UUID] = set()
     queries = [
         f"""SELECT DISTINCT c.source_file_id FROM function_calls c JOIN files f ON f.repo_id = c.repo_id AND f.file_id = c.source_file_id
@@ -69,15 +71,27 @@ def stale_files(db: Session, repo_id, snapshot_id, languages: Iterable[str], ver
             JOIN files f ON f.repo_id = s.repo_id AND f.file_id = s.file_id
             WHERE {_SCOPE} AND r.relationship_type IN ('INHERITS', 'IMPLEMENTS', 'OVERRIDES') AND r.resolver_version IS DISTINCT FROM :v""",
     ]
+    if p["kinds"]:
+        queries.append(f"""SELECT DISTINCT e.file_id FROM entity_references e JOIN files f ON f.repo_id = e.repo_id AND f.file_id = e.file_id
+            WHERE {_SCOPE} AND e.ref_kind = ANY(:kinds) AND (e.resolution = 'PENDING' OR e.resolver_version IS DISTINCT FROM :v
+              OR (e.resolution = 'AMBIGUOUS' AND LEAST(e.candidate_count, :cap) <>
+                  (SELECT count(*) FROM reference_candidates rc WHERE rc.ref_id = e.ref_id)))""")
+    if p["edges"]:
+        queries.append(f"""SELECT DISTINCT s.file_id FROM relationships r JOIN symbols s ON s.repo_id = r.repo_id AND s.symbol_id = r.source_symbol_id
+            JOIN files f ON f.repo_id = s.repo_id AND f.file_id = s.file_id
+            WHERE {_SCOPE} AND r.relationship_type = ANY(:edges) AND r.resolver_version IS DISTINCT FROM :v""")
     for q in queries:
         out |= {row[0] for row in db.execute(text(q), p)}
     return out
 
 
-def load_dependencies(db: Session, repo_id, snapshot_id, languages: Iterable[str]) -> Dependencies:
-    p = _params(repo_id, snapshot_id, languages, cap=MAX_CONSULTED)
+def load_dependencies(db: Session, repo_id, snapshot_id, languages: Iterable[str], *,
+                      ref_kinds: Iterable[str] = ()) -> Dependencies:
+    p = _params(repo_id, snapshot_id, languages, cap=MAX_CONSULTED, kinds=list(ref_kinds))
+    # Evidence names files by path, and may name files of ANOTHER language (a script reading an HTML page): look up every
+    # file of the snapshot.
     path_to_id = {path: fid for path, fid in db.execute(
-        text(f"SELECT f.file_path, f.file_id FROM files f WHERE {_SCOPE}"), p)}
+        text("SELECT f.file_path, f.file_id FROM files f WHERE f.repo_id = :r AND f.snapshot_id = :s"), p)}
     dep = Dependencies()
 
     def add(rows):
@@ -102,19 +116,38 @@ def load_dependencies(db: Session, repo_id, snapshot_id, languages: Iterable[str
                             JOIN symbols src ON src.repo_id = r.repo_id AND src.symbol_id = r.source_symbol_id
                             JOIN symbols tgt ON tgt.repo_id = r.repo_id AND tgt.symbol_id = r.target_symbol_id
                             JOIN files f ON f.repo_id = src.repo_id AND f.file_id = src.file_id WHERE {_SCOPE}"""), p))
+    if p["kinds"]:
+        add(db.execute(text(f"""SELECT e.file_id, e.target_file_id FROM entity_references e JOIN files f ON f.repo_id = e.repo_id AND f.file_id = e.file_id
+                                WHERE {_SCOPE} AND e.ref_kind = ANY(:kinds) AND e.target_file_id IS NOT NULL"""), p))
+        add(db.execute(text(f"""SELECT e.file_id, s.file_id FROM entity_references e JOIN symbols s ON s.repo_id = e.repo_id AND s.symbol_id = e.target_symbol_id
+                                JOIN files f ON f.repo_id = e.repo_id AND f.file_id = e.file_id
+                                WHERE {_SCOPE} AND e.ref_kind = ANY(:kinds)"""), p))
+        add(db.execute(text(f"""SELECT e.file_id, rc.candidate_file_id FROM reference_candidates rc
+                                JOIN entity_references e ON e.repo_id = rc.repo_id AND e.ref_id = rc.ref_id
+                                JOIN files f ON f.repo_id = e.repo_id AND f.file_id = e.file_id
+                                WHERE {_SCOPE} AND e.ref_kind = ANY(:kinds) AND rc.candidate_file_id IS NOT NULL"""), p))
+        add(db.execute(text(f"""SELECT e.file_id, s.file_id FROM reference_candidates rc
+                                JOIN entity_references e ON e.repo_id = rc.repo_id AND e.ref_id = rc.ref_id
+                                JOIN symbols s ON s.repo_id = rc.repo_id AND s.symbol_id = rc.candidate_symbol_id
+                                JOIN files f ON f.repo_id = e.repo_id AND f.file_id = e.file_id
+                                WHERE {_SCOPE} AND e.ref_kind = ANY(:kinds)"""), p))
     # every file a result says it read
-    for table, owner in (("function_calls", "c.source_file_id"), ("imports", "c.file_id")):
+    tables = [("function_calls", "c.source_file_id"), ("imports", "c.file_id")]
+    if p["kinds"]:
+        tables.append(("entity_references", "c.file_id"))
+    for table, owner in tables:
         alias = "c"
+        kind_filter = f" AND {alias}.ref_kind = ANY(:kinds)" if table == "entity_references" else ""
         for src, path in db.execute(text(f"""
                 SELECT DISTINCT {owner}, p.path FROM {table} {alias}
                 JOIN files f ON f.repo_id = {alias}.repo_id AND f.file_id = {owner}
                 CROSS JOIN LATERAL jsonb_array_elements_text({alias}.evidence #> '{{completeness,consulted}}') AS p(path)
-                WHERE {_SCOPE}"""), p):
+                WHERE {_SCOPE}{kind_filter}"""), p):
             if path in path_to_id:
                 add([(src, path_to_id[path])])
         dep.unbounded |= {r[0] for r in db.execute(text(f"""
                 SELECT DISTINCT {owner} FROM {table} {alias} JOIN files f ON f.repo_id = {alias}.repo_id AND f.file_id = {owner}
-                WHERE {_SCOPE} AND ({alias}.evidence #>> '{{completeness,consulted_count}}')::int > :cap"""), p)}
+                WHERE {_SCOPE}{kind_filter} AND ({alias}.evidence #>> '{{completeness,consulted_count}}')::int > :cap"""), p)}
     for src, path in db.execute(text(f"""
             SELECT DISTINCT s.file_id, p.path FROM relationships r
             JOIN symbols s ON s.repo_id = r.repo_id AND s.symbol_id = r.source_symbol_id

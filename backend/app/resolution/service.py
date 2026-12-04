@@ -18,7 +18,8 @@ from database.models import Scan
 from . import planner
 from .loader import load_layer, snapshot_languages
 from .registry import resolvers_for
-from .sink import HierarchyWriteStats, WriteStats, write_call_results, write_hierarchy, write_import_results
+from .sink import (EdgeWriteStats, HierarchyWriteStats, WriteStats, write_call_results, write_edges, write_hierarchy,
+                   write_import_results, write_reference_results)
 
 
 @dataclass
@@ -39,6 +40,12 @@ class ResolverStats:
     bases: Counter = field(default_factory=Counter)             # status of each base-class reference
     overrides: int = 0
     hierarchy_write: HierarchyWriteStats = field(default_factory=HierarchyWriteStats)
+    refs: Counter = field(default_factory=Counter)             # entity references: status -> count
+    ref_reasons: Counter = field(default_factory=Counter)
+    refs_write: WriteStats = field(default_factory=WriteStats)
+    edges: int = 0
+    edges_write: EdgeWriteStats = field(default_factory=EdgeWriteStats)
+    has_refs: bool = False                                     # the resolver handles references or edges (extra keys below)
 
     def as_json(self) -> dict:
         return {"languages": list(self.languages), "resolver_version": self.version, "files": self.files,
@@ -46,7 +53,12 @@ class ResolverStats:
                 "files_incomplete": self.files_incomplete, "imports": dict(self.imports),
                 "import_reasons": dict(self.import_reasons), "calls": dict(self.calls),
                 "call_reasons": dict(self.call_reasons), "bases": dict(self.bases), "overrides": self.overrides,
+                **({"references": dict(self.refs), "reference_reasons": dict(self.ref_reasons), "edges": self.edges}
+                   if self.has_refs else {}),
                 "rows_written": {"imports": self.imports_write.changed, "calls": self.calls_write.changed,
+                                 **({"references": self.refs_write.changed,
+                                     "edges": self.edges_write.added + self.edges_write.updated + self.edges_write.removed}
+                                    if self.has_refs else {}),
                                  "hierarchy_edges": self.hierarchy_write.edges_added + self.hierarchy_write.edges_updated
                                  + self.hierarchy_write.edges_removed}}
 
@@ -66,7 +78,8 @@ class ChangeSet:
     path_set_changed: bool = False
 
 
-ANALYZE_TABLES = ("files", "symbols", "function_calls", "imports", "relationships", "reference_candidates")
+ANALYZE_TABLES = ("files", "symbols", "function_calls", "imports", "relationships", "reference_candidates",
+                  "entity_references")
 
 
 def refresh_statistics(db: Session) -> None:
@@ -81,7 +94,8 @@ def refresh_statistics(db: Session) -> None:
 def coverage_counts(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID) -> dict:
     """Snapshot-wide counts of stored resolution by status (not just what this run touched)."""
     out: dict = {}
-    for kind, table, col in (("calls", "function_calls", "source_file_id"), ("imports", "imports", "file_id")):
+    for kind, table, col in (("calls", "function_calls", "source_file_id"), ("imports", "imports", "file_id"),
+                             ("references", "entity_references", "file_id")):
         rows = db.execute(text(f"""SELECT t.resolution, count(*) FROM {table} t JOIN files f ON f.repo_id = t.repo_id AND f.file_id = t.{col}
                                    WHERE f.repo_id = :r AND f.snapshot_id = :s GROUP BY t.resolution"""),
                           {"r": repo_id, "s": snapshot_id}).all()
@@ -103,34 +117,50 @@ def resolve_incremental(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID,
     out = ResolutionStats()
     for cls in resolvers_for(wanted):
         langs = tuple(l for l in cls.languages if l in present)
-        view = load_layer(db, repo_id, snapshot_id, langs, with_calls=cls.handles_calls)
+        ctx = tuple(l for l in cls.context_languages if l in present and l not in langs)
+        view = load_layer(db, repo_id, snapshot_id, langs, with_calls=cls.handles_calls,
+                          with_refs=cls.handles_references, ref_kinds=cls.reference_kinds if cls.handles_references else None,
+                          context_languages=ctx, index_all_files=cls.index_all_files)
         resolver = cls(view)
         all_files = set(view.files)
         st = ResolverStats(cls.name, langs, cls.version, files=len(all_files),
                            files_incomplete=sum(1 for f in view.files.values() if not f.complete))
-
+        st.has_refs = cls.handles_references or cls.handles_edges
+        kinds = cls.reference_kinds if cls.handles_references else ()
+        # a context file is a dependency like any other: when it changes, the files that read it re-resolve
+        changed_ids = set(changes.changed_file_ids) if changes else set()
         if full:
             dirty = set(all_files)
         else:
-            dirty = (set(changes.changed_file_ids) & all_files if changes else set()) | (
-                planner.stale_files(db, repo_id, snapshot_id, langs, cls.version) & all_files)
+            dirty = ((changed_ids & all_files) | (planner.stale_files(
+                db, repo_id, snapshot_id, langs, cls.version, ref_kinds=kinds,
+                edge_types=cls.edge_types if cls.handles_edges else ()) & all_files))
         stage_a = full or changes is None or changes.path_set_changed
         if stage_a and cls.path_set_sensitive:
             dirty = set(all_files)
 
         imports_all = None
-        if stage_a:
+        if stage_a and cls.handles_imports:
             # the file set may have changed: a module that was missing or ambiguous can now resolve differently
             imports_all = resolver.resolve_imports(None)
             w = write_import_results(db, repo_id, view.imports.keys(), imports_all, version=cls.version)
             st.imports_write = w
             dirty |= {view.imports[i].file_id for i in w.changed_ids}
-            st.stage_a = True
-        if not full and dirty and dirty != all_files:
-            deps = planner.load_dependencies(db, repo_id, snapshot_id, langs)
+        refs_all = None
+        if stage_a and cls.handles_references:
+            # same reasoning for references: a script, a stylesheet, a table that was missing may exist now
+            refs_all = resolver.resolve_references(None)
+            w = write_reference_results(db, repo_id, view.references.keys(), refs_all, version=cls.version)
+            st.refs_write = w
+            dirty |= {view.references[i].file_id for i in w.changed_ids}
+        st.stage_a = stage_a
+        # a changed context file (another language's, read-only here) dirties the files that depend on it
+        ctx_changed = changed_ids & view.context_file_ids
+        if not full and (dirty or ctx_changed) and dirty != all_files:
+            deps = planner.load_dependencies(db, repo_id, snapshot_id, langs, ref_kinds=kinds)
             for src, targets in resolver.implicit_dependencies().items():
                 deps.deps[src] |= targets
-            dirty = planner.reverse_closure(dirty, deps) & all_files
+            dirty = planner.reverse_closure(dirty | ctx_changed, deps) & all_files
         st.dirty_files = len(dirty)
 
         if not dirty:
@@ -138,18 +168,41 @@ def resolve_incremental(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID,
                 st.imports[r.status] += 1
                 if r.reason:
                     st.import_reasons[r.reason] += 1
+            for r in (refs_all or {}).values():
+                st.refs[r.status] += 1
+                if r.reason:
+                    st.ref_reasons[r.reason] += 1
             out.resolvers[cls.name] = st
             continue
 
-        if imports_all is None:
-            imports = resolver.resolve_imports(dirty)
-            st.imports_write = write_import_results(db, repo_id, view.imports.keys(), imports, version=cls.version)
-        else:
-            imports = {i: r for i, r in imports_all.items() if view.imports[i].file_id in dirty}
-        for r in imports.values():
-            st.imports[r.status] += 1
-            if r.reason:
-                st.import_reasons[r.reason] += 1
+        if cls.handles_imports:
+            if imports_all is None:
+                imports = resolver.resolve_imports(dirty)
+                st.imports_write = write_import_results(db, repo_id, view.imports.keys(), imports, version=cls.version)
+            else:
+                imports = {i: r for i, r in imports_all.items() if view.imports[i].file_id in dirty}
+            for r in imports.values():
+                st.imports[r.status] += 1
+                if r.reason:
+                    st.import_reasons[r.reason] += 1
+
+        if cls.handles_references:
+            if refs_all is None:
+                refs = resolver.resolve_references(dirty)
+                st.refs_write = write_reference_results(db, repo_id, view.references.keys(), refs, version=cls.version)
+            else:
+                refs = {i: r for i, r in refs_all.items() if view.references[i].file_id in dirty}
+            for r in refs.values():
+                st.refs[r.status] += 1
+                if r.reason:
+                    st.ref_reasons[r.reason] += 1
+
+        if cls.handles_edges:
+            edge_result = resolver.resolve_edges(dirty)
+            st.edges = len(edge_result.edges)
+            owned = [s.symbol_id for s in view.symbols.values() if s.file_id in dirty]
+            st.edges_write = write_edges(db, repo_id, view.symbols.keys(), edge_result, edge_types=cls.edge_types,
+                                         version=cls.version, owned_symbol_ids=owned)
 
         if cls.handles_calls:
             calls = resolver.resolve_calls(dirty)

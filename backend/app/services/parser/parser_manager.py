@@ -28,6 +28,10 @@ EXTRACTOR_CLASSES: dict[str, str] = {
     "cpp": ".extractors.cpp_extractor:CppExtractor",
     "javascript": ".extractors.javascript_extractor:JavaScriptExtractor",
     "typescript": ".extractors.typescript_extractor:TypeScriptExtractor",
+    "asset": ".extractors.asset_extractor:AssetExtractor",
+    "html": ".extractors.html_extractor:HtmlExtractor",
+    "css": ".extractors.css_extractor:CssExtractor",
+    "sql": ".extractors.sql.extractor:SqlExtractor",
     "go": ".extractors.go_extractor:GoExtractor",
     "rust": ".extractors.rust_extractor:RustExtractor",
 }

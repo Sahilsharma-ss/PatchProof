@@ -234,3 +234,36 @@ class OverrideEdge:
 class HierarchyResult:
     bases: list[BaseResolution] = field(default_factory=list)
     overrides: list[OverrideEdge] = field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------- derived symbol-to-symbol edges
+
+#: relationship types a resolver may derive besides the class-hierarchy ones (stored in `relationships`)
+DERIVED_EDGE_TYPES = ("STYLES",)
+
+
+@dataclass(frozen=True)
+class DerivedEdge:
+    """`source_id` -> `target_id` of type `relation`: a CSS selector statically matches an HTML/JSX element ..."""
+    source_id: uuid.UUID
+    target_id: uuid.UUID
+    relation: str
+    status: str                      # EXACT | INFERRED
+    method: str
+    evidence: dict
+    line: Optional[int] = None
+
+    def __post_init__(self):
+        if self.relation not in DERIVED_EDGE_TYPES:
+            raise ValueError(f"unknown derived relation {self.relation!r}")
+        if self.status not in LINKED:
+            raise ValueError("a derived edge is EXACT or INFERRED")
+        if self.source_id == self.target_id:
+            raise ValueError("an edge needs two different entities")
+        if len(json.dumps(self.evidence, separators=(",", ":"))) > MAX_EVIDENCE_BYTES:
+            raise ValueError("evidence too large")
+
+
+@dataclass
+class EdgeResult:
+    edges: list[DerivedEdge] = field(default_factory=list)
