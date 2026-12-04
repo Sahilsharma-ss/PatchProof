@@ -96,3 +96,11 @@ def test_dialects_of_the_schema_are_respected(tmp_path):
     w.resolve(CrossResolver)
     r = w.ref("app/a.py", "EMBEDDED_SQL_TABLE", "only_mysql")
     assert r.status in ("EXACT", "INFERRED")                                            # standard-dialect query: compatible with the MySQL schema
+
+
+def test_a_string_with_escapes_reports_one_position_for_all_its_references(tmp_path):
+    w = run(tmp_path, {"app/q.py": 'cur.execute("SELECT mail,\\n id FROM users WHERE id = 1")\n'})
+    cols = [r for r in w.infos["app/q.py"].references if r.kind.startswith("EMBEDDED")]
+    assert {(r.start_line, r.column) for r in cols} == {(1, 12)}                           # the start of the literal
+    sym = next(s for s in w.infos["app/q.py"].symbols if s.symbol_type == "SQL_EMBEDDED_QUERY")
+    assert sym.attributes["position"] == "approximate"

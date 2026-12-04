@@ -1,0 +1,3 @@
+@import "reset.css";
+body{background:url(../img/bg.png);font-family:"Brand",Arial,sans-serif}
+@font-face{font-family:"Brand";src:url(../fonts/brand.woff2) format("woff2")}

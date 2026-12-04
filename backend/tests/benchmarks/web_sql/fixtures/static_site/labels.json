@@ -1,0 +1,160 @@
+[
+ {
+  "file": "site/index.html",
+  "kind": "HTML_STYLESHEET_LINK",
+  "name": "css/main.css",
+  "expect": "EXACT",
+  "target": "site/css/main.css"
+ },
+ {
+  "file": "site/index.html",
+  "kind": "HTML_STYLESHEET_LINK",
+  "name": "css/missing.css",
+  "expect": "UNRESOLVED"
+ },
+ {
+  "file": "site/index.html",
+  "kind": "HTML_LINK_RESOURCE",
+  "name": "/favicon.ico",
+  "expect": "INFERRED",
+  "target": "site/favicon.ico"
+ },
+ {
+  "file": "site/index.html",
+  "kind": "HTML_SCRIPT_SRC",
+  "name": "js/app.js",
+  "expect": "EXACT",
+  "target": "site/js/app.js"
+ },
+ {
+  "file": "site/index.html",
+  "kind": "HTML_SCRIPT_SRC",
+  "name": "https://cdn.example.com/lib.js",
+  "expect": "EXTERNAL"
+ },
+ {
+  "file": "site/index.html",
+  "kind": "HTML_FRAGMENT",
+  "name": "about",
+  "expect": "EXACT",
+  "target": "site/index.html:#about"
+ },
+ {
+  "file": "site/index.html",
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "about.html",
+  "expect": "EXACT",
+  "target": "site/about.html"
+ },
+ {
+  "file": "site/index.html",
+  "kind": "HTML_FRAGMENT",
+  "name": "team",
+  "expect": "EXACT",
+  "target": "site/about.html:#team"
+ },
+ {
+  "file": "site/index.html",
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "nowhere.html",
+  "expect": "UNRESOLVED"
+ },
+ {
+  "file": "site/index.html",
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "mailto:a@b.c",
+  "expect": "EXTERNAL"
+ },
+ {
+  "file": "site/index.html",
+  "kind": "HTML_IMG_SRC",
+  "name": "img/logo.png",
+  "expect": "EXACT",
+  "target": "site/img/logo.png"
+ },
+ {
+  "file": "site/index.html",
+  "kind": "HTML_IMG_SRC",
+  "name": "img/Logo.png",
+  "expect": "UNRESOLVED"
+ },
+ {
+  "file": "site/index.html",
+  "kind": "HTML_FORM_ACTION",
+  "name": "/submit",
+  "expect": "UNRESOLVED"
+ },
+ {
+  "file": "site/index.html",
+  "kind": "HTML_LABEL_FOR",
+  "name": "email",
+  "expect": "EXACT",
+  "target": "site/index.html:#email"
+ },
+ {
+  "file": "site/index.html",
+  "kind": "HTML_LABEL_FOR",
+  "name": "ghost",
+  "expect": "UNRESOLVED"
+ },
+ {
+  "file": "site/index.html",
+  "kind": "HTML_LABEL_FOR",
+  "name": "",
+  "expect": "EXACT",
+  "target": "site/index.html:<input name=n>"
+ },
+ {
+  "file": "site/index.html",
+  "kind": "HTML_FRAGMENT",
+  "name": "dup",
+  "expect": "AMBIGUOUS"
+ },
+ {
+  "file": "site/index.html",
+  "kind": "HTML_FRAGMENT",
+  "name": "nope",
+  "expect": "UNRESOLVED"
+ },
+ {
+  "file": "site/about.html",
+  "kind": "HTML_ANCHOR_HREF",
+  "name": "index.html",
+  "expect": "EXACT",
+  "target": "site/index.html"
+ },
+ {
+  "file": "site/css/main.css",
+  "kind": "CSS_IMPORT",
+  "name": "reset.css",
+  "expect": "EXACT",
+  "target": "site/css/reset.css"
+ },
+ {
+  "file": "site/css/main.css",
+  "kind": "CSS_URL",
+  "name": "../img/bg.png",
+  "expect": "EXACT",
+  "target": "site/img/bg.png"
+ },
+ {
+  "file": "site/css/main.css",
+  "kind": "CSS_FONT_SRC",
+  "name": "../fonts/brand.woff2",
+  "expect": "EXACT",
+  "target": "site/fonts/brand.woff2"
+ },
+ {
+  "file": "site/css/main.css",
+  "kind": "CSS_FONT_FAMILY_USE",
+  "name": "Brand",
+  "expect": "EXACT",
+  "target": "site/css/main.css:@font-face"
+ },
+ {
+  "file": "site/css/main.css",
+  "kind": "CSS_FONT_FAMILY_USE",
+  "name": "Arial",
+  "expect": "EXTERNAL"
+ }
+]

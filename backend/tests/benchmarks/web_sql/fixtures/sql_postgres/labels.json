@@ -1,0 +1,103 @@
+[
+ {
+  "file": "db/postgres/migrations/V1__init.sql",
+  "kind": "SQL_FOREIGN_KEY",
+  "name": "orgs",
+  "expect": "EXACT",
+  "target": "db/postgres/migrations/V1__init.sql:table orgs"
+ },
+ {
+  "file": "db/postgres/migrations/V1__init.sql",
+  "kind": "SQL_FK_COLUMN",
+  "name": "id",
+  "expect": "EXACT",
+  "target": "db/postgres/migrations/V1__init.sql:col id of orgs"
+ },
+ {
+  "file": "db/postgres/migrations/V1__init.sql",
+  "kind": "SQL_TABLE_REF",
+  "name": "users",
+  "nth": 1,
+  "expect": "EXACT",
+  "target": "db/postgres/migrations/V1__init.sql:table users"
+ },
+ {
+  "file": "db/postgres/migrations/V3__fn.sql",
+  "kind": "SQL_TRIGGER_FUNCTION",
+  "name": "log_change",
+  "expect": "EXACT",
+  "target": "db/postgres/migrations/V3__fn.sql:function log_change"
+ },
+ {
+  "file": "db/postgres/migrations/V3__fn.sql",
+  "kind": "SQL_COLUMN_REF",
+  "name": "mail",
+  "nth": 0,
+  "expect": "EXACT",
+  "target": "db/postgres/migrations/V1__init.sql:col email of users"
+ },
+ {
+  "file": "db/postgres/migrations/V3__fn.sql",
+  "kind": "SQL_COLUMN_REF",
+  "name": "email",
+  "expect": "UNRESOLVED",
+  "reason": "column_renamed"
+ },
+ {
+  "file": "db/postgres/migrations/V3__fn.sql",
+  "kind": "SQL_COLUMN_REF",
+  "name": "age",
+  "expect": "UNRESOLVED",
+  "reason": "column_dropped"
+ },
+ {
+  "file": "db/postgres/migrations/V3__fn.sql",
+  "kind": "SQL_TABLE_REF",
+  "name": "orgs",
+  "nth": 0,
+  "expect": "UNRESOLVED",
+  "reason": "object_renamed"
+ },
+ {
+  "file": "db/postgres/migrations/V3__fn.sql",
+  "kind": "SQL_TABLE_REF",
+  "name": "companies",
+  "expect": "EXACT",
+  "target": "db/postgres/migrations/V1__init.sql:table orgs"
+ },
+ {
+  "file": "db/postgres/migrations/V3__fn.sql",
+  "kind": "SQL_TABLE_REF",
+  "name": "audit",
+  "expect": "EXACT",
+  "target": "db/postgres/migrations/V2__change.sql:table audit"
+ },
+ {
+  "file": "db/postgres/queries.sql",
+  "kind": "SQL_COLUMN_REF",
+  "name": "mail",
+  "expect": "EXACT",
+  "target": "db/postgres/migrations/V1__init.sql:col email of users"
+ },
+ {
+  "file": "db/postgres/queries.sql",
+  "kind": "SQL_COLUMN_REF",
+  "name": "name",
+  "expect": "EXACT",
+  "target": "db/postgres/migrations/V1__init.sql:col name of orgs"
+ },
+ {
+  "file": "db/postgres/queries.sql",
+  "kind": "SQL_COLUMN_REF",
+  "name": "nothing",
+  "expect": "UNRESOLVED",
+  "reason": "column_not_found"
+ },
+ {
+  "file": "db/postgres/queries.sql",
+  "kind": "SQL_TABLE_REF",
+  "name": "ghost",
+  "expect": "UNRESOLVED",
+  "reason": "object_not_found"
+ }
+]

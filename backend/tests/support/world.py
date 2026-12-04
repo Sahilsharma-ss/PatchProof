@@ -23,6 +23,17 @@ class World:
             p = self.root / rel
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(textwrap.dedent(code).lstrip("\n") if rel.endswith((".py",)) else code, encoding="utf-8")
+        self._load(languages, view_languages)
+
+    @classmethod
+    def from_dir(cls, directory, languages: Optional[Iterable[str]] = None, view_languages: Optional[Iterable[str]] = None) -> "World":
+        """A World over an existing directory (a fixture or a downloaded corpus); nothing is copied or written."""
+        w = cls.__new__(cls)
+        w.root = Path(directory)
+        w._load(languages, view_languages)
+        return w
+
+    def _load(self, languages, view_languages) -> None:
         result = ParserManager(repo_root=self.root).parse_repository(languages=languages)
         self.infos = {i.relative_path: i for i in result.files}
         repo_id = uuid.uuid4()

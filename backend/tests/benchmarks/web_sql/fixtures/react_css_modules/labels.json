@@ -1,0 +1,41 @@
+[
+ {
+  "file": "src/App.jsx",
+  "kind": "JS_STYLE_IMPORT",
+  "name": "./App.module.css",
+  "expect": "EXACT",
+  "target": "src/App.module.css"
+ },
+ {
+  "file": "src/App.jsx",
+  "kind": "JS_STYLE_IMPORT",
+  "name": "./global.css",
+  "expect": "EXACT",
+  "target": "src/global.css"
+ },
+ {
+  "file": "src/App.jsx",
+  "kind": "JS_STYLE_IMPORT",
+  "name": "bootstrap/dist/css/bootstrap.css",
+  "expect": "EXTERNAL"
+ },
+ {
+  "file": "src/App.jsx",
+  "kind": "JS_STYLE_IMPORT",
+  "name": "./gone.css",
+  "expect": "UNRESOLVED"
+ },
+ {
+  "file": "src/App.jsx",
+  "kind": "JS_CSS_MODULE_CLASS",
+  "name": "box",
+  "expect": "EXACT",
+  "target": "src/App.module.css:.box"
+ },
+ {
+  "file": "src/App.jsx",
+  "kind": "JS_CSS_MODULE_CLASS",
+  "name": "nope",
+  "expect": "UNRESOLVED"
+ }
+]

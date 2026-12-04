@@ -102,3 +102,9 @@ def test_font_family_uses(tmp_path):
     assert r.status == "AMBIGUOUS" and r.reason == "multiple_providers" and len(r.candidates) == 2
     assert w.ref("a.css", "CSS_FONT_FAMILY_USE", "Solo").target_symbol_id is not None
     assert w.ref("a.css", "CSS_FONT_FAMILY_USE", "Arial").status == "EXTERNAL"
+
+
+def test_a_single_definition_inside_a_media_query_is_inferred_and_says_why(tmp_path):
+    w = world(tmp_path, {"p.html": '<link rel="stylesheet" href="a.css">', "a.css": "@media (min-width:1px){:root{--only:1}}\n.x{top:var(--only)}"})
+    r = w.ref("a.css", "CSS_VAR_USE", "--only")
+    assert r.status == "INFERRED" and "conditional_definition" in r.evidence["caveats"]

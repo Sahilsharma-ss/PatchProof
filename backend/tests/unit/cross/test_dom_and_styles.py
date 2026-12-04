@@ -123,3 +123,9 @@ def test_inline_scripts_use_their_own_document(tmp_path):
     w = run(tmp_path, {"p.html": '<div id="here"></div><script>document.getElementById("here"); document.getElementById("gone");</script>'})
     assert ref(w, "p.html", "JS_DOM_ID", "here").status == "EXACT"
     assert ref(w, "p.html", "JS_DOM_ID", "gone").reason == "id_not_found"
+
+
+def test_a_query_from_an_unloaded_script_is_capped_too(tmp_path):
+    w = run(tmp_path, {"p.html": '<i class="x"></i>', "orphan.js": "document.querySelector('.x');"})
+    r = ref(w, "orphan.js", "JS_DOM_QUERY", ".x")
+    assert r.status == "INFERRED" and "no_known_document" in r.evidence["caveats"]

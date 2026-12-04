@@ -81,9 +81,10 @@ class SqlResolver(LanguageResolver):
     # ------------------------------------------------------------------ driver
     def resolve_references(self, files: Optional[set[uuid.UUID]] = None) -> dict[uuid.UUID, Resolution]:
         out: dict[uuid.UUID, Resolution] = {}
+        own = set(self.reference_kinds)
         for r in self.view.references.values():
-            if files is not None and r.file_id not in files:
-                continue
+            if r.kind not in own or (files is not None and r.file_id not in files):
+                continue                                 # another resolver's reference (a view may hold several languages' facts)
             f = self.view.files[r.file_id]
             ev = EvidenceBuilder("schema_lookup")
             ev.consulted(f.path, f.parse_status)
