@@ -14,7 +14,7 @@ from abc import ABC, abstractmethod
 from typing import ClassVar, Optional
 
 from .layer import LayerView
-from .types import HierarchyResult, Resolution
+from .types import EdgeResult, HierarchyResult, Resolution
 
 
 class LanguageResolver(ABC):
@@ -28,10 +28,27 @@ class LanguageResolver(ABC):
     handles_calls: ClassVar[bool] = False
     #: True when `resolve_hierarchy` is implemented (base classes / interfaces and overrides)
     handles_hierarchy: ClassVar[bool] = False
+    #: True when `resolve_edges` is implemented
+    handles_edges: ClassVar[bool] = False
+    #: relationship types `resolve_edges` produces (and the only ones this resolver ever writes or deletes)
+    edge_types: ClassVar[tuple[str, ...]] = ()
     #: True when a file's results can depend on WHICH files exist without any import or evidence naming them (a name looked
     #: up in a namespace). A removed file leaves no trace to find its dependents by, so adding or deleting any file
     #: re-resolves every file of this resolver's languages (editing one still re-resolves only its dependents).
     path_set_sensitive: ClassVar[bool] = False
+    #: False for a resolver that owns only entity references (cross-language): it has no import rows to resolve.
+    handles_imports: ClassVar[bool] = True
+    #: True when `resolve_references` is implemented. The loader then also reads this language's `entity_references`
+    #: rows of the kinds in `reference_kinds` (HTML/CSS/SQL references, DOM lookups, embedded SQL ...).
+    handles_references: ClassVar[bool] = False
+    #: the `ref_kind`s this resolver resolves (and the only ones it ever writes). Two resolvers never share a kind.
+    reference_kinds: ClassVar[tuple[str, ...]] = ()
+    #: languages whose files are read as read-only context (their declarations, not their references): JavaScript sees
+    #: TypeScript files and the reverse (design doc 17, section 7). A change to a context file dirties dependents.
+    context_languages: ClassVar[tuple[str, ...]] = ()
+    #: True when references can name ANY file of the snapshot (a script, a stylesheet, an image, a font): the view then also
+    #: lists every other file as a path-only context file (no symbols or other children are read for those).
+    index_all_files: ClassVar[bool] = False
 
     def __init__(self, view: LayerView):
         self.view = view
@@ -43,6 +60,16 @@ class LanguageResolver(ABC):
         SOURCE file is in the set (incremental resolution); the whole view is still the evidence. Results must be a
         pure function of the view: the same facts give the same results whatever subset is asked for.
         """
+
+    def resolve_references(self, files: Optional[set[uuid.UUID]] = None) -> dict[uuid.UUID, Resolution]:
+        """One Resolution per entity-reference row of the view (restricted to source `files` when given), keyed by
+        `ref_id`. Optional. Same purity rule as the other resolve methods."""
+        return {}
+
+    def resolve_edges(self, files: Optional[set[uuid.UUID]] = None) -> "EdgeResult":
+        """Derived symbol-to-symbol edges (a CSS selector matching HTML elements ...) whose source symbol lives in `files`
+        (all when None). Optional; see `handles_edges`."""
+        return EdgeResult()
 
     def implicit_dependencies(self) -> dict[uuid.UUID, set[uuid.UUID]]:
         """

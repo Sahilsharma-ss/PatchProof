@@ -19,9 +19,10 @@ from typing import Iterable, Mapping
 from sqlalchemy import bindparam, delete, func, select, update
 from sqlalchemy.orm import Session
 
-from database.models import FunctionCall, Import, ReferenceCandidate, Relationship, UnresolvedReference
+from database.models import (EntityReference, FunctionCall, Import, ReferenceCandidate, Relationship,
+                             UnresolvedReference)
 
-from .types import HierarchyResult, LINKED, Resolution
+from .types import EdgeResult, HierarchyResult, LINKED, Resolution
 
 CHUNK = 2000
 
@@ -38,6 +39,7 @@ class KindSpec:
 
 IMPORTS = KindSpec("IMPORT", Import, "import_id", "import_id", True)
 CALLS = KindSpec("CALL", FunctionCall, "call_id", "call_id", False)
+REFERENCES = KindSpec("REFERENCE", EntityReference, "ref_id", "ref_id", True)
 
 
 @dataclass
@@ -155,6 +157,75 @@ def write_import_results(db, repo_id, known_ids, results, *, version: int) -> Wr
 
 def write_call_results(db, repo_id, known_ids, results, *, version: int) -> WriteStats:
     return write_results(db, repo_id, CALLS, known_ids, results, version=version)
+
+
+def write_reference_results(db, repo_id, known_ids, results, *, version: int) -> WriteStats:
+    return write_results(db, repo_id, REFERENCES, known_ids, results, version=version)
+
+
+# ---------------------------------------------------------------------------- derived edges (STYLES, ...)
+
+@dataclass
+class EdgeWriteStats:
+    added: int = 0
+    updated: int = 0
+    removed: int = 0
+    unchanged: int = 0
+
+
+def write_edges(db: Session, repo_id: uuid.UUID, known_symbol_ids: Iterable[uuid.UUID], result: EdgeResult, *,
+                edge_types: Iterable[str], version: int, owned_symbol_ids: Iterable[uuid.UUID] | None = None) -> EdgeWriteStats:
+    """
+    Make the stored edges of `edge_types` whose SOURCE is one of `owned_symbol_ids` equal to `result` (same scoping rules as
+    `write_hierarchy`: sources outside the owned set are never read, changed or deleted; targets must be in the layer).
+    """
+    types = tuple(edge_types)
+    known = set(known_symbol_ids)
+    owned = set(owned_symbol_ids) if owned_symbol_ids is not None else known
+    for e in result.edges:
+        if e.relation not in types:
+            raise ValueError(f"edge type {e.relation!r} is not one this resolver owns")
+        if e.source_id not in owned or e.target_id not in known:
+            raise ValueError("an edge refers to a symbol outside the layer being resolved")
+    desired = {(e.source_id, e.target_id, e.relation): dict(resolution=e.status, resolution_method=e.method,
+                                                            evidence=e.evidence, line_number=e.line)
+               for e in result.edges}
+    stats = EdgeWriteStats()
+    rel = Relationship.__table__
+    ids = sorted(owned, key=str)
+    current: dict[tuple, tuple] = {}
+    for part in _chunks(ids):
+        for row in db.execute(select(rel.c.relationship_id, rel.c.source_symbol_id, rel.c.target_symbol_id,
+                                     rel.c.relationship_type, rel.c.resolution, rel.c.resolution_method, rel.c.evidence,
+                                     rel.c.line_number, rel.c.resolver_version).where(
+                rel.c.repo_id == repo_id, rel.c.source_symbol_id.in_(part), rel.c.relationship_type.in_(types))):
+            current[(row.source_symbol_id, row.target_symbol_id, row.relationship_type)] = (
+                row.relationship_id, row.resolution, row.resolution_method, _canon(row.evidence), row.line_number,
+                row.resolver_version)
+    to_delete = [v[0] for k, v in current.items() if k not in desired]
+    inserts, updates = [], []
+    for key, want in desired.items():
+        have = current.get(key)
+        if have is None:
+            inserts.append(dict(repo_id=repo_id, source_symbol_id=key[0], target_symbol_id=key[1],
+                                relationship_type=key[2], resolver_version=version, **want))
+        elif have[1:] != (want["resolution"], want["resolution_method"], _canon(want["evidence"]), want["line_number"],
+                          version):
+            updates.append(dict(b_id=have[0], v_resolution=want["resolution"], v_method=want["resolution_method"],
+                                v_evidence=want["evidence"], v_line=want["line_number"], v_version=version))
+        else:
+            stats.unchanged += 1
+    for part in _chunks(to_delete):
+        db.execute(delete(rel).where(rel.c.repo_id == repo_id, rel.c.relationship_id.in_(part)))
+    for part in _chunks(inserts):
+        db.execute(rel.insert(), part)
+    if updates:
+        db.execute(update(rel).where(rel.c.repo_id == repo_id, rel.c.relationship_id == bindparam("b_id")).values(
+            resolution=bindparam("v_resolution"), resolution_method=bindparam("v_method"),
+            evidence=bindparam("v_evidence", type_=rel.c.evidence.type), line_number=bindparam("v_line"),
+            resolver_version=bindparam("v_version")), updates)
+    stats.added, stats.updated, stats.removed = len(inserts), len(updates), len(to_delete)
+    return stats
 
 
 # ---------------------------------------------------------------------------- class hierarchy

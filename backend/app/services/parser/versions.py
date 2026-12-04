@@ -9,6 +9,9 @@ language adds a line here and in `EXTRACTOR_CLASSES`, nothing else in the shared
 
 Version of the facts each extractor emits, per language.
 
+  asset  1   web assets are indexed as path-only rows (no entities).
+  html, css, sql  1   first version: entities (symbols with `attributes`) and `references` (docs/17).
+
   java  2   Java reference resolution: calls record the lambda parameter names around them (`lambda_params`) and the
             pseudo name "<anonymous>" when they sit in an anonymous class or enum-constant body; pattern variables
             (`instanceof T x`, `case T x`) are stored as LOCAL variables of kind PATTERN.
@@ -38,6 +41,10 @@ from __future__ import annotations
 BASELINE_VERSION = 1
 
 PARSER_VERSIONS: dict[str, int] = {
+    "asset": 1,
+    "html": 1,
+    "css": 1,
+    "sql": 1,
     "python": 4,
     "javascript": 3,
     "typescript": 3,

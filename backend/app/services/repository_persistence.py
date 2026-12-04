@@ -21,6 +21,7 @@ from app.services.parser.models.parser_models import FileInfo
 from app.services.parser.parser_manager import ParseResult
 from app.services.parser.versions import is_stale
 from app.services.row_mapper import is_recovered, map_contents, map_file_row
+from database.models.entity_reference import EntityReference
 from database.models.file import File
 from database.models.function_call import FunctionCall
 from database.models.import_model import Import
@@ -81,6 +82,10 @@ _PENDING_IMPORT = dict(target_symbol_id=None, resolution="PENDING", resolution_m
                        evidence=None, reason_code=None, resolver_version=None, resolved_at=None)
 
 
+_PENDING_REF = dict(target_file_id=None, target_symbol_id=None, resolution="PENDING", resolution_method=None,
+                    candidate_count=None, evidence=None, reason_code=None, resolver_version=None, resolved_at=None)
+
+
 def _clear_file_children(db: Session, repo_id, file_id) -> None:
     """
     Remove everything derived from one file's old contents, and mark the rows
@@ -106,6 +111,13 @@ def _clear_file_children(db: Session, repo_id, file_id) -> None:
             Import.target_symbol_id.in_(sym_ids)),
     ).values(target_file_id=None, **_PENDING_IMPORT))
 
+    # Inbound entity references (HTML/CSS/SQL/cross-language): the target file or entity is changing.
+    db.execute(update(EntityReference).where(
+        EntityReference.repo_id == repo_id,
+        or_(EntityReference.target_file_id == file_id,
+            EntityReference.target_symbol_id.in_(sym_ids)),
+    ).values(**_PENDING_REF))
+
     # Derived edges touching this file. (Symbol-level edges would also be
     # removed by ON DELETE CASCADE; file-level edges need this.)
     db.execute(delete(Relationship).where(
@@ -127,6 +139,10 @@ def _clear_file_children(db: Session, repo_id, file_id) -> None:
     db.execute(delete(Import).where(
         Import.repo_id == repo_id,
         Import.file_id == file_id,
+    ))
+    db.execute(delete(EntityReference).where(
+        EntityReference.repo_id == repo_id,
+        EntityReference.file_id == file_id,
     ))
     # Module-level variables have no symbol, so the cascade does not reach them: delete them by file, otherwise every
     # re-extraction of a changed file would leave another copy of each of them behind.
@@ -205,6 +221,7 @@ def _persist_one(
     _bulk(db, Variable, c.variables)
     _bulk(db, FunctionCall, c.function_calls)
     _bulk(db, UnresolvedReference, c.unresolved_references)
+    _bulk(db, EntityReference, c.entity_references)
 
     if touched is not None:
         touched.append((file_id, info.relative_path))
@@ -230,7 +247,7 @@ def _persist_new_batch(
     file_rows: list[dict[str, Any]] = []
     per_table: dict[str, list[dict[str, Any]]] = {
         "imports": [], "symbols": [], "parameters": [], "variables": [],
-        "function_calls": [], "unresolved_references": [],
+        "function_calls": [], "unresolved_references": [], "entity_references": [],
     }
 
     for info in infos:
@@ -254,6 +271,7 @@ def _persist_new_batch(
         _bulk(db, Variable, per_table["variables"])
         _bulk(db, FunctionCall, per_table["function_calls"])
         _bulk(db, UnresolvedReference, per_table["unresolved_references"])
+        _bulk(db, EntityReference, per_table["entity_references"])   # after symbols: it names them
 
     symbol_id_map.update(working)
     return [(row["file_id"], row["file_path"]) for row in file_rows]

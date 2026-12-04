@@ -48,7 +48,18 @@ RELATIONSHIP_TYPES = (
     "TESTS",
     "REFERENCES",
     "EXPORTS",
+    # derived by the web resolver: a CSS selector statically matches an HTML / JSX element (docs/17)
+    "STYLES",
 )
+
+# Entity types stored in `symbols.symbol_type` for the non-programming languages. `symbol_type` is free text (no CHECK),
+# so a language adds types without a migration; this tuple is documentation and the frontend's vocabulary.
+HTML_ENTITY_TYPES = ("HTML_ELEMENT", "HTML_FORM", "HTML_INPUT", "HTML_SCRIPT", "HTML_STYLE", "JSX_ELEMENT")
+CSS_ENTITY_TYPES = ("CSS_RULE", "CSS_SELECTOR", "CSS_AT_RULE", "CSS_KEYFRAMES", "CSS_FONT_FACE", "CSS_CUSTOM_PROPERTY",
+                    "CSS_LAYER")
+SQL_ENTITY_TYPES = ("SQL_DATABASE", "SQL_SCHEMA", "SQL_TABLE", "SQL_COLUMN", "SQL_CONSTRAINT", "SQL_INDEX", "SQL_VIEW",
+                    "SQL_MATERIALIZED_VIEW", "SQL_FUNCTION", "SQL_PROCEDURE", "SQL_TRIGGER", "SQL_SEQUENCE", "SQL_ENUM",
+                    "SQL_TYPE", "SQL_POLICY", "SQL_STATEMENT", "SQL_MIGRATION", "SQL_EMBEDDED_QUERY")
 
 UNRESOLVED_REFERENCE_STATUSES = ("UNRESOLVED", "AMBIGUOUS", "EXTERNAL", "RESOLVED")
 
