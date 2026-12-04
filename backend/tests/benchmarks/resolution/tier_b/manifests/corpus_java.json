@@ -1,6 +1,6 @@
 {
  "language": "java",
- "note": "Main sources (src/main/java) of four open-source projects, read as source, never executed, not committed. Proposed by the assistant; approval by the project owner pending (decision D10, Java). Preparation: module-info.java removed; commons-io's package directory org/apache/commons/io/build was renamed build_src because the scanner ignores directories named build (the package declarations are unchanged).",
+ "note": "Main sources (src/main/java) of four open-source projects, read as source, never executed, not committed. Proposed by the assistant; approved by the project owner on 2026-12-04 (decision D10, Java), with the evaluation caveats retained. Preparation: module-info.java removed; commons-io's package directory org/apache/commons/io/build was renamed build_src because the scanner ignores directories named build (the package declarations are unchanged).",
  "packages": [
   {"name": "gson", "version": "ed271aa (main, 2026-11-30)", "license": "Apache-2.0", "path": "gson/src/main/java", "dir": "gson"},
   {"name": "commons-csv", "version": "e4e2833 (master, 2026-11-30)", "license": "Apache-2.0", "path": "src/main/java", "dir": "commons-csv"},

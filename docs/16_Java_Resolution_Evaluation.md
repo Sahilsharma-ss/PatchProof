@@ -1,7 +1,7 @@
 # Java resolution: Tier B evaluation
 
-Status: **provisional.** Small sample; the corpus was proposed by the assistant and awaits approval by the project owner (the Java
-counterpart of D10); labels are from model agents, not people. Method as in `docs/09`, `docs/11` and `docs/13`.
+Status: **provisional.** Small sample; the corpus was proposed by the assistant and was approved by the project owner on 2026-12-04 (the Java
+counterpart of D10, caveats retained); labels are from model agents, not people. Method as in `docs/09`, `docs/11` and `docs/13`.
 
 ## 1. Method
 
@@ -75,4 +75,4 @@ Base types: 446 (EXACT 264, EXTERNAL 181, UNRESOLVED 1); OVERRIDES edges: 524 (g
 3. Imports in the sample are mostly external (JDK and library), so import accuracy is largely trivial; the Tier A corpus covers
    same-package, on-demand, static and shadowing cases.
 4. The sheet id of a call is its callee text cut at 200 characters, which is not unique for long builder chains (one site excluded).
-5. Corpus approval pending (D10, Java). No live Java data exists to scan.
+5. Corpus approved by the project owner on 2026-12-04 (D10, Java). No live Java data exists to scan.
