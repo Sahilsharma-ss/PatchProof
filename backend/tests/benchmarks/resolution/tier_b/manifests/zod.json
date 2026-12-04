@@ -1,0 +1,263 @@
+{
+ "package": "zod",
+ "seed": 7,
+ "spec": [
+  45,
+  12,
+  6
+ ],
+ "sites": [
+  {
+   "id": "src/v4/classic/errors.ts:62:call:JSON.stringify#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/v4/classic/external.ts:10:import:../core/index.js:CompileOptions#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/classic/from-json-schema.ts:2:import:../core/registries.js:globalRegistry#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/classic/from-json-schema.ts:174:call:Object.getOwnPropertyNames#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/classic/from-json-schema.ts:528:call:z.ipv4#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/classic/from-json-schema.ts:828:call:convertSchema#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/classic/index.ts:3:import:./external.js:*#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/classic/parse.ts:1:import:../core/index.js:*#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/v4/classic/schemas.ts:2:import:../core/index.js:*#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/v4/classic/schemas.ts:532:call:core.$ZodString.init#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/classic/schemas.ts:609:call:this.check#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/v4/classic/schemas.ts:1025:call:core.$ZodCreditCard.init#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/classic/schemas.ts:1270:base:_ZodBoolean#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/v4/classic/schemas.ts:2240:call:core._file#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/api.ts:288:call:Class#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/v4/core/api.ts:743:call:Class#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/v4/core/api.ts:786:call:util.normalizeParams#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/v4/core/api.ts:845:call:Class#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/api.ts:1110:call:util.normalizeParams#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/api.ts:1724:call:util.issue#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/api.ts:1801:call:falsyArray.map#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/checks.ts:3:import:./core.js:*#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/checks.ts:597:base:$ZodCheckInternals#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/checks.ts:658:call:$ZodCheck.init#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/checks.ts:844:base:$ZodCheck#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/v4/core/checks.ts:940:call:$ZodCheck.init#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/compile.ts:7:import:./schemas.js:isValidBase64URL#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/compile.ts:63:call:super#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/compile.ts:894:call:util.esc#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/v4/core/compile.ts:2079:call:doc.indented#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/compile.ts:2182:call:doc.write#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/compile.ts:2213:call:doc.write#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/core.ts:1:import:./errors.js:*#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/errors.ts:281:call:Object.defineProperty#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/errors.ts:516:call:_path.map#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/index.ts:3:import:./errors.js:*#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/v4/core/json-schema-generator.ts:5:import:./to-json-schema.js:ProcessParams#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/json-schema-processors.ts:111:call:contributors[ch._zod.def.check]#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/json-schema-processors.ts:315:call:vals.push#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/v4/core/json-schema-processors.ts:338:call:handleUnrepresentable#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/v4/core/json-schema-processors.ts:631:call:types.includes#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/v4/core/json-schema-processors.ts:642:call:bySchema.set#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/v4/core/json-schema-processors.ts:756:call:handleUnrepresentable#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/memoizer.ts:2:import:./schemas.js:$ZodMemoizer#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/memoizer.ts:38:call:iss.path.slice#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/regexes.ts:151:call:timeSource#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/regexes.ts:201:call:fixedBase64#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/v4/core/registries.ts:30:call:WeakMap#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/v4/core/schemas.ts:315:call:inst._zod.parse#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/schemas.ts:424:base:checks.$ZodCheckStringFormatDef#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/schemas.ts:904:base:$ZodStringFormatInternals#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/schemas.ts:2542:call:handleUnionResults#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/schemas.ts:2954:call:keyIssues.has#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/v4/core/schemas.ts:2958:call:mergeValues#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/schemas.ts:3116:call:proms.push#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/schemas.ts:3669:call:util.getEnumValues#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/schemas.ts:3700:base:$ZodTypeDef#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/to-json-schema.ts:277:call:isTransforming#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/v4/core/to-json-schema.ts:298:call:segment.replace#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/util.ts:3:import:./core.js:$ZodConfig#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/util.ts:322:call:source.startsWith#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/v4/core/util.ts:323:call:source.endsWith#0",
+   "split": "test"
+  },
+  {
+   "id": "src/v4/core/util.ts:804:call:isPlainObject#0",
+   "split": "test"
+  }
+ ]
+}

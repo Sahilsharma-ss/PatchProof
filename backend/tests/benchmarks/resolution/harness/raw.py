@@ -82,7 +82,8 @@ def load_facts(fixture_dir: Path, lang: BenchmarkLanguage | None = None) -> Fixt
                                            s["symbol_type"], s["start_line"]))
         counts: dict = {}
         for s in c.symbols:
-            for bi, text in enumerate((s.get("extra") or {}).get("base_classes") or ()):
+            extra = s.get("extra") or {}
+            for bi, text in enumerate([*(extra.get("base_classes") or ()), *(extra.get("interfaces") or ())]):
                 k = (path, s["start_line"], "base", text)
                 idx = counts.get(k, 0)
                 counts[k] = idx + 1

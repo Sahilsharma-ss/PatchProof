@@ -58,6 +58,10 @@ class FileScope:
 
 
 class Scopes:
+    #: symbol types that are declarations of a name at module level / inside a function (a language adds its own)
+    module_symbol_types: tuple[str, ...] = ("FUNCTION", "CLASS", "METHOD")
+    local_symbol_types: tuple[str, ...] = ("FUNCTION", "CLASS")
+
     def __init__(self, view: LayerView):
         self.view = view
         self._files: dict[uuid.UUID, FileScope] = {}
@@ -74,7 +78,7 @@ class Scopes:
     def _build(self, f: FileFacts) -> FileScope:
         fs = FileScope()
         for s in self.view.symbols_by_file.get(f.file_id, ()):
-            if s.parent_id is None and s.qualified_name == s.name and s.type in ("FUNCTION", "CLASS", "METHOD"):
+            if s.parent_id is None and s.qualified_name == s.name and s.type in self.module_symbol_types:
                 fs.symbols.setdefault(s.name, []).append(s)
         bound_lines: set[tuple[str, int]] = set()
         for imp in self.view.imports_by_file.get(f.file_id, ()):
@@ -127,7 +131,7 @@ class Scopes:
             s = self.view.symbols.get(s.parent_id) if s.parent_id else None
         return out
 
-    def lookup(self, name: str, f: FileFacts, owner: Optional[SymbolFacts]) -> Lookup:
+    def lookup(self, name: str, f: FileFacts, owner: Optional[SymbolFacts], space: str = "value") -> Lookup:
         decls: list[Decl] = []
         chain = self.chain(owner)
         local_imps = self.local_imports(f)
@@ -136,7 +140,7 @@ class Scopes:
                 if p.name == name:
                     decls.append(Decl("param", level, param=p))
             for c in self.view.children.get(fn.symbol_id, ()):
-                if c.name == name and c.type in ("FUNCTION", "CLASS"):
+                if c.name == name and c.type in self.local_symbol_types:
                     decls.append(Decl("symbol", level, symbol=c))
             for v in self.view.variables_by_symbol.get(fn.symbol_id, ()):
                 if v.name == name and v.scope in ("LOCAL", None):
@@ -148,7 +152,11 @@ class Scopes:
         decls += [Decl("symbol", top, symbol=s) for s in fs.symbols.get(name, ())]
         decls += [Decl("import", top, imp=i) for i in fs.imports.get(name, ())]
         decls += [Decl("variable", top, var=v) for v in fs.variables.get(name, ())]
-        return self._decide(decls)
+        return self._decide(self.refine(decls, space))
+
+    def refine(self, decls: list[Decl], space: str) -> list[Decl]:
+        """Hook: a language narrows the declarations that count (value vs type space, overload sets). JavaScript: none."""
+        return decls
 
     @staticmethod
     def _decide(decls: list[Decl]) -> Lookup:

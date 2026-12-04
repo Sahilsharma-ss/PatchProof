@@ -23,12 +23,15 @@ class JavaScriptResolver(LanguageResolver):
     handles_calls = True
     handles_hierarchy = True
 
+    # the pieces, so a sibling language (TypeScript) replaces only what differs
+    scopes_cls, index_cls, imports_cls, calls_cls = Scopes, ModuleIndex, ImportResolver, CallResolver
+
     def __init__(self, view: LayerView):
         super().__init__(view)
-        self.scopes = Scopes(view)
-        self.index = ModuleIndex(view)
-        self.imports = ImportResolver(view, self.index, self.scopes)
-        self.calls = CallResolver(view, self.imports, self.scopes)
+        self.scopes = self.scopes_cls(view)
+        self.index = self.index_cls(view)
+        self.imports = self.imports_cls(view, self.index, self.scopes)
+        self.calls = self.calls_cls(view, self.imports, self.scopes)
 
     def resolve_imports(self, files=None) -> dict[uuid.UUID, Resolution]:
         return self.imports.resolve_all(files)
@@ -37,4 +40,7 @@ class JavaScriptResolver(LanguageResolver):
         return self.calls.resolve_all(files)
 
     def resolve_hierarchy(self, files=None) -> HierarchyResult:
+        return self.hierarchy(files)
+
+    def hierarchy(self, files=None) -> HierarchyResult:
         return resolve_hierarchy(self.view, self.calls.classes, files)

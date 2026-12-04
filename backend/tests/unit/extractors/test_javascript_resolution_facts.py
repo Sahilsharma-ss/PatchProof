@@ -69,3 +69,27 @@ class TestPythonUnaffected(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestTypeScriptFacts(unittest.TestCase):
+    """TypeScript resolution (doc 12): facts the TypeScript resolver reads."""
+
+    def test_export_declare_is_an_export(self):
+        _, f, c = rows("export declare function declared(x: number): void;\nexport declare class K { m(): void }\nexport declare const k: number;\n",
+                       name="d.d.ts", lang="ts")
+        self.assertEqual(f["extra"]["exports"], ["declared", "K", "k"])
+        self.assertEqual(f["extra"]["export_targets"], {"declared": "declared", "K": "K", "k": "k"})
+
+    def test_fields_declared_in_the_class_body_are_stored_with_their_types(self):
+        _, _, c = rows("class A {\n  private r: Repo;\n  x = new Y();\n  static s: Map<string, number> = new Map();\n"
+                       "  constructor(private p: P) { this.q = 1; }\n}\n", name="a.ts", lang="ts")
+        got = {(v["variable_name"], v["scope"], v.get("variable_type")) for v in c.variables}
+        self.assertIn(("r", "INSTANCE", "Repo"), got)
+        self.assertIn(("x", "INSTANCE", None), got)
+        self.assertIn(("s", "CLASS", "Map<string, number>"), got)
+        self.assertIn(("p", "INSTANCE", "P"), got)
+        self.assertEqual(len([v for v in c.variables if v["variable_name"] == "q"]), 1)          # no duplicate copies
+
+    def test_javascript_class_fields_are_stored_too(self):
+        _, _, c = rows("class A {\n  x = new Y();\n  static s = 1;\n}\n")
+        self.assertEqual({(v["variable_name"], v["scope"]) for v in c.variables}, {("x", "INSTANCE"), ("s", "CLASS")})

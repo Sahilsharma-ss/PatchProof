@@ -219,8 +219,13 @@ def map_contents(
                 )),
             ))
 
-        # Containers hold aggregated copies of their methods' attributes.
-        attrs = [] if s.symbol_type in CONTAINER_TYPES else s.instance_attributes
+        # Containers hold aggregated copies of their methods' attributes. A field DECLARED in the class body (`x: T;`,
+        # `x = new Y()`) has no method that assigns it, so it exists only on the container: keep exactly those.
+        if s.symbol_type in CONTAINER_TYPES:
+            copied = {(a.name, a.scope, a.start_line, a.value) for c in s.children for a in c.instance_attributes}
+            attrs = [a for a in s.instance_attributes if (a.name, a.scope, a.start_line, a.value) not in copied]
+        else:
+            attrs = s.instance_attributes
         seen: set[tuple] = set()
 
         for v in (*s.variables, *attrs):

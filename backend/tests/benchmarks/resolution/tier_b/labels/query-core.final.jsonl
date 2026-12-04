@@ -1,0 +1,62 @@
+{"id": "src/focusManager.ts:26:call:onFocus#0", "verdict": "unresolvable", "reason": "callable_value", "note": "callback parameter"}
+{"id": "src/focusManager.ts:46:call:this.hasListeners#0", "verdict": "internal", "target": "src/subscribable.ts::Subscribable.hasListeners", "tier": "inferred", "note": "inherited via this"}
+{"id": "src/focusManager.ts:112:call:this.onFocus#0", "verdict": "internal", "target": "src/focusManager.ts::FocusManager.onFocus", "tier": "inferred", "note": "this method"}
+{"id": "src/index.ts:33:import:./utils:shouldThrowError#0", "verdict": "internal", "target": "src/utils.ts::shouldThrowError", "tier": "exact", "note": "resolved by scoping"}
+{"id": "src/index.ts:47:import:./streamedQuery:streamedQuery#0", "verdict": "internal", "target": "src/streamedQuery.ts::streamedQuery", "tier": "exact", "note": "resolved by scoping"}
+{"id": "src/index.ts:63:import:./types:InvalidateQueryFilters#0", "verdict": "internal", "target": "src/types.ts::InvalidateQueryFilters", "tier": "exact", "note": "resolved by scoping"}
+{"id": "src/index.ts:63:import:./types:QueryObserverLoadingErrorResult#0", "verdict": "internal", "target": "src/types.ts::QueryObserverLoadingErrorResult", "tier": "exact", "note": "resolved by scoping"}
+{"id": "src/infiniteQueryBehavior.ts:8:import:./types:InfiniteData#0", "verdict": "internal", "target": "src/types.ts::InfiniteData", "tier": "exact", "note": "resolved by scoping"}
+{"id": "src/infiniteQueryBehavior.ts:58:call:Promise.reject#0", "verdict": "external", "origin": "builtin", "ext_path": "Promise.reject", "note": "global"}
+{"id": "src/infiniteQueryBehavior.ts:87:call:addToArray#0", "verdict": "internal", "target": "src/utils.ts::addToArray", "tier": "exact", "note": "resolved by scoping"}
+{"id": "src/infiniteQueryObserver.ts:92:call:super#0", "verdict": "internal", "target": "src/queryObserver.ts::QueryObserver", "tier": "exact", "note": "super constructor"}
+{"id": "src/mutation.ts:327:call:this.#dispatch#0", "verdict": "internal", "target": "src/mutation.ts::Mutation.#dispatch", "tier": "inferred", "note": "this method"}
+{"id": "src/mutation.ts:389:call:this.#mutationCache.config.onSettled#0", "verdict": "unresolvable", "reason": "callable_value", "tags": ["adjudicated"], "note": "target was not a symbol (interface function-typed property / object-literal member); labeller's verdict was internal"}
+{"id": "src/mutation.ts:423:call:this.options.onError#0", "verdict": "unresolvable", "reason": "callable_value", "tags": ["adjudicated"], "note": "target was not a symbol (interface function-typed property / object-literal member); labeller's verdict was internal"}
+{"id": "src/mutationCache.ts:4:import:./utils:matchMutation#0", "verdict": "internal", "target": "src/utils.ts::matchMutation", "tier": "exact", "note": "resolved by scoping"}
+{"id": "src/mutationCache.ts:81:base:NotifyEvent#0", "verdict": "internal", "target": "src/types.ts::NotifyEvent", "tier": "exact", "note": "resolved by scoping"}
+{"id": "src/mutationCache.ts:189:call:scopeFor#0", "verdict": "internal", "target": "src/mutationCache.ts::scopeFor", "tier": "exact", "note": "resolved by scoping"}
+{"id": "src/mutationCache.ts:351:call:matchMutation#0", "verdict": "internal", "target": "src/utils.ts::matchMutation", "tier": "exact", "note": "resolved by scoping"}
+{"id": "src/mutationCache.ts:360:call:notifyManager.batch#0", "verdict": "unresolvable", "reason": "untyped_receiver", "tags": ["adjudicated"], "note": "target was not a symbol (interface function-typed property / object-literal member); labeller's verdict was internal"}
+{"id": "src/mutationCache.ts:377:call:mutation.continue#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "array callback element"}
+{"id": "src/mutationCache.ts:377:call:pausedMutations.map#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "array method"}
+{"id": "src/mutationObserver.ts:5:import:./mutation:Action#0", "verdict": "internal", "target": "src/mutation.ts::Action", "tier": "exact", "note": "resolved by scoping"}
+{"id": "src/mutationObserver.ts:7:import:./types:DefaultError#0", "verdict": "internal", "target": "src/types.ts::DefaultError", "tier": "exact", "note": "resolved by scoping"}
+{"id": "src/mutationObserver.ts:69:call:this.setOptions#0", "verdict": "internal", "target": "src/mutationObserver.ts::MutationObserver.setOptions", "tier": "inferred", "note": "this method"}
+{"id": "src/mutationObserver.ts:113:call:this.#client.getMutationCache#0", "verdict": "internal", "target": "src/queryClient.ts::QueryClient.getMutationCache", "tier": "inferred", "note": "typed field"}
+{"id": "src/onlineManager.ts:51:call:this.hasListeners#0", "verdict": "internal", "target": "src/subscribable.ts::Subscribable.hasListeners", "tier": "inferred", "note": "inherited via this"}
+{"id": "src/queriesObserver.ts:268:call:match.observer.getCurrentResult#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "array callback element"}
+{"id": "src/queriesObserver.ts:378:call:this.#client.defaultQueryOptions#0", "verdict": "internal", "target": "src/queryClient.ts::QueryClient.defaultQueryOptions", "tier": "inferred", "note": "typed field"}
+{"id": "src/query.ts:366:call:getDefaultState#0", "verdict": "internal", "target": "src/query.ts::getDefaultState", "tier": "exact", "note": "local function, not the mutation one"}
+{"id": "src/query.ts:444:call:super.destroy#0", "verdict": "internal", "target": "src/removable.ts::Removable.destroy", "tier": "exact", "note": "resolved by scoping"}
+{"id": "src/query.ts:590:call:x.shouldFetchOnWindowFocus#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "array callback element"}
+{"id": "src/query.ts:722:call:this.cancel#0", "verdict": "internal", "target": "src/query.ts::Query.cancel", "tier": "inferred", "note": "this method"}
+{"id": "src/query.ts:890:call:this.setData#0", "verdict": "internal", "target": "src/query.ts::Query.setData", "tier": "inferred", "note": "this method"}
+{"id": "src/query.ts:1034:call:reducer#0", "verdict": "internal", "target": "src/query.ts::Query.#dispatch.reducer", "tier": "exact", "note": "local const"}
+{"id": "src/queryCache.ts:140:base:Subscribable#0", "verdict": "internal", "target": "src/subscribable.ts::Subscribable", "tier": "exact", "note": "resolved by scoping"}
+{"id": "src/queryCache.ts:376:call:this.getAll().forEach#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "array method"}
+{"id": "src/queryClient.ts:2:import:./mutationCache:MutationCache#0", "verdict": "internal", "target": "src/mutationCache.ts::MutationCache", "tier": "exact", "note": "resolved by scoping"}
+{"id": "src/queryClient.ts:16:import:./types:MutationKey#0", "verdict": "internal", "target": "src/types.ts::MutationKey", "tier": "exact", "note": "resolved by scoping"}
+{"id": "src/queryClient.ts:45:import:./utils:QueryFilters#0", "verdict": "internal", "target": "src/utils.ts::QueryFilters", "tier": "exact", "note": "resolved by scoping"}
+{"id": "src/queryClient.ts:216:call:this.defaultQueryOptions#0", "verdict": "internal", "target": "src/queryClient.ts::QueryClient.defaultQueryOptions", "tier": "inferred", "note": "this method"}
+{"id": "src/queryClient.ts:258:call:this.#queryCache.findAll(filters).map#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "array method"}
+{"id": "src/queryClient.ts:474:call:Promise.all(promises).then#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "promise method"}
+{"id": "src/queryClient.ts:1177:call:this.#mutationCache.clear#0", "verdict": "internal", "target": "src/mutationCache.ts::MutationCache.clear", "tier": "inferred", "note": "typed field"}
+{"id": "src/queryObserver.ts:154:call:shouldFetchOn#0", "verdict": "internal", "target": "src/queryObserver.ts::shouldFetchOn", "tier": "exact", "note": "resolved by scoping"}
+{"id": "src/queryObserver.ts:266:call:resolveQueryValue#0", "verdict": "internal", "target": "src/utils.ts::resolveQueryValue", "tier": "exact", "note": "resolved by scoping"}
+{"id": "src/queryObserver.ts:292:call:this.createResult#0", "verdict": "internal", "target": "src/queryObserver.ts::QueryObserver.createResult", "tier": "inferred", "note": "this method"}
+{"id": "src/queryObserver.ts:294:call:shallowEqualObjects#0", "verdict": "internal", "target": "src/utils.ts::shallowEqualObjects", "tier": "exact", "note": "resolved by scoping"}
+{"id": "src/queryObserver.ts:434:call:this.#client.getQueryCache#0", "verdict": "internal", "target": "src/queryClient.ts::QueryClient.getQueryCache", "tier": "inferred", "note": "typed field"}
+{"id": "src/queryObserver.ts:616:call:this.hasListeners#0", "verdict": "internal", "target": "src/subscribable.ts::Subscribable.hasListeners", "tier": "inferred", "note": "inherited via this"}
+{"id": "src/queryObserver.ts:791:call:notifyOnChangeProps#0", "verdict": "unresolvable", "reason": "callable_value", "note": "destructured option function"}
+{"id": "src/queryObserver.ts:830:call:this.#client.getQueryCache#0", "verdict": "internal", "target": "src/queryClient.ts::QueryClient.getQueryCache", "tier": "inferred", "note": "typed field"}
+{"id": "src/removable.ts:32:call:this.optionalRemove#0", "verdict": "internal", "target": "src/removable.ts::Removable.optionalRemove", "tier": "inferred", "note": "abstract method via this"}
+{"id": "src/retryer.ts:264:call:reject#0", "verdict": "internal", "target": "src/retryer.ts::createRetryer.reject", "tier": "exact", "note": "local const"}
+{"id": "src/types.ts:10:import:./utils:QueryFilters#0", "verdict": "internal", "target": "src/utils.ts::QueryFilters", "tier": "exact", "note": "resolved by scoping"}
+{"id": "src/types.ts:1188:base:QueryObserverBaseResult#0", "verdict": "internal", "target": "src/types.ts::QueryObserverBaseResult", "tier": "exact", "note": "resolved by scoping"}
+{"id": "src/types.ts:1337:base:QueryObserverBaseResult#0", "verdict": "internal", "target": "src/types.ts::QueryObserverBaseResult", "tier": "exact", "note": "resolved by scoping"}
+{"id": "src/types.ts:1624:base:InfiniteQueryObserverBaseResult#0", "verdict": "internal", "target": "src/types.ts::InfiniteQueryObserverBaseResult", "tier": "exact", "note": "resolved by scoping"}
+{"id": "src/utils.ts:137:call:(updater as (_: TInput) => TOutput)#0", "verdict": "unresolvable", "reason": "callable_value", "note": "cast parameter"}
+{"id": "src/utils.ts:158:call:Math.max#0", "verdict": "external", "origin": "builtin", "ext_path": "Math.max", "note": "global"}
+{"id": "src/utils.ts:354:call:Array.isArray#0", "verdict": "external", "origin": "builtin", "ext_path": "Array.isArray", "note": "global"}
+{"id": "src/utils.ts:419:call:hasOwn.call#0", "verdict": "external", "origin": "builtin", "ext_path": "Object.prototype.hasOwnProperty.call", "note": "global"}
+{"id": "src/utils.ts:652:call:console.error#0", "verdict": "external", "origin": "builtin", "ext_path": "console.error", "note": "global"}

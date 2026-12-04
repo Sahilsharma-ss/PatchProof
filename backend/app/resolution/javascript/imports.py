@@ -241,7 +241,7 @@ class ImportResolver:
 
     def _local_export(self, f: FileFacts, local: str, ev: EvidenceBuilder, depth: int) -> Outcome:
         fs = self.scopes.file(f)
-        syms, imps, vars_ = fs.symbols.get(local, []), fs.imports.get(local, []), fs.variables.get(local, [])
+        syms, imps, vars_ = self.pick_symbols(fs.symbols.get(local, []), bool(fs.imports.get(local) or fs.variables.get(local))), fs.imports.get(local, []), fs.variables.get(local, [])
         n = len(syms) + len(imps) + len(vars_)
         if n == 0:
             # nothing in the file declares the exported name: the export statement defines the value itself
@@ -266,6 +266,10 @@ class ImportResolver:
             return out
         ev.target_key(f.path)
         return Outcome("LINK", "export", file_id=f.file_id, member_kind="variable")
+
+    def pick_symbols(self, syms: list, has_value: bool = False) -> list:
+        """Hook: the declarations of one exported name that count (TypeScript: overload sets, value over type). None here."""
+        return syms
 
     def _reexport(self, f: FileFacts, imp: ImportFacts, ev: EvidenceBuilder, depth: int) -> Outcome:
         ev.step("reexport", file=f.path, module=imp.module, name=imp.name, line=imp.line)

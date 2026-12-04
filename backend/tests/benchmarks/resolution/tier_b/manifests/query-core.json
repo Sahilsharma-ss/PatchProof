@@ -1,0 +1,259 @@
+{
+ "package": "query-core",
+ "seed": 7,
+ "spec": [
+  45,
+  12,
+  5
+ ],
+ "sites": [
+  {
+   "id": "src/focusManager.ts:26:call:onFocus#0",
+   "split": "test"
+  },
+  {
+   "id": "src/focusManager.ts:46:call:this.hasListeners#0",
+   "split": "test"
+  },
+  {
+   "id": "src/focusManager.ts:112:call:this.onFocus#0",
+   "split": "test"
+  },
+  {
+   "id": "src/index.ts:33:import:./utils:shouldThrowError#0",
+   "split": "test"
+  },
+  {
+   "id": "src/index.ts:47:import:./streamedQuery:streamedQuery#0",
+   "split": "test"
+  },
+  {
+   "id": "src/index.ts:63:import:./types:InvalidateQueryFilters#0",
+   "split": "test"
+  },
+  {
+   "id": "src/index.ts:63:import:./types:QueryObserverLoadingErrorResult#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/infiniteQueryBehavior.ts:8:import:./types:InfiniteData#0",
+   "split": "test"
+  },
+  {
+   "id": "src/infiniteQueryBehavior.ts:58:call:Promise.reject#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/infiniteQueryBehavior.ts:87:call:addToArray#0",
+   "split": "test"
+  },
+  {
+   "id": "src/infiniteQueryObserver.ts:92:call:super#0",
+   "split": "test"
+  },
+  {
+   "id": "src/mutation.ts:327:call:this.#dispatch#0",
+   "split": "test"
+  },
+  {
+   "id": "src/mutation.ts:389:call:this.#mutationCache.config.onSettled#0",
+   "split": "test"
+  },
+  {
+   "id": "src/mutation.ts:423:call:this.options.onError#0",
+   "split": "test"
+  },
+  {
+   "id": "src/mutationCache.ts:4:import:./utils:matchMutation#0",
+   "split": "test"
+  },
+  {
+   "id": "src/mutationCache.ts:81:base:NotifyEvent#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/mutationCache.ts:189:call:scopeFor#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/mutationCache.ts:351:call:matchMutation#0",
+   "split": "test"
+  },
+  {
+   "id": "src/mutationCache.ts:360:call:notifyManager.batch#0",
+   "split": "test"
+  },
+  {
+   "id": "src/mutationCache.ts:377:call:mutation.continue#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/mutationCache.ts:377:call:pausedMutations.map#0",
+   "split": "test"
+  },
+  {
+   "id": "src/mutationObserver.ts:5:import:./mutation:Action#0",
+   "split": "test"
+  },
+  {
+   "id": "src/mutationObserver.ts:7:import:./types:DefaultError#0",
+   "split": "test"
+  },
+  {
+   "id": "src/mutationObserver.ts:69:call:this.setOptions#0",
+   "split": "test"
+  },
+  {
+   "id": "src/mutationObserver.ts:113:call:this.#client.getMutationCache#0",
+   "split": "test"
+  },
+  {
+   "id": "src/onlineManager.ts:51:call:this.hasListeners#0",
+   "split": "test"
+  },
+  {
+   "id": "src/queriesObserver.ts:268:call:match.observer.getCurrentResult#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/queriesObserver.ts:378:call:this.#client.defaultQueryOptions#0",
+   "split": "test"
+  },
+  {
+   "id": "src/query.ts:366:call:getDefaultState#0",
+   "split": "test"
+  },
+  {
+   "id": "src/query.ts:444:call:super.destroy#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/query.ts:590:call:x.shouldFetchOnWindowFocus#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/query.ts:722:call:this.cancel#0",
+   "split": "test"
+  },
+  {
+   "id": "src/query.ts:890:call:this.setData#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/query.ts:1034:call:reducer#0",
+   "split": "test"
+  },
+  {
+   "id": "src/queryCache.ts:140:base:Subscribable#0",
+   "split": "test"
+  },
+  {
+   "id": "src/queryCache.ts:376:call:this.getAll().forEach#0",
+   "split": "test"
+  },
+  {
+   "id": "src/queryClient.ts:2:import:./mutationCache:MutationCache#0",
+   "split": "test"
+  },
+  {
+   "id": "src/queryClient.ts:16:import:./types:MutationKey#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/queryClient.ts:45:import:./utils:QueryFilters#0",
+   "split": "test"
+  },
+  {
+   "id": "src/queryClient.ts:216:call:this.defaultQueryOptions#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/queryClient.ts:258:call:this.#queryCache.findAll(filters).map#0",
+   "split": "test"
+  },
+  {
+   "id": "src/queryClient.ts:474:call:Promise.all(promises).then#0",
+   "split": "test"
+  },
+  {
+   "id": "src/queryClient.ts:1177:call:this.#mutationCache.clear#0",
+   "split": "test"
+  },
+  {
+   "id": "src/queryObserver.ts:154:call:shouldFetchOn#0",
+   "split": "test"
+  },
+  {
+   "id": "src/queryObserver.ts:266:call:resolveQueryValue#0",
+   "split": "test"
+  },
+  {
+   "id": "src/queryObserver.ts:292:call:this.createResult#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/queryObserver.ts:294:call:shallowEqualObjects#0",
+   "split": "test"
+  },
+  {
+   "id": "src/queryObserver.ts:434:call:this.#client.getQueryCache#0",
+   "split": "test"
+  },
+  {
+   "id": "src/queryObserver.ts:616:call:this.hasListeners#0",
+   "split": "test"
+  },
+  {
+   "id": "src/queryObserver.ts:791:call:notifyOnChangeProps#0",
+   "split": "test"
+  },
+  {
+   "id": "src/queryObserver.ts:830:call:this.#client.getQueryCache#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/removable.ts:32:call:this.optionalRemove#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/retryer.ts:264:call:reject#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/types.ts:10:import:./utils:QueryFilters#0",
+   "split": "test"
+  },
+  {
+   "id": "src/types.ts:1188:base:QueryObserverBaseResult#0",
+   "split": "test"
+  },
+  {
+   "id": "src/types.ts:1337:base:QueryObserverBaseResult#0",
+   "split": "test"
+  },
+  {
+   "id": "src/types.ts:1624:base:InfiniteQueryObserverBaseResult#0",
+   "split": "test"
+  },
+  {
+   "id": "src/utils.ts:137:call:(updater as (_: TInput) => TOutput)#0",
+   "split": "test"
+  },
+  {
+   "id": "src/utils.ts:158:call:Math.max#0",
+   "split": "test"
+  },
+  {
+   "id": "src/utils.ts:354:call:Array.isArray#0",
+   "split": "test"
+  },
+  {
+   "id": "src/utils.ts:419:call:hasOwn.call#0",
+   "split": "dev"
+  },
+  {
+   "id": "src/utils.ts:652:call:console.error#0",
+   "split": "test"
+  }
+ ]
+}

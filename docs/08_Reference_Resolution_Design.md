@@ -1083,6 +1083,8 @@ approval.
 * **2026-12-04 — JavaScript Tier B corpus approved:** enhanced-resolve, postcss, css-tree and undici (lib/) accepted (D10, JavaScript).
 * **J (JavaScript resolver) — done locally, 2026-12-04:** second language on the unchanged framework (outcome helper moved to a shared module; `VariableFacts.extra` added; registry entry). Extractor facts at parser version 2, 332 Tier A labels (0 wrong, 0 over-links), 31 mutations caught, JS differential test, synthetic performance comparable to Python. Blind Tier B sample (doc 11): 101 correct links, 0 wrong, 0 over-links, 7 missed; not run on live data. Details and limits: `docs/10_JavaScript_Resolution_Design.md`.
 
+* **T (TypeScript resolver) — done locally, 2026-12-04:** a subclass of the JavaScript resolver (compiler module order, type/value spaces, overloads, declared types, interfaces, namespaces, IMPLEMENTS edges); parser version 3 (class fields, `export declare`); 363 Tier A labels, 24 mutations caught, differential test. Blind Tier B (doc 13): 121 correct, 0 wrong, 0 over-links, 5 missed; corpus awaiting approval; not run on live data. Design: `docs/12_TypeScript_Resolution_Design.md`.
+
 ## 18. Decisions requiring your approval
 
 | # | Decision | My recommendation | Alternatives |

@@ -32,3 +32,25 @@ def jsworld(tmp_path: Path, files: dict[str, str]) -> JsWorld:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(textwrap.dedent(code).lstrip("\n"))
     return JsWorld(root)
+
+
+class TsWorld(JsWorld):
+    def __init__(self, root: Path):                                  # noqa: the TypeScript twin of JsWorld
+        from app.resolution.typescript.resolver import TypeScriptResolver
+        from tests.benchmarks.resolution.harness.languages import TYPESCRIPT
+        self.facts = load_facts(root, TYPESCRIPT)
+        self.view = self.facts.view
+        self.resolver = TypeScriptResolver(self.view)
+        self.results = self.resolver.resolve_imports()
+        self.call_results = self.resolver.resolve_calls()
+        self.hierarchy = self.resolver.resolve_hierarchy()
+        self.classes = self.resolver.calls.classes
+
+
+def tsworld(tmp_path: Path, files: dict[str, str]) -> TsWorld:
+    root = tmp_path / "repo"
+    for rel, code in files.items():
+        p = root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(textwrap.dedent(code).lstrip("\n"))
+    return TsWorld(root)

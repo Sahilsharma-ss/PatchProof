@@ -1,0 +1,11 @@
+{
+ "language": "typescript",
+ "note": "Installed npm packages that ship TypeScript sources, read as source (declaration files removed), never executed, not committed. Proposed by the assistant from the project's installed packages; awaiting the project owner's approval (decision D10, TypeScript).",
+ "packages": [
+  {"name": "zod", "version": "4.6.7", "license": "MIT", "path": "src/v4/core and src/v4/classic (tests excluded)"},
+  {"name": "@tanstack/query-core", "version": "5.108.4", "license": "MIT", "path": "src/", "dir": "query-core"},
+  {"name": "@tanstack/react-query", "version": "5.108.4", "license": "MIT", "path": "src/ (tsx)", "dir": "react-query"},
+  {"name": "@asamuzakjp/css-color", "version": "5.1.11", "license": "MIT", "path": "src/", "dir": "css-color"}
+ ],
+ "sampling": {"seed": 7, "calls_imports_bases": {"zod": [45, 12, 6], "query-core": [45, 12, 5], "react-query": [40, 14, 0], "css-color": [45, 10, 0]}}
+}
