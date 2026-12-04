@@ -163,5 +163,22 @@ a selector's specificity and parts; a column's type, nullability, default, const
 
 Evaluation, mutation results, performance numbers and their limits are in docs/18. Tier B on real repositories found one real defect
 (infinite loop on inline scripts with nested symbols, fixed with a regression test) and a list of open gaps (docs/14, P2).
-Final regression, 2026-12-04: backend 1321 passed, 0 failed (full suite, local PostgreSQL); frontend lint clean, 78 vitest tests pass,
+Final regression, 2026-12-04: backend 1322 passed, 0 failed (full suite, local PostgreSQL); frontend lint clean, 78 vitest tests pass,
 production build succeeds.
+
+## 11. Migration 0007 on the development database (Supabase)
+
+Applied 2026-12-04 with the user's explicit approval. Review: additive (one new table, one nullable column, two CHECK constraints
+replaced by strict supersets, validated against existing rows); DDL is transactional, so a failure rolls back whole; the only
+cross-table locks are brief ones on `files` and `symbols` for the new foreign keys, taken under `lock_timeout` 5 s and
+`statement_timeout` 120 s. Backup: `pg_dump` 17 of schema `public` (the server is PostgreSQL 17.11) kept outside the repository and
+proven restorable by loading it into a scratch database and comparing the row count of every table (only objects needing the pgvector
+and pg_trgm extensions, absent locally, did not restore; `symbol_embeddings` holds no rows). After the upgrade: all 17 pre-existing
+tables kept their exact row counts; the new table has RLS enabled, no policies, and no grants for `anon` / `authenticated`, like
+0004 and 0006; its trigger function has the same privileges as the existing 0006 trigger functions.
+
+The four registered repositories were rescanned at their already indexed commits (no network). Calls and imports are unchanged; files,
+symbols and entity references grew as expected (CityMatch 30 to 42 files and 16 references, ClubActivityManager 2 to 23 files, 126
+references and 307 relationships, ShapesDemo unchanged). `CityMatch` is registered twice (two repository ids, one without a default
+branch); that duplication predates this work and was left alone. HTTP routes were exercised on the real data with a read-only session.
+Not verified: the pages in a logged-in browser (login is GitHub OAuth).
