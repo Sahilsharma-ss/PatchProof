@@ -64,3 +64,10 @@ export const getFileDependents = (id, path, { limit, offset } = {}, signal) =>
   get(id, "file/dependents", { path, limit, offset }, signal);
 export const getCallEvidence = (id, callId, signal) => get(id, `references/calls/${encodeURIComponent(callId)}/evidence`, null, signal);
 export const getImportEvidence = (id, importId, signal) => get(id, `references/imports/${encodeURIComponent(importId)}/evidence`, null, signal);
+
+// ------------------------------------------------------------------------- entities (HTML, CSS, SQL, cross-language; docs/17)
+export const listEntityReferences = (id, { kind, status, reason, path, sourceSymbolId, targetSymbolId, limit, offset } = {}, signal) =>
+  get(id, "entity-references", { kind, status, reason, path, source_symbol_id: sourceSymbolId, target_symbol_id: targetSymbolId, limit, offset }, signal);
+export const getEntityReferenceEvidence = (id, refId, signal) => get(id, `entity-references/${encodeURIComponent(refId)}/evidence`, null, signal);
+export const getEntity = (id, symbolId, signal) => get(id, `entities/${encodeURIComponent(symbolId)}`, null, signal);
+export const getEntityRelations = (id, symbolId, signal) => get(id, `entities/${encodeURIComponent(symbolId)}/relations`, null, signal);

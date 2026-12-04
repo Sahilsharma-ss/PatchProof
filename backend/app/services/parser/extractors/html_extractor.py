@@ -461,6 +461,21 @@ class _Walk:
         names = [v.name for v in sub.global_variables if v.scope == "GLOBAL"]
         if names:
             el.sym.attributes["inline_globals"] = names[:100]
+        self.inline_script_references(el, sub, code, line_offset, col_offset)
+
+    def inline_script_references(self, el: _Elem, sub: FileInfo, code: str, line_offset: int, col_offset: int) -> None:
+        """DOM lookups and class operations of an inline script, owned by the <script> entity, at document positions."""
+        from app.services.parser.extractors.crosslang import js_facts
+        js_facts.extract(sub, code)
+        for r in sub.references:
+            if r.kind not in ("JS_DOM_ID", "JS_DOM_QUERY", "JS_CLASSLIST"):
+                continue
+            r.owner = el.sym.symbol_id
+            if r.start_line == 1:
+                r.column += col_offset
+            r.start_line += line_offset
+            r.end_line += line_offset
+            self.info.references.append(r)
 
     def adopt(self, s: SymbolInfo, parent: SymbolInfo, dl: int) -> None:
         s.start_line += dl

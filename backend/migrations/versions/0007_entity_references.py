@@ -111,11 +111,11 @@ def upgrade() -> None:
                     postgresql_where=sa.text("ref_id IS NOT NULL"))
     op.create_index("ix_candidates_repo_ref", "reference_candidates", ["repo_id", "ref_id"])
 
-    # relationship types: STYLES = a CSS selector statically matches an HTML / JSX element
+    # relationship types: STYLES = a CSS selector statically matches an HTML element, STYLES_JSX = it may style an element of a JSX / TSX component
     op.drop_constraint("relationships_type_check", "relationships")
     op.create_check_constraint(
         "relationships_type_check", "relationships",
-        "relationship_type IN ('INHERITS', 'IMPLEMENTS', 'OVERRIDES', 'TESTS', 'REFERENCES', 'EXPORTS', 'STYLES')")
+        "relationship_type IN ('INHERITS', 'IMPLEMENTS', 'OVERRIDES', 'TESTS', 'REFERENCES', 'EXPORTS', 'STYLES', 'STYLES_JSX')")
 
     op.execute(
         """
@@ -135,7 +135,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute("DELETE FROM relationships WHERE relationship_type = 'STYLES'")
+    op.execute("DELETE FROM relationships WHERE relationship_type IN ('STYLES', 'STYLES_JSX')")
     op.drop_constraint("relationships_type_check", "relationships")
     op.create_check_constraint(
         "relationships_type_check", "relationships",

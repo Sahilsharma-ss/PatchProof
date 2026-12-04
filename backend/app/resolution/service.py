@@ -103,6 +103,23 @@ def coverage_counts(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID) -> 
     return out
 
 
+def _has_reference_work(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID, cls) -> bool:
+    """
+    A resolver that owns only entity references has nothing to do (and nothing to clean up) when the snapshot has none of its kinds and no stored edge of its
+    types: it is not even loaded. This keeps a Python-only or JavaScript-only repository exactly as cheap as before the cross-language resolvers existed.
+    """
+    if db.scalar(text("""SELECT EXISTS (SELECT 1 FROM entity_references e JOIN files f ON f.repo_id = e.repo_id AND f.file_id = e.file_id
+                         WHERE f.repo_id = :r AND f.snapshot_id = :s AND e.ref_kind = ANY(:k))"""),
+                 {"r": repo_id, "s": snapshot_id, "k": list(cls.reference_kinds)}):
+        return True
+    if cls.handles_edges and cls.edge_types:
+        return bool(db.scalar(text("""SELECT EXISTS (SELECT 1 FROM relationships x JOIN symbols y ON y.repo_id = x.repo_id AND y.symbol_id = x.source_symbol_id
+                                      JOIN files f ON f.repo_id = y.repo_id AND f.file_id = y.file_id
+                                      WHERE f.repo_id = :r AND f.snapshot_id = :s AND x.relationship_type = ANY(:t))"""),
+                              {"r": repo_id, "s": snapshot_id, "t": list(cls.edge_types)}))
+    return False
+
+
 def resolve_incremental(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID, *, changes: Optional[ChangeSet] = None,
                         languages: Optional[Iterable[str]] = None, scan_id: uuid.UUID | None = None,
                         full: bool = False) -> ResolutionStats:
@@ -116,10 +133,13 @@ def resolve_incremental(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID,
     wanted = present if languages is None else present & set(languages)
     out = ResolutionStats()
     for cls in resolvers_for(wanted):
+        if cls.handles_references and not cls.handles_imports and not _has_reference_work(db, repo_id, snapshot_id, cls):
+            continue
         langs = tuple(l for l in cls.languages if l in present)
         ctx = tuple(l for l in cls.context_languages if l in present and l not in langs)
         view = load_layer(db, repo_id, snapshot_id, langs, with_calls=cls.handles_calls,
-                          with_refs=cls.handles_references, ref_kinds=cls.reference_kinds if cls.handles_references else None,
+                          with_refs=cls.handles_references,
+                          ref_kinds=(cls.reference_kinds + cls.context_reference_kinds) if cls.handles_references else None,
                           context_languages=ctx, index_all_files=cls.index_all_files)
         resolver = cls(view)
         all_files = set(view.files)

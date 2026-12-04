@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from . import limits
 from .access import RepoAccess
 from .errors import SnapshotNotReady
+from .queries import entities as q_entities
 from .queries import files as q_files
 from .queries import references as q_references
 from .queries import resolution as q_resolution
@@ -27,6 +28,7 @@ from .schemas import (CalleesResult, CallersResult, CallSiteSearch, DirectoryLis
                       FileDependentsResult, HierarchyResult, PossibleCallersResult, ReferenceEvidence, Envelope, FileDetail, FileEntry, ParseProblem, RawCall,
                       RawImport, RepositorySummary, ScanDetail, ScanSummary, SnapshotInfo, SnapshotRef, SourceProbe, SourceSlice,
                       SymbolBrief, SymbolDetail, SymbolMatches, SymbolOutline, SymbolSource)
+from .schemas import EntityDetail, EntityRef, EntityRefEvidence, EntityRelations
 from .git_source import GitSourceReader
 from .scope import SnapshotScope, resolve_scope
 
@@ -244,3 +246,24 @@ class RetrievalService:
 
     def get_import_evidence(self, import_id: str) -> Envelope[ReferenceEvidence]:
         return Envelope[ReferenceEvidence](snapshot=self.snapshot_ref(), data=q_resolution.import_evidence(self._db, self.scope, import_id))
+
+
+    # ------------------------------------------------------------------ entities (HTML, CSS, SQL, cross-language)
+
+    def list_entity_references(self, *, kind: str | None = None, status: str | None = None, reason: str | None = None, path: str | None = None,
+                               source_symbol_id: str | None = None, target_symbol_id: str | None = None, limit: int | None = None,
+                               offset: int | None = None) -> Envelope[list[EntityRef]]:
+        """References of HTML / CSS / SQL / cross-language entities as stored, filterable by kind, status, reason, file and entity."""
+        limit, offset = limits.validate_page(limit, offset)
+        rows, page = q_entities.list_references(self._db, self.scope, kind=kind, status=status, reason=reason, path=path, source_symbol_id=source_symbol_id,
+                                                target_symbol_id=target_symbol_id, limit=limit, offset=offset)
+        return Envelope[list[EntityRef]](snapshot=self.snapshot_ref(), data=rows, page=page)
+
+    def get_entity_reference_evidence(self, ref_id: str) -> Envelope[EntityRefEvidence]:
+        return Envelope[EntityRefEvidence](snapshot=self.snapshot_ref(), data=q_entities.reference_evidence(self._db, self.scope, ref_id))
+
+    def get_entity(self, symbol_id: str) -> Envelope[EntityDetail]:
+        return Envelope[EntityDetail](snapshot=self.snapshot_ref(), data=q_entities.entity_detail(self._db, self.scope, symbol_id))
+
+    def get_entity_relations(self, symbol_id: str) -> Envelope[EntityRelations]:
+        return Envelope[EntityRelations](snapshot=self.snapshot_ref(), data=q_entities.entity_relations(self._db, self.scope, symbol_id))

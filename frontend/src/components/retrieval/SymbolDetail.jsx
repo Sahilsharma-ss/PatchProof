@@ -9,6 +9,8 @@ import { Notice } from "../common/feedback";
 import { ParseBadge } from "./Badges";
 import { Pager } from "./Pager";
 import { QueryState } from "./QueryState";
+import { isEntityType } from "../../utils/entities";
+import { EntityPanel } from "./Entities";
 import { CalleesPanel, CallersPanel, HierarchyPanel, OnDemandCard, PossibleCallersPanel, StatusLegend } from "./Resolution";
 import { RawCallsTable, RawNotice } from "./RefTables";
 import { SourceViewer } from "./SourceViewer";
@@ -75,6 +77,8 @@ function Loaded({ symbol: s, projectBase, onSelectSymbol }) {
         </Rows>
         {s.docstring && <pre className="mt-3 max-h-40 overflow-auto whitespace-pre-wrap rounded-md bg-surface-2 p-3 text-xs text-muted">{s.docstring}</pre>}
       </Card>
+
+      {isEntityType(s.type) && <EntityPanel symbolId={s.symbol_id} base={projectBase} />}
 
       {ambiguous && (
         <Notice tone="warning" title={`${ambiguous.length} definitions share this name in this file`}>

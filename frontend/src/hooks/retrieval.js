@@ -114,6 +114,16 @@ export const useReferenceEvidence = (kind, referenceId, enabled = true) =>
     (id, s) => (kind === "import" ? api.getImportEvidence(id, referenceId, s) : api.getCallEvidence(id, referenceId, s)),
     { enabled: !!referenceId && enabled });
 
+// ----------------------------------------------------------------------- entities (HTML, CSS, SQL, cross-language)
+export const useEntityReferences = (params, enabled = true) =>
+  useRetrieval("entity-references", [params], (id, s) => api.listEntityReferences(id, params, s), { enabled, placeholderData: keepPreviousData });
+export const useEntityReferenceEvidence = (refId, enabled = true) =>
+  useRetrieval("entity-evidence", [refId], (id, s) => api.getEntityReferenceEvidence(id, refId, s), { enabled: !!refId && enabled });
+export const useEntity = (symbolId, enabled = true) =>
+  useRetrieval("entity", [symbolId], (id, s) => api.getEntity(id, symbolId, s), { enabled: !!symbolId && enabled });
+export const useEntityRelations = (symbolId, enabled = true) =>
+  useRetrieval("entity-relations", [symbolId], (id, s) => api.getEntityRelations(id, symbolId, s), { enabled: !!symbolId && enabled });
+
 // ------------------------------------------------------------------------------------ cache control
 /** Forget everything cached for this repository (used when a rescan starts or finishes). */
 export function useInvalidateRepository() {

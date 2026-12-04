@@ -352,7 +352,7 @@ class Analyzer:
         parts = self.table_ref(target, role)
         scope.sources[self.f(target.alias or parts.get("name", "<target>"), False)] = Source(target.alias or parts.get("name", ""), "table", parts)
         for src in extra_sources:
-            if src is None:
+            if not isinstance(src, exp.Expression):
                 continue
             if isinstance(src, exp.Join):
                 self.add_source(src.this, scope, "join", done, "inner")
@@ -427,7 +427,7 @@ class Analyzer:
         if not isinstance(target, exp.Table):
             return
         using = e.args.get("using")
-        usings = list(using) if isinstance(using, list) else [using]
+        usings = [u for u in (using if isinstance(using, list) else [using]) if isinstance(u, exp.Expression)]
         joins = [*(e.args.get("joins") or []), *(target.args.get("joins") or [])]
         scope = self.target_scope(target, [*usings, *joins], "delete")
         for j in joins:

@@ -50,6 +50,8 @@ RELATIONSHIP_TYPES = (
     "EXPORTS",
     # derived by the web resolver: a CSS selector statically matches an HTML / JSX element (docs/17)
     "STYLES",
+    # derived by the cross-language resolver: a CSS selector may style a JSX / TSX element of a component that imports its stylesheet
+    "STYLES_JSX",
 )
 
 # Entity types stored in `symbols.symbol_type` for the non-programming languages. `symbol_type` is free text (no CHECK),

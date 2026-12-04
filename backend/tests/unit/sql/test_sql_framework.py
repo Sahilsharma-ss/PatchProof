@@ -244,3 +244,9 @@ def test_non_migration_paths_and_markers():
     assert info.attributes["migration"]["tool"] == "marker"
     down = [s for s in info.symbols if s.attributes.get("migration_section") == "down"]
     assert len(down) == 1 and down[0].attributes["kind"] == "drop"
+
+
+def test_a_delete_without_using_binds_its_unqualified_columns_to_the_table():
+    info = parse("DELETE FROM sessions WHERE expires < now() AND user_id = 3;")
+    got = {(r.name, r.attributes.get("table"), r.attributes.get("bound")) for r in refs(info, "SQL_COLUMN_REF")}
+    assert got == {("expires", "sessions", "sole_table"), ("user_id", "sessions", "sole_table")}

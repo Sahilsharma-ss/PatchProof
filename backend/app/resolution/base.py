@@ -43,6 +43,9 @@ class LanguageResolver(ABC):
     handles_references: ClassVar[bool] = False
     #: the `ref_kind`s this resolver resolves (and the only ones it ever writes). Two resolvers never share a kind.
     reference_kinds: ClassVar[tuple[str, ...]] = ()
+    #: kinds of ANOTHER resolver's references that this one reads as facts (never resolves or writes): the cross-language resolver reads the
+    #: `<script>` and `<link>` references of HTML documents to know which documents load which scripts and stylesheets.
+    context_reference_kinds: ClassVar[tuple[str, ...]] = ()
     #: languages whose files are read as read-only context (their declarations, not their references): JavaScript sees
     #: TypeScript files and the reverse (design doc 17, section 7). A change to a context file dirties dependents.
     context_languages: ClassVar[tuple[str, ...]] = ()

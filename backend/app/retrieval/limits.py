@@ -35,6 +35,11 @@ CANDIDATES_SHOWN = 10
 CAVEATS_SHOWN = 10
 FILE_IMPORTS_MAX = 5_000           # imports read per file when grouping its dependencies
 
+# Entities (HTML, CSS, SQL, cross-language)
+ENTITY_ATTRIBUTES_MAX_BYTES = 16_384
+ENTITY_RELATIONS_MAX = 100
+ENTITY_REF_ATTRIBUTE_VALUE_MAX_CHARS = 200
+
 # Per-request database time limit.
 STATEMENT_TIMEOUT_MS = 5_000
 

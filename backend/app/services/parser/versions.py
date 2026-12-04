@@ -12,6 +12,9 @@ Version of the facts each extractor emits, per language.
   asset  1   web assets are indexed as path-only rows (no entities).
   html, css, sql  1   first version: entities (symbols with `attributes`) and `references` (docs/17).
 
+  python 5, javascript/typescript 4, java 3   cross-language facts (docs/17): DOM lookups, classList, CSS modules, style imports, JSX elements, embedded
+              SQL and explicit ORM mappings are added as `references` / entities by the crosslang pass; the language's own facts are unchanged.
+
   java  2   Java reference resolution: calls record the lambda parameter names around them (`lambda_params`) and the
             pseudo name "<anonymous>" when they sit in an anonymous class or enum-constant body; pattern variables
             (`instanceof T x`, `case T x`) are stored as LOCAL variables of kind PATTERN.
@@ -45,10 +48,10 @@ PARSER_VERSIONS: dict[str, int] = {
     "html": 1,
     "css": 1,
     "sql": 1,
-    "python": 4,
-    "javascript": 3,
-    "typescript": 3,
-    "java": 2,
+    "python": 5,
+    "javascript": 4,
+    "typescript": 4,
+    "java": 3,
     # registered in the parser manager but without an extractor yet
     "cpp": 1,
     "go": 1,

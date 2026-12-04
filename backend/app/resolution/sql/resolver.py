@@ -126,6 +126,25 @@ class SqlResolver(LanguageResolver):
             for x in g.files:
                 c.ev.consulted(x.path, x.parse_status)
 
+    # ------------------------------------------------------------------ embedded SQL (called by the cross-language resolver)
+    def resolve_embedded(self, r: ReferenceFacts, f: FileFacts, dialect: str) -> Resolution:
+        """A table or column named by a query embedded in another language's file: resolved against the FINAL state of every schema group whose
+        dialect is compatible (the host file belongs to none)."""
+        ev = EvidenceBuilder("schema_lookup")
+        ev.consulted(f.path, f.parse_status)
+        others = [g for g in self.model.groups if self.model._group_dialect_ok(g, dialect)]
+        c = RefCtx(r, f, dialect, None, others, INF, ev)
+        self._consult(c)
+        ev.step("embedded_query", host=f.path, dialect=dialect)
+        if r.dynamic:
+            return make_resolution(Outcome("UNRESOLVED", "dynamic_sql", reason="dynamic_sql"), ev)
+        if not self.model.groups:
+            ev.step("no_sql_schema_in_repository")
+            return make_resolution(Outcome("UNRESOLVED", "no_schema", reason="object_not_found"), ev)
+        if r.kind == "EMBEDDED_SQL_TABLE":
+            return self._relation_ref(c)
+        return self._column_ref(c)
+
     # ------------------------------------------------------------------ dispatch
     def _one(self, r: ReferenceFacts, f: FileFacts, ev: EvidenceBuilder) -> Resolution:
         c = self._ctx(r, f, ev)
@@ -147,7 +166,7 @@ class SqlResolver(LanguageResolver):
             return self._simple_ref(c, "type")
         if k == "SQL_SEQUENCE_REF":
             return self._sequence_ref(c)
-        ev.step("unsupported_kind", kind=k)
+        ev.step("unsupported_kind", ref_kind=k)
         return make_resolution(Outcome("UNRESOLVED", "unsupported", reason="unsupported_construct"), ev)
 
     # ------------------------------------------------------------------ locating objects
@@ -170,7 +189,7 @@ class SqlResolver(LanguageResolver):
                      ) -> tuple[Optional[Obj], Optional[list[Obj]]]:
         """(chosen, ambiguous candidates) among objects of one name in several schemas."""
         if schema or len(live) <= 1:
-            if len(live) == 1 and not schema and dialect == POSTGRES:
+            if len(live) == 1 and not schema and dialect == POSTGRES and live[0].schema_fold is not None:
                 path = g.path_at(pos)
                 folded = [fold(s, False, dialect) for s in (path or ["public"])]
                 if live[0].schema_fold not in folded:

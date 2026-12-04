@@ -124,7 +124,8 @@ class ParserManager:
         takes_any = any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
         kwargs = {k: v for k, v in options.items()
                   if v is not None and (takes_any or k in params)}
-        return cls(**kwargs)
+        from app.services.parser.extractors.crosslang.attach import attach
+        return attach(cls(**kwargs))                       # cross-language facts (docs/17, sections 7-8) for the languages that have them
 
     # ---------------------------------------------------------- detection
 

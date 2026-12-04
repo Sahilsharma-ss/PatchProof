@@ -502,6 +502,7 @@ def coverage(db: Session, scope: SnapshotScope) -> ResolutionCoverage:
     versions = dict(call_versions)
     for v, n in import_versions.items():
         versions[v] = versions.get(v, 0) + n
+    from .entities import coverage_of_entity_references
     return ResolutionCoverage(calls=calls, imports=imports,
                               hierarchy=HierarchyCoverage(edges_by_type=edges, bases_not_linked_by_status=bases),
-                              resolver_versions=versions)
+                              resolver_versions=versions, entity_references=coverage_of_entity_references(db, scope))

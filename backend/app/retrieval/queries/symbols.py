@@ -103,7 +103,7 @@ def outline(db: Session, scope: SnapshotScope, path: str, tree: bool) -> SymbolO
     if f is None:
         raise NotFound("File not found.")
     rows = db.scalars(
-        select(Symbol).where(Symbol.repo_id == scope.repo_id, Symbol.file_id == f.file_id)
+        select(Symbol).where(Symbol.repo_id == scope.repo_id, Symbol.file_id == f.file_id, Symbol.symbol_type != "JSX_ELEMENT")   # JSX elements: see entities
         .order_by(Symbol.start_line.asc().nulls_last(), Symbol.qualified_name, Symbol.symbol_id)
         .limit(limits.OUTLINE_MAX_SYMBOLS + 1)
     ).all()
