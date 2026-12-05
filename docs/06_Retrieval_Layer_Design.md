@@ -12,7 +12,7 @@ What exists and helps:
 | Schema | `files`, `symbols`, `parameters`, `variables`, `function_calls`, `imports`, `relationships`, `snapshots`, `scans`. Composite FKs `(repo_id, x_id)`; every table carries `repo_id`. |
 | Indexes | Cover the main paths: `files (repo, snapshot, path)` unique, trigram on path; `symbols (repo, file)`, `(repo, parent)`, `(repo, qualified_name)`, trigram on name and qualified name, GIN on `search_vector`; `function_calls (repo, source_symbol / source_file / called_name / target_symbol)`; `imports (repo, file)`; `parameters (repo, symbol)`; `scans (repo, started_at)`. |
 | Overlay seam | SQL function `effective_files(snapshot_id)` (PR layer over MAIN), `effective_symbols`, `broken_call_references`, views `symbol_edges`, `file_dependencies`. |
-| Identity | `files.git_blob_sha` (sha of the bytes the scanner read), `snapshots.commit_sha`, `files.extra.encoding`. |
+| Identity | `files.git_blob_sha` (sha of the bytes the scanner read; set for FAILED files as well since M2: it identifies the source, `parse_status` says whether facts exist), `snapshots.commit_sha`, `files.extra.encoding`. |
 | Auth | `deps.current_user` (DB session cookie); `repo_registry.user_can_access`, 404 for "not yours" (same as "unknown"). Repositories are addressed by GitHub repository id in URLs. |
 | Git | `git_workspace`: one full clone per repository, `repo_path(full_name)`, per-repo lock, symlinks disabled. It can sync and read HEAD; it cannot read objects at a commit. |
 | Tests | Real-PostgreSQL integration fixtures, TestClient with faked GitHub, 187 passing tests. |

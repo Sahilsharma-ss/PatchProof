@@ -9,7 +9,7 @@ cd backend
 pip install -r requirements.txt -c requirements.lock.txt      # exact versions; nothing was upgraded to pin them
 export DATABASE_URL_TEST="postgresql+psycopg://<local-role>@localhost:5432/patchproof_test"
 export DB_SSLMODE=disable                                     # local PostgreSQL has no TLS; not needed for Supabase
-DATABASE_URL="$DATABASE_URL_TEST" alembic upgrade head        # schema must be at head (0008)
+DATABASE_URL="$DATABASE_URL_TEST" alembic upgrade head        # schema must be at head (0010)
 scripts/full_suite.sh                                         # STRICT full run (~7 minutes), see below
 python -m pytest tests/unit -q                                # unit tests alone: no database, no flag needed
 
@@ -77,3 +77,8 @@ the machine load and `npx vitest list`, and compare the file count with `find fr
 | `pytest.ini` (new) | `testpaths = tests` so root-level scripts are never imported during collection | added |
 
 Left in place on purpose, see "Remaining concerns" in the M0 report: `app/services/test_detection.py` (production module with a test-like name), `app/services/parser/test_advanced.py` and the `sample.*` files (sample inputs, not tests), `project_structure.txt` (stale tree listing).
+
+
+## After M2 S0-S4
+
+Strict backend suite: **1,460 passed, 0 skipped** on `patchproof_test` (isolation off and on) and on the hardened simulation database as `pp_owner` (schema 0010). Randomized differential run: 100 seeds x 10 steps, 243 tests in `tests/integration/indexing` passed. Frontend: 78 Vitest tests, eslint clean. See `docs/24_M2_S0_S4_Implementation_Report.md`.
