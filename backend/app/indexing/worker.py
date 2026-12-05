@@ -16,9 +16,10 @@ import socket
 import threading
 import time
 import uuid
+from datetime import timedelta
 from typing import Callable
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from app.indexing import queue
 from app.indexing.queue import Claim, LeaseLost
@@ -32,7 +33,8 @@ Handler = Callable[[Claim], None]
 def default_handlers() -> dict[str, Handler]:
     from app.indexing import engine
     return {"INCREMENTAL": engine.handle_incremental, "FULL": engine.handle_full,
-            "RECONCILE_REPO": engine.handle_reconcile, "PR_OVERLAY": engine.handle_pr_overlay}
+            "RECONCILE_REPO": engine.handle_reconcile, "PR_OVERLAY": engine.handle_pr_overlay,
+            "RECONCILE_INSTALLATION": engine.handle_reconcile_installation}
 
 
 def _heartbeat_loop(claim: Claim, stop: threading.Event, session_factory) -> None:
@@ -58,6 +60,12 @@ def run_once(worker_id: str, handlers: dict[str, Handler] | None = None, *, leas
         claim = queue.claim(db, worker_id, lease_seconds=lease_seconds)
     if claim is None:
         return None
+    if claim.kind != "RECONCILE_INSTALLATION":
+        with session_factory() as db:                          # S7: no valid access (installation gone, repository removed) -> no indexing
+            state = db.scalar(select(Repository.access_state).where(Repository.repo_id == claim.repo_id))
+            if state == "REVOKED":
+                queue.finish(db, claim, "CANCELLED", "repository access revoked")
+                return "CANCELLED"
     claim.lost = threading.Event()
     stop = threading.Event()
     beat = threading.Thread(target=_heartbeat_loop, args=(claim, stop, session_factory), daemon=True)
@@ -107,8 +115,16 @@ def main() -> int:
         signal.signal(sig, lambda *_: stopping.set())
     poll = float(os.getenv("WORKER_POLL_SECONDS", "2"))
     logger.info("worker %s started", worker_id)
+    reconcile_every = float(os.getenv("AUTH_RECONCILE_SECONDS", "3600"))
+    next_reconcile = 0.0
     while not stopping.is_set():
         try:
+            if time.monotonic() >= next_reconcile:             # S7: hourly installation reconciliation, through the same queue
+                next_reconcile = time.monotonic() + reconcile_every
+                from app.authz import freshness
+                from database.connection import SessionLocal
+                with SessionLocal() as db:
+                    freshness.schedule_reconciliation(db, every=timedelta(seconds=reconcile_every))
             if run_once(worker_id) is None:
                 stopping.wait(poll)
         except Exception:                                      # noqa: BLE001

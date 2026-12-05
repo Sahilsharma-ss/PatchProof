@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
+from app.authz import hook as authz_hook
 from app.deps import current_user, get_db
 from app.services import repo_registry
 from app.indexing import queue
@@ -106,6 +107,7 @@ def repository_status(
     db: Session = Depends(get_db),
 ):
     """Progress and summary for a repository the current user has registered."""
+    authz_hook.refresh_link(db, user.user_id, repository_id)
     repo = repo_registry.get_by_github_id(db, repository_id)
 
     # Same answer for "does not exist" and "not yours": do not reveal which.

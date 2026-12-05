@@ -14,12 +14,15 @@ from __future__ import annotations
 
 import logging
 import uuid
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from database.models.repository import Repository
 from database.models.user_repository import UserRepository
+
+from app.authz import freshness
 
 from .errors import InvalidArgument, NotFound
 
@@ -70,10 +73,13 @@ def _validate_github_id(github_repo_id) -> int:
     return github_repo_id
 
 
-def authorize_repository(db: Session, user_id: uuid.UUID, github_repo_id: int) -> RepoAccess:
+def authorize_repository(db: Session, user_id: uuid.UUID, github_repo_id: int, *, now: datetime | None = None) -> RepoAccess:
     """
-    The user may read this repository only if a `user_repositories` row links them to it. Unknown and
-    not-yours give the same `NotFound`, so existence is not revealed.
+    The user may read this repository only if a `user_repositories` row links them to it, the link is not revoked, it was last
+    verified no longer than AUTH_MAX_STALE ago, and the repository's access is not REVOKED. Unknown, not-yours, revoked and
+    too-stale all give the same `NotFound`, so existence is not revealed. This is a database-only check (no network): renewing a
+    link older than AUTH_TTL is `app.authz.freshness.ensure_fresh`'s job, done before the request's read transaction starts.
+    `now` is injectable for tests.
     """
     if not isinstance(user_id, uuid.UUID):
         raise InvalidArgument("user id must be a UUID.")
@@ -82,7 +88,9 @@ def authorize_repository(db: Session, user_id: uuid.UUID, github_repo_id: int) -
     row = db.execute(
         select(Repository, UserRepository.role)
         .join(UserRepository, UserRepository.repo_id == Repository.repo_id)
-        .where(Repository.github_repo_id == gid, UserRepository.user_id == user_id)
+        .where(Repository.github_repo_id == gid, UserRepository.user_id == user_id, UserRepository.revoked_at.is_(None),
+               UserRepository.verified_at > (now or freshness.utcnow()) - freshness.max_stale(),
+               Repository.access_state == "ACTIVE")
     ).first()
     if row is None:
         raise NotFound("Repository not found.")

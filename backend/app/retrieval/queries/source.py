@@ -15,7 +15,7 @@ from ..git_source import GitSourceReader
 from ..lines import codec_for, decode, is_wide_encoding, split_lines, uses_python_rule
 from ..paths import normalize_file_path
 from ..schemas import ParseQuality, SourceSlice, SymbolSource
-from ..scope import SnapshotScope
+from ..scope import SnapshotScope, in_layer
 from .symbols import parse_symbol_id
 
 
@@ -30,7 +30,7 @@ def _int(value, name: str, minimum: int, maximum: Optional[int] = None) -> Optio
 
 
 def _file_row(db: Session, scope: SnapshotScope, path: str) -> File:
-    f = db.scalar(select(File).where(File.repo_id == scope.repo_id, File.snapshot_id == scope.snapshot_id,
+    f = db.scalar(select(File).where(File.repo_id == scope.repo_id, in_layer(scope, File),
                                      File.file_path == path))
     if f is None:
         raise NotFound("File not found.")
@@ -107,7 +107,7 @@ def symbol_source(db: Session, scope: SnapshotScope, reader: GitSourceReader, sy
     ctx = _int(context_lines, "context_lines", 0, limits.SYMBOL_CONTEXT_MAX_LINES) or 0
     row = db.execute(
         select(Symbol, File).join(File, (File.repo_id == Symbol.repo_id) & (File.file_id == Symbol.file_id))
-        .where(File.repo_id == scope.repo_id, File.snapshot_id == scope.snapshot_id, Symbol.symbol_id == sid)
+        .where(File.repo_id == scope.repo_id, in_layer(scope, File), Symbol.symbol_id == sid)
     ).first()
     if row is None:
         raise NotFound("Symbol not found.")

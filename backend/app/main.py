@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import dependency_check, security_config
 from app.routes.auth import router as auth_router
+from app.routes.pull_requests import router as pull_requests_router
 from app.routes.repositories import router as repositories_router
 from app.routes.webhooks import router as webhooks_router
 from app.routes.retrieval import install_error_handlers, router as retrieval_router
@@ -27,6 +28,7 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(repositories_router)
 app.include_router(retrieval_router)
+app.include_router(pull_requests_router)
 app.include_router(webhooks_router)
 install_error_handlers(app)
 

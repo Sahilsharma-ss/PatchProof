@@ -28,7 +28,7 @@ from ..schemas import (AmbiguousImport, BaseEntry, CalleeTarget, CalleesResult, 
                        FileDependentsResult, HierarchyCoverage, HierarchyResult, PageInfo, ParseQuality, PossibleCall,
                        PossibleCallersResult, ReferenceCoverage, ReferenceEvidence, ResolutionCoverage, ResolvedCall,
                        SymbolRef)
-from ..scope import SnapshotScope
+from ..scope import SnapshotScope, in_layer
 from .files import _in_directory
 from .symbols import parse_symbol_id
 
@@ -50,7 +50,7 @@ def _symbol(db: Session, scope: SnapshotScope, symbol_id) -> tuple[Symbol, str]:
         select(Symbol, File.file_path)
         .join(File, and_(File.repo_id == Symbol.repo_id, File.file_id == Symbol.file_id))
         .where(Symbol.repo_id == scope.repo_id, Symbol.symbol_id == sid, File.repo_id == scope.repo_id,
-               File.snapshot_id == scope.snapshot_id)).first()
+               in_layer(scope, File))).first()
     if row is None:
         raise NotFound("Symbol not found.")
     return row[0], row[1]
@@ -58,7 +58,7 @@ def _symbol(db: Session, scope: SnapshotScope, symbol_id) -> tuple[Symbol, str]:
 
 def _file(db: Session, scope: SnapshotScope, path: str) -> File:
     norm = normalize_file_path(path)
-    f = db.scalar(select(File).where(File.repo_id == scope.repo_id, File.snapshot_id == scope.snapshot_id,
+    f = db.scalar(select(File).where(File.repo_id == scope.repo_id, in_layer(scope, File),
                                      File.file_path == norm))
     if f is None:
         raise NotFound("File not found.")
@@ -95,7 +95,7 @@ def _call_rows(scope: SnapshotScope):
                 caller.symbol_id, caller.qualified_name, caller.symbol_type, caller.start_line, cf.file_path)
          .join(cf, and_(cf.repo_id == FunctionCall.repo_id, cf.file_id == FunctionCall.source_file_id))
          .outerjoin(caller, and_(caller.repo_id == FunctionCall.repo_id, caller.symbol_id == FunctionCall.source_symbol_id))
-         .where(FunctionCall.repo_id == scope.repo_id, cf.repo_id == scope.repo_id, cf.snapshot_id == scope.snapshot_id))
+         .where(FunctionCall.repo_id == scope.repo_id, cf.repo_id == scope.repo_id, in_layer(scope, cf)))
     return q, cf
 
 
@@ -115,8 +115,8 @@ def _related(db: Session, scope: SnapshotScope, relationship_type: str, *, sourc
          .join(af, and_(af.repo_id == a.repo_id, af.file_id == a.file_id))
          .join(bf, and_(bf.repo_id == b.repo_id, bf.file_id == b.file_id))
          .where(Relationship.repo_id == scope.repo_id, Relationship.relationship_type == relationship_type,
-                Relationship.resolution.in_(RESOLVED), af.snapshot_id == scope.snapshot_id,
-                bf.snapshot_id == scope.snapshot_id))
+                Relationship.resolution.in_(RESOLVED), in_layer(scope, af),
+                in_layer(scope, bf)))
     if source is not None:
         q = q.where(Relationship.source_symbol_id == source)
     if target is not None:
@@ -146,7 +146,7 @@ def callers(db: Session, scope: SnapshotScope, symbol_id, *, status: Optional[st
         FunctionCall.repo_id == scope.repo_id, FunctionCall.target_symbol_id == sym.symbol_id,
         FunctionCall.resolution.in_(RESOLVED),
         FunctionCall.source_file_id.in_(select(File.file_id).where(File.repo_id == scope.repo_id,
-                                                                   File.snapshot_id == scope.snapshot_id)))
+                                                                   in_layer(scope, File))))
                               .group_by(FunctionCall.resolution)).all()))
     q = base.where(FunctionCall.resolution == status) if status else base
     rows = db.execute(q.order_by(*_order(cf)).limit(limit + 1).offset(offset)).all()
@@ -185,7 +185,7 @@ def possible_callers(db: Session, scope: SnapshotScope, symbol_id, limit: int, o
                 .join(cs, and_(cs.repo_id == ReferenceCandidate.repo_id, cs.symbol_id == ReferenceCandidate.candidate_symbol_id))
                 .join(cfile, and_(cfile.repo_id == cs.repo_id, cfile.file_id == cs.file_id))
                 .where(ReferenceCandidate.repo_id == scope.repo_id, ReferenceCandidate.call_id.in_(ids),
-                       cfile.snapshot_id == scope.snapshot_id)
+                       in_layer(scope, cfile))
                 .order_by(ReferenceCandidate.call_id, ReferenceCandidate.rank)):
             cands.setdefault(call_id, []).append(_ref(s, p))
     out = [PossibleCall(call_id=str(r[0].call_id), line=r[0].line_number, callee_expr=_callee_expr(r[0]),
@@ -217,7 +217,7 @@ def callees(db: Session, scope: SnapshotScope, symbol_id) -> CalleesResult:
                func.array_agg(FunctionCall.line_number))
         .join(t, and_(t.repo_id == FunctionCall.repo_id, t.symbol_id == FunctionCall.target_symbol_id))
         .join(tf, and_(tf.repo_id == t.repo_id, tf.file_id == t.file_id))
-        .where(*own, FunctionCall.resolution.in_(RESOLVED), tf.snapshot_id == scope.snapshot_id)
+        .where(*own, FunctionCall.resolution.in_(RESOLVED), in_layer(scope, tf))
         .group_by(t.symbol_id, tf.file_path)
         .order_by(func.count().desc(), tf.file_path, t.qualified_name)
         .limit(limits.CALLEE_MAX_TARGETS + 1)).all()
@@ -308,7 +308,7 @@ def dependencies(db: Session, scope: SnapshotScope, path: str, limit: int, offse
     if targets:
         files = {fid: (p, lang, ps, pe) for fid, p, lang, ps, pe in db.execute(
             select(File.file_id, File.file_path, File.language, File.parse_status, File.parse_error)
-            .where(File.repo_id == scope.repo_id, File.snapshot_id == scope.snapshot_id, File.file_id.in_(list(targets))))}
+            .where(File.repo_id == scope.repo_id, in_layer(scope, File), File.file_id.in_(list(targets))))}
     deps = []
     for fid, rows in targets.items():
         if fid not in files:
@@ -330,7 +330,7 @@ def dependencies(db: Session, scope: SnapshotScope, path: str, limit: int, offse
                                     .join(cf, and_(cf.repo_id == ReferenceCandidate.repo_id, cf.file_id == ReferenceCandidate.candidate_file_id))
                                     .where(ReferenceCandidate.repo_id == scope.repo_id,
                                            ReferenceCandidate.import_id.in_([i.import_id for i in ambiguous_ids[: limits.RELATED_MAX]]),
-                                           cf.snapshot_id == scope.snapshot_id).order_by(ReferenceCandidate.rank)):
+                                           in_layer(scope, cf)).order_by(ReferenceCandidate.rank)):
             by_import.setdefault(imp_id, []).append(p)
         amb = [AmbiguousImport(line=i.line_number, module=i.module_name, reason=i.reason_code,
                                candidate_paths=by_import.get(i.import_id, [])[: limits.CANDIDATES_SHOWN])
@@ -353,7 +353,7 @@ def dependents(db: Session, scope: SnapshotScope, path: str, limit: int, offset:
              .join(imp_file, and_(imp_file.repo_id == Import.repo_id, imp_file.file_id == Import.file_id)))
         if extra_join is not None:
             q = q.join(*extra_join)
-        return (q.where(Import.repo_id == scope.repo_id, imp_file.snapshot_id == scope.snapshot_id,
+        return (q.where(Import.repo_id == scope.repo_id, in_layer(scope, imp_file),
                         imp_file.file_id != f.file_id, *extra_where)
                 .group_by(imp_file.file_id, imp_file.file_path, imp_file.language, imp_file.parse_status, imp_file.parse_error)
                 .order_by(imp_file.file_path))
@@ -394,7 +394,7 @@ def call_evidence(db: Session, scope: SnapshotScope, call_id) -> ReferenceEviden
     if c.target_symbol_id is not None and c.resolution in RESOLVED:
         t = db.execute(select(Symbol, File.file_path).join(File, and_(File.repo_id == Symbol.repo_id, File.file_id == Symbol.file_id))
                        .where(Symbol.repo_id == scope.repo_id, Symbol.symbol_id == c.target_symbol_id,
-                              File.snapshot_id == scope.snapshot_id)).first()
+                              in_layer(scope, File))).first()
         target = EvidenceTarget(symbol=_ref(t[0], t[1])) if t else None
     cands = []
     cs, cfile = aliased(Symbol), aliased(File)
@@ -402,7 +402,7 @@ def call_evidence(db: Session, scope: SnapshotScope, call_id) -> ReferenceEviden
                            .join(ReferenceCandidate, and_(ReferenceCandidate.repo_id == cs.repo_id, ReferenceCandidate.candidate_symbol_id == cs.symbol_id))
                            .join(cfile, and_(cfile.repo_id == cs.repo_id, cfile.file_id == cs.file_id))
                            .where(ReferenceCandidate.repo_id == scope.repo_id, ReferenceCandidate.call_id == cid,
-                                  cfile.snapshot_id == scope.snapshot_id).order_by(ReferenceCandidate.rank)):
+                                  in_layer(scope, cfile)).order_by(ReferenceCandidate.rank)):
         cands.append(EvidenceTarget(symbol=_ref(s, p)))
     return ReferenceEvidence(
         reference_kind="CALL", reference_id=str(c.call_id), file_path=row[1], line=c.line_number, expression=_callee_expr(c) or c.called_name,
@@ -417,7 +417,7 @@ def import_evidence(db: Session, scope: SnapshotScope, import_id) -> ReferenceEv
     f = aliased(File)
     row = db.execute(select(Import, f.file_path, f.parse_status, f.parse_error)
                      .join(f, and_(f.repo_id == Import.repo_id, f.file_id == Import.file_id))
-                     .where(Import.repo_id == scope.repo_id, Import.import_id == iid, f.snapshot_id == scope.snapshot_id)).first()
+                     .where(Import.repo_id == scope.repo_id, Import.import_id == iid, in_layer(scope, f))).first()
     if row is None:
         raise NotFound("Import not found.")
     i = row[0]
@@ -426,11 +426,11 @@ def import_evidence(db: Session, scope: SnapshotScope, import_id) -> ReferenceEv
         tfile = tpath = tsym = None
         if i.target_file_id is not None:
             tpath = db.scalar(select(File.file_path).where(File.repo_id == scope.repo_id, File.file_id == i.target_file_id,
-                                                           File.snapshot_id == scope.snapshot_id))
+                                                           in_layer(scope, File)))
         if i.target_symbol_id is not None:
             t = db.execute(select(Symbol, File.file_path).join(File, and_(File.repo_id == Symbol.repo_id, File.file_id == Symbol.file_id))
                            .where(Symbol.repo_id == scope.repo_id, Symbol.symbol_id == i.target_symbol_id,
-                                  File.snapshot_id == scope.snapshot_id)).first()
+                                  in_layer(scope, File))).first()
             tsym = _ref(t[0], t[1]) if t else None
         target = EvidenceTarget(symbol=tsym, file_path=tpath) if (tsym or tpath) else None
     cands = []
@@ -438,7 +438,7 @@ def import_evidence(db: Session, scope: SnapshotScope, import_id) -> ReferenceEv
     for p in db.scalars(select(cf.file_path)
                         .join(ReferenceCandidate, and_(ReferenceCandidate.repo_id == cf.repo_id, ReferenceCandidate.candidate_file_id == cf.file_id))
                         .where(ReferenceCandidate.repo_id == scope.repo_id, ReferenceCandidate.import_id == iid,
-                               cf.snapshot_id == scope.snapshot_id).order_by(ReferenceCandidate.rank)):
+                               in_layer(scope, cf)).order_by(ReferenceCandidate.rank)):
         cands.append(EvidenceTarget(file_path=p))
     return ReferenceEvidence(
         reference_kind="IMPORT", reference_id=str(i.import_id), file_path=row[1], line=i.line_number,
@@ -455,7 +455,7 @@ def _coverage(db: Session, scope: SnapshotScope, model, file_col) -> tuple[Refer
     rows = db.execute(
         select(model.resolution, model.reason_code, File.language, model.resolver_version, func.count())
         .select_from(model).join(File, and_(File.repo_id == model.repo_id, File.file_id == file_col))
-        .where(model.repo_id == scope.repo_id, File.repo_id == scope.repo_id, File.snapshot_id == scope.snapshot_id)
+        .where(model.repo_id == scope.repo_id, File.repo_id == scope.repo_id, in_layer(scope, File))
         .group_by(model.resolution, model.reason_code, File.language, model.resolver_version)).all()
     by_status: dict[str, int] = {}
     reasons: dict[str, int] = {}
@@ -487,14 +487,14 @@ def coverage(db: Session, scope: SnapshotScope) -> ResolutionCoverage:
         select(Relationship.relationship_type, func.count())
         .join(s, and_(s.repo_id == Relationship.repo_id, s.symbol_id == Relationship.source_symbol_id))
         .join(sf, and_(sf.repo_id == s.repo_id, sf.file_id == s.file_id))
-        .where(Relationship.repo_id == scope.repo_id, sf.snapshot_id == scope.snapshot_id,
+        .where(Relationship.repo_id == scope.repo_id, in_layer(scope, sf),
                Relationship.relationship_type.in_(("INHERITS", "IMPLEMENTS", "OVERRIDES")))
         .group_by(Relationship.relationship_type)).all())
     bases = dict(db.execute(
         select(UnresolvedReference.resolution_status, func.count())
         .join(s, and_(s.repo_id == UnresolvedReference.repo_id, s.symbol_id == UnresolvedReference.source_symbol_id))
         .join(sf, and_(sf.repo_id == s.repo_id, sf.file_id == s.file_id))
-        .where(UnresolvedReference.repo_id == scope.repo_id, sf.snapshot_id == scope.snapshot_id,
+        .where(UnresolvedReference.repo_id == scope.repo_id, in_layer(scope, sf),
                UnresolvedReference.reference_type == "BASE_CLASS")
         .group_by(UnresolvedReference.resolution_status)).all())
     calls, call_versions = _coverage(db, scope, FunctionCall, FunctionCall.source_file_id)
