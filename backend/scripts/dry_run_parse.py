@@ -1,3 +1,10 @@
+"""
+Dry run of parse + row mapping for a directory. Touches no database and writes nothing.
+
+    python -m scripts.dry_run_parse <path-to-source-tree>
+
+Prints files by language, failed and unsupported files, and how many rows each table would receive.
+"""
 import sys, uuid
 from collections import Counter
 from pathlib import Path
