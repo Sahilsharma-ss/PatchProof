@@ -171,9 +171,14 @@ class ParserManager:
         root: str | Path | None = None,
         languages: Optional[Iterable[str]] = None,
         ignore_dirs: Iterable[str] = IGNORED_DIRECTORIES,
+        only: Optional[Iterable[str]] = None,
     ) -> ParseResult:
+        """`only`: relative paths to extract (an incremental delta); everything else is discovered but not parsed."""
         base = self._base(root)
         parseable, unsupported, reasons = self._plan(base, languages, ignore_dirs)
+        if only is not None:
+            wanted = set(only)
+            parseable = [(p, l) for p, l in parseable if self._rel(p, base) in wanted]
         result = ParseResult(repository_path=str(base), unsupported=unsupported,
                              unavailable_languages=reasons)
         if self.budget is None:
@@ -193,6 +198,13 @@ class ParserManager:
         return result
 
     # ---------------------------------------------------------- internals
+
+    def plan(self, root: str | Path | None = None, languages=None, ignore_dirs: Iterable[str] = IGNORED_DIRECTORIES):
+        """Discovery only, no parsing: (files to extract as (path, language), unsupported paths, reasons)."""
+        return self._plan(self._base(root), languages, ignore_dirs)
+
+    def relative(self, path: Path, root: str | Path | None = None) -> str:
+        return self._rel(path, self._base(root))
 
     def _base(self, root: str | Path | None) -> Path:
         base = Path(root).resolve() if root else self.repo_root

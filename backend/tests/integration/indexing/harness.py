@@ -65,3 +65,19 @@ def assert_equivalent(db, make_repo, repo, snap, root: Path, label: str = "") ->
     want = fresh_dump(db, make_repo, root)
     diff = diff_dumps(got, want)
     assert not diff, f"incremental != fresh full index {label}\n" + "\n".join(diff)
+
+
+def engine_index(db, engine, repo, root: Path, **kw):
+    """Run the incremental engine on the git workspace `root` at its current HEAD (own sessions, like the worker)."""
+    from sqlalchemy.orm import Session
+    from app.indexing.engine import index_workspace
+    db.commit()
+    sha = git(root, "rev-parse", "HEAD")
+    out = index_workspace(repo, workspace=root, commit_sha=sha, session_factory=lambda: Session(engine), **kw)
+    db.rollback()
+    return out
+
+
+def main_snapshot(db, repo):
+    db.rollback()
+    return db.scalar(select(Snapshot.snapshot_id).where(Snapshot.repo_id == repo, Snapshot.kind == "MAIN"))

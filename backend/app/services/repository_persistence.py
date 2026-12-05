@@ -173,7 +173,9 @@ def _persist_failure(db: Session, repo_id, root: Path, info: FileInfo, cur: tupl
     """
     reason = "failed:" + info.parse_error
     if cur is None:
-        frow = map_file_row(info, repo_id, uuid.uuid4(), None, snapshot_id=snapshot_id)
+        size, blob_sha = _read_file_facts(root / info.relative_path)
+        frow = map_file_row(info, repo_id, uuid.uuid4(), size, snapshot_id=snapshot_id, git_blob_sha=blob_sha)
+        frow["parse_attempts"] = 1
         db.execute(insert(File), [frow])
         return reason
 
@@ -182,13 +184,16 @@ def _persist_failure(db: Session, repo_id, root: Path, info: FileInfo, cur: tupl
     size, blob_sha = _read_file_facts(root / info.relative_path)
     same_bytes = blob_sha is not None and stored_blob == blob_sha
     if same_bytes and stored_status in ("PARSED", "PARTIAL", "FAILED"):
-        return reason                                   # facts (or their absence) still describe these bytes
+        # facts (or their absence) still describe these bytes; a retry that failed again is counted (retry policy)
+        db.execute(update(File).where(File.repo_id == repo_id, File.file_id == file_id)
+                   .values(parse_attempts=File.parse_attempts + 1, parse_error=info.parse_error))
+        return reason
 
     _clear_file_children(db, repo_id, file_id)
     frow = map_file_row(info, repo_id, file_id, size, snapshot_id=snapshot_id, git_blob_sha=blob_sha)
     values = {k: v for k, v in frow.items() if k not in ("file_id", "repo_id", "snapshot_id", "file_path")}
     db.execute(update(File).where(File.repo_id == repo_id, File.file_id == file_id)
-               .values(**values, updated_at=func.now()))
+               .values(**values, parse_attempts=1, updated_at=func.now()))
     if touched is not None:
         touched.append((file_id, info.relative_path))   # the resolver must re-link what pointed into it
     if discarded is not None and stored_status != "FAILED":
@@ -237,7 +242,7 @@ def _persist_one(
         db.execute(
             update(File)
             .where(File.repo_id == repo_id, File.file_id == file_id)
-            .values(**values, updated_at=func.now())
+            .values(**values, parse_attempts=0, updated_at=func.now())
         )
         status = "updated"
 
@@ -430,3 +435,20 @@ def persist_parse_result(
                 stats.failed.append((path, f"delete: {type(exc).__name__}: {exc}"))
 
     return stats
+
+
+def delete_paths(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID, paths: list[str]) -> list[tuple[str, str | None]]:
+    """
+    Remove the given files (a delta's deletions) with the same cleanup as a full scan: inbound references return to
+    PENDING, derived edges and the file's own facts go. Returns (path, module_name) of what was removed. Flush-only.
+    """
+    removed: list[tuple[str, str | None]] = []
+    if not paths:
+        return removed
+    rows = db.execute(select(File.file_path, File.file_id, File.module_name).where(
+        File.repo_id == repo_id, File.snapshot_id == snapshot_id, File.file_path.in_(paths))).all()
+    for path, file_id, module_name in rows:
+        _clear_file_children(db, repo_id, file_id)
+        db.execute(delete(File).where(File.repo_id == repo_id, File.file_id == file_id))
+        removed.append((path, module_name))
+    return removed
