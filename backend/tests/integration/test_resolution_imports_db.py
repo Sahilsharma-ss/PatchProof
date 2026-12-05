@@ -62,14 +62,15 @@ def test_load_layer_matches_the_stored_rows(db, make_repo, write_tree):
     assert view.repo_id == repo and view.snapshot_id == main.snapshot_id
 
 
-def test_load_layer_refuses_foreign_and_pr_snapshots(db, make_repo, write_tree):
+def test_load_layer_refuses_foreign_snapshots_and_reads_a_pr_layer_through_effective_files(db, make_repo, write_tree):
     repo, main, _ = indexed(db, make_repo, write_tree, SAMPLE_TREE)
     other, other_main, _ = indexed(db, make_repo, write_tree, SAMPLE_TREE)
     with pytest.raises(ValueError):
         load_layer(db, repo, other_main.snapshot_id, "python")                       # another repository's snapshot
     pr = make_pr_layer(db, repo, main)
-    with pytest.raises(NotImplementedError):
-        load_layer(db, repo, pr.snapshot_id, "python")
+    view = load_layer(db, repo, pr.snapshot_id, "python")        # S6: an empty PR layer shows MAIN's files unchanged
+    main_view = load_layer(db, repo, main.snapshot_id, "python")
+    assert {f.path for f in view.files.values()} == {f.path for f in main_view.files.values()} != set()
 
 
 # ------------------------------------------------------------------ resolving and storing

@@ -16,11 +16,12 @@ from database.models.entity_reference import EntityReference
 from database.models.reference_candidate import ReferenceCandidate
 from database.models.index_job import IndexJob, WebhookDelivery
 from database.models.impact import ImpactNode, ImpactRun
+from database.models.pr_overlay import PrEdgeOverride, PrResolutionOverride
 
 __all__ = [
     "User", "UserSession", "Repository", "UserRepository",
     "Snapshot", "Scan",
     "File", "Symbol", "Parameter", "Variable", "Import",
     "FunctionCall", "Relationship", "UnresolvedReference", "ReferenceCandidate", "EntityReference",
-    "IndexJob", "WebhookDelivery", "ImpactRun", "ImpactNode",
+    "IndexJob", "WebhookDelivery", "ImpactRun", "ImpactNode", "PrResolutionOverride", "PrEdgeOverride",
 ]

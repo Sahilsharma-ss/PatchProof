@@ -64,7 +64,42 @@ def handle_delivery(db: Session, *, delivery_id: str, event: str, body: bytes, p
                                        target_sha=after if isinstance(after, str) and len(after) == 40 else None,
                                        payload={"delivery_id": delivery_id})
                 outcome = "ENQUEUED"
+    elif event == "pull_request":
+        outcome, job_id = _pull_request(db, payload, github_repo_id, delivery_id)
     db.execute(text("UPDATE webhook_deliveries SET outcome = :o, job_id = :j WHERE delivery_id = :d"),
                {"o": outcome, "j": job_id, "d": delivery_id})
     db.commit()
     return {"status": outcome.lower(), "job_id": str(job_id) if job_id else None}
+
+
+PR_BUILD_ACTIONS = {"opened", "reopened", "synchronize", "ready_for_review"}
+
+
+def _pull_request(db: Session, payload: dict, github_repo_id, delivery_id: str):
+    """Pull request events maintain the PR layer, only for pull requests whose base is the tracked branch."""
+    repo = (db.scalar(select(Repository).where(Repository.github_repo_id == github_repo_id))
+            if github_repo_id is not None else None)
+    if repo is None:
+        return "UNKNOWN_REPO", None
+    action = payload.get("action")
+    pr = payload.get("pull_request") or {}
+    number = payload.get("number") if isinstance(payload.get("number"), int) else pr.get("number")
+    if not isinstance(number, int) or isinstance(number, bool) or number <= 0:
+        return "IGNORED_MALFORMED", None
+    tracked = repo.tracked_branch or repo.default_branch
+    base_ref = (pr.get("base") or {}).get("ref")
+    if action == "closed":                                  # delete whatever layer exists, whatever the base was
+        job = queue.enqueue(db, repo.repo_id, "PR_OVERLAY", lane=f"PR:{number}", payload={"pr_number": number, "action": "closed",
+                                                                                          "delivery_id": delivery_id})
+        return "ENQUEUED_PR_CLOSE", job
+    if action not in PR_BUILD_ACTIONS and action != "edited":
+        return "IGNORED_PR_ACTION", None
+    if tracked is None or base_ref != tracked:
+        return "IGNORED_UNTRACKED_BASE", None
+    if action == "edited" and not (payload.get("changes") or {}).get("base"):
+        return "IGNORED_PR_ACTION", None                    # title/body edits change no file; a base change does
+    head = (pr.get("head") or {}).get("sha")
+    job = queue.enqueue(db, repo.repo_id, "PR_OVERLAY", lane=f"PR:{number}",
+                        target_ref=f"refs/pull/{number}/head", target_sha=head if isinstance(head, str) and len(head) == 40 else None,
+                        payload={"pr_number": number, "action": "sync", "delivery_id": delivery_id})
+    return "ENQUEUED_PR", job
