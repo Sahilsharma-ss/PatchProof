@@ -509,8 +509,10 @@ def persist_parse_result(
 
     # 4. Files that disappeared from the repository are removed (hard delete)
     if detect_deletions:
+        # A file that exists but could not be extracted (its extractor is unavailable) is NOT a deleted file: keep it.
+        protected = {p for p in getattr(result, "unsupported", ()) or ()}
         for path, (file_id, _hash, _pv, module_name, _blob, _status, _idig) in existing.items():
-            if path in seen:
+            if path in seen or path in protected:
                 continue
             try:
                 with db.begin_nested():

@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.indexing.canonical import tree_digest
 from app.services.parser.isolation import CRASH_PREFIX, TIMEOUT_PREFIX
+from app.services.parser.availability import guard_extractors
 from app.services.parser.parser_manager import ParserManager
 from app.services.parser.versions import is_stale
 from app.services.repository_persistence import git_blob_sha
@@ -80,6 +81,7 @@ def db_entries(db: Session, repo_id, snapshot_id) -> dict[str, str]:
 
 def build_plan(db: Session, repo_id, snapshot_id, manager: ParserManager, workspace: Path) -> Plan:
     entries, unsupported, reasons = disk_entries(manager, workspace)
+    guard_extractors(reasons, unsupported, db_entries(db, repo_id, snapshot_id))      # before any deletion can be planned
     snap = db.get(Snapshot, snapshot_id)
     plan = Plan(entries=entries, unsupported=unsupported, unavailable=reasons,
                 base_generation=snap.index_generation, stored_digest=snap.tree_digest)

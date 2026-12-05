@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.resolution.service import ChangeSet, coverage_counts, refresh_statistics, resolve_incremental
 from app.services.parser.isolation import CRASH_PREFIX, TIMEOUT_PREFIX, ExtractionBudget, resolve_budget
+from app.services.parser.availability import guard_extractors
 from app.services.parser.parser_manager import ParseResult, ParserManager
 from app.services.repository_persistence import PersistStats, persist_parse_result
 from database.connection import SessionLocal
@@ -133,6 +134,8 @@ def run_parse_stage(db: Session, *, repo_id, snapshot_id, workspace_path,
                                budget=resolve_budget() if budget == "env" else budget).parse_repository()
         if result.extraction.get("timeouts") or result.extraction.get("crashes"):
             logger.warning("Scan %s: extraction budget enforced: %s", scan_id, result.extraction)
+        guard_extractors(result.unavailable_languages, result.unsupported,
+                         db.scalars(select(File.file_path).where(File.repo_id == repo_id, File.snapshot_id == snapshot_id)))
         stats = persist_parse_result(db, repo_id, snapshot_id, result, Path(workspace_path))
         if stats.added + stats.deleted >= BULK_CHANGE_FILES or len(stats.changed) >= BULK_CHANGE_FILES * 5:
             refresh_statistics(db)          # a bulk change leaves the planner statistics stale (see refresh_statistics)
