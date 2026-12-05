@@ -271,7 +271,10 @@ def test_failed_file_has_no_extracted_data(db, real):
     with read_transaction(db):
         d = service(db, real.alice, real.alpha).get_file("bad.py").data
     assert d.parse.status == "FAILED" and d.parse.message and not d.parse.complete
-    assert (d.symbol_count, d.import_count, d.call_count) == (0, 0, 0) and d.blob_sha is None
+    assert (d.symbol_count, d.import_count, d.call_count) == (0, 0, 0)
+    # The blob sha of the bytes that failed is recorded (the retry policy needs it to tell 'same bytes' from 'changed');
+    # it is file metadata, not extracted data.
+    assert d.blob_sha
 
 
 def test_file_detail_misses_and_bad_paths(db, real):
