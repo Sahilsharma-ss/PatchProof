@@ -42,7 +42,7 @@ class Snapshot(Base):
         in_check("kind", SNAPSHOT_KINDS, "snapshots_kind_check"),
         in_check("status", SNAPSHOT_STATUSES, "snapshots_status_check"),
         CheckConstraint(
-            "(kind = 'MAIN' AND base_snapshot_id IS NULL AND pr_number IS NULL)"
+            "(kind IN ('MAIN', 'REBUILD', 'RETIRED') AND base_snapshot_id IS NULL AND pr_number IS NULL)"
             " OR (kind = 'PR' AND base_snapshot_id IS NOT NULL AND pr_number IS NOT NULL)",
             name="snapshots_kind_shape_check",
         ),

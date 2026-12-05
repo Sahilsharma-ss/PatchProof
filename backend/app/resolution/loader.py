@@ -36,7 +36,7 @@ def load_layer(db: Session, repo_id, snapshot_id, languages: str | Iterable[str]
     snap = db.scalar(select(Snapshot).where(Snapshot.repo_id == repo_id, Snapshot.snapshot_id == snapshot_id))
     if snap is None:
         raise ValueError("snapshot does not belong to this repository")
-    if snap.kind != "MAIN":
+    if snap.kind not in ("MAIN", "REBUILD"):     # a REBUILD shadow is a complete repository snapshot, like MAIN
         raise NotImplementedError("reference resolution of PR layers is not implemented (Step 5)")
 
     in_layer = (File.repo_id == repo_id, File.snapshot_id == snapshot_id, File.language.in_(langs))
