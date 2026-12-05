@@ -1,3 +1,11 @@
+"""
+Manual smoke test of the GitHub App credentials in backend/.env. NOT part of the test suite; calls the live GitHub API.
+
+    python -m scripts.github_app_smoke
+
+Signs an App JWT, lists the App's installations and mints one short-lived installation token (the token is never
+printed). It reads no repository content and changes nothing in the database.
+"""
 import asyncio
 
 from app.services.github_app import (
