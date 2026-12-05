@@ -25,6 +25,9 @@ class Repository(Base):
     visibility: Mapped[str | None] = mapped_column(String(20))
     clone_url: Mapped[str] = mapped_column(Text, nullable=False)
     installation_id: Mapped[int | None] = mapped_column(BigInteger)
+    tracked_branch: Mapped[str | None] = mapped_column(Text)
+    index_health: Mapped[str] = mapped_column(String(12), nullable=False, server_default=text("'OK'"))
+    last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=text("now()"), nullable=False

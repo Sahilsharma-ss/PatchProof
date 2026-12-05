@@ -68,6 +68,8 @@ class File(Base):
     # the next scan re-extract the file even though its content is unchanged.
     parser_version: Mapped[int | None] = mapped_column(SmallInteger)
     git_blob_sha: Mapped[str | None] = mapped_column(String(40))
+    interface_digest: Mapped[str | None] = mapped_column(String(64))
+    parse_attempts: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default=text("0"))
     size_bytes: Mapped[int | None] = mapped_column(BigInteger)
     line_count: Mapped[int | None] = mapped_column(Integer)
     is_test: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))

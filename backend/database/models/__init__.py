@@ -14,10 +14,12 @@ from database.models.relationship import Relationship
 from database.models.unresolved_reference import UnresolvedReference
 from database.models.entity_reference import EntityReference
 from database.models.reference_candidate import ReferenceCandidate
+from database.models.index_job import IndexJob, WebhookDelivery
 
 __all__ = [
     "User", "UserSession", "Repository", "UserRepository",
     "Snapshot", "Scan",
     "File", "Symbol", "Parameter", "Variable", "Import",
     "FunctionCall", "Relationship", "UnresolvedReference", "ReferenceCandidate", "EntityReference",
+    "IndexJob", "WebhookDelivery",
 ]

@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -77,6 +78,8 @@ class Snapshot(Base):
         DateTime(timezone=True), server_default=text("now()"), nullable=False
     )
     ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    index_generation: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text("0"))
+    tree_digest: Mapped[str | None] = mapped_column(String(64))
 
 
 class Scan(Base):
