@@ -22,6 +22,7 @@ from sqlalchemy import update
 
 from app.indexing import queue
 from app.indexing.queue import Claim, LeaseLost
+from app.services.parser.availability import ExtractorUnavailable
 from database.models import Repository
 
 logger = logging.getLogger("patchproof.worker")
@@ -69,6 +70,9 @@ def run_once(worker_id: str, handlers: dict[str, Handler] | None = None, *, leas
         outcome, error = "SUCCEEDED", None
     except LeaseLost:
         outcome, error = "LOST", None
+    except ExtractorUnavailable as exc:                       # an environment fault: retrying cannot help until it is repaired
+        logger.error("job %s (%s) refused: %s", claim.job_id, claim.kind, exc)
+        outcome, error = "FATAL", f"{type(exc).__name__}: {exc}"
     except Exception as exc:                                  # noqa: BLE001 - recorded, retried with backoff
         logger.exception("job %s (%s) failed", claim.job_id, claim.kind)
         outcome, error = "RETRY", f"{type(exc).__name__}: {exc}"
@@ -79,6 +83,11 @@ def run_once(worker_id: str, handlers: dict[str, Handler] | None = None, *, leas
         if outcome == "SUCCEEDED":
             queue.finish(db, claim, "SUCCEEDED")
             return "SUCCEEDED"
+        if outcome == "FATAL":
+            queue.finish(db, claim, "FAILED", error)
+            db.execute(update(Repository).where(Repository.repo_id == claim.repo_id).values(index_health="DEGRADED"))
+            db.commit()
+            return "FAILED"
         if outcome == "RETRY":
             state = queue.retry_or_fail(db, claim, error, backoff_base=backoff_base)
             if state == "FAILED":                             # retries exhausted: surface it, keep serving the last good MAIN
@@ -90,6 +99,8 @@ def run_once(worker_id: str, handlers: dict[str, Handler] | None = None, *, leas
 
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    from app import dependency_check
+    dependency_check.enforce()                                 # a worker with unloadable extractors must not index
     worker_id = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:6]}"
     stopping = threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):

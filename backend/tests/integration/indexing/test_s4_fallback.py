@@ -230,3 +230,22 @@ def test_reconcile_schedules_repairs_only_when_there_is_drift(db, engine, make_r
     db.commit()
     eng.handle_reconcile(claim_one(db, "RECONCILE_REPO", repo))
     assert ("FULL", "QUEUED") in jobs(db, repo)
+
+
+def test_rebuild_keeps_the_scan_history_of_the_replaced_main(db, engine, make_repo, repo, workspace):
+    """Regression (2026-12-05): scans cascaded away with the retired snapshot, erasing a repository's history."""
+    seed(db, engine, repo, workspace)
+    write(workspace, {"pricing.py": SAMPLE_TREE["pricing.py"] + "\ndef more():\n    return 3\n"})
+    commit_all(workspace)
+    engine_index(db, engine, repo, workspace)
+    before = db.execute(text("SELECT scan_id FROM scans WHERE repo_id = :r ORDER BY started_at"), {"r": repo}).scalars().all()
+    assert len(before) == 2
+    old = main_snapshot(db, repo)
+    out = engine_index(db, engine, repo, workspace, full=True)
+    assert out.rebuilt == "requested"
+    new = main_snapshot(db, repo)
+    assert new != old
+    after = db.execute(text("SELECT scan_id, snapshot_id FROM scans WHERE repo_id = :r ORDER BY started_at"), {"r": repo}).all()
+    assert [r.scan_id for r in after][:2] == before and len(after) == 3          # old scans kept, the rebuild's scan added
+    assert {r.snapshot_id for r in after} == {new}                               # all attached to the live MAIN
+    assert kinds(db, repo) == ["MAIN"]

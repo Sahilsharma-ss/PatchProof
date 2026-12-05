@@ -75,7 +75,7 @@ export async function mockRequest(path, { method = "GET" } = {}) {
     return { total: MOCK_REPOSITORIES.length, repositories: MOCK_REPOSITORIES };
   }
 
-  const clone = path.match(/^\/api\/repositories\/(\d+)\/clone$/);
+  const clone = path.match(/^\/api\/repositories\/(\d+)\/clone(?:\?.*)?$/);
   if (clone && method === "POST") {
     const id = Number(clone[1]);
     const repo = byId(id);

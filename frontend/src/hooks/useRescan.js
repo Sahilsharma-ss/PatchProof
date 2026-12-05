@@ -13,11 +13,12 @@ export function useRescan(projectId, onStarted) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
-  const run = useCallback(async () => {
+  const run = useCallback(async (options) => {
+    const full = options?.full === true;      // `run` is also used as an onClick handler, whose argument is an event
     setBusy(true);
     setError(null);
     try {
-      await cloneRepository(projectId);
+      await cloneRepository(projectId, { full });
       // Cached answers describe the snapshot that is about to be replaced.
       await client.invalidateQueries({ queryKey: ["retrieval", String(projectId)] });
       onStarted?.();

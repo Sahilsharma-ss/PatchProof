@@ -60,6 +60,8 @@ def test_refresh_and_rescan_with_unloadable_extractors_changes_nothing_and_fails
     c = api.login(make_user()[0])
 
     assert c.post(f"/api/repositories/{api.gid}/clone").status_code == 202           # first index, healthy environment
+
+    api.run_worker()
     st = c.get(f"/api/repositories/{api.gid}/status").json()
     assert st["state"] == "READY" and st["last_scan"]["status"] == "COMPLETED"
     with SessionLocal() as s:
@@ -71,6 +73,7 @@ def test_refresh_and_rescan_with_unloadable_extractors_changes_nothing_and_fails
     with pytest.MonkeyPatch.context() as broken:                                     # the stale virtualenv
         break_extractors(broken)
         assert c.post(f"/api/repositories/{api.gid}/clone").status_code == 202       # Refresh and rescan
+        assert api.run_worker() == ["FAILED"]                                        # refused at once, not retried 5 times
 
     after, syms_after = stored(repo_id)
     assert after == before, "files were removed or rewritten although no extractor could run"
@@ -85,6 +88,7 @@ def test_refresh_and_rescan_with_unloadable_extractors_changes_nothing_and_fails
 
     # environment repaired
     assert c.post(f"/api/repositories/{api.gid}/clone").status_code == 202
+    api.run_worker()
     again, syms_again = stored(repo_id)
     assert [(p, b) for p, b, _ in again] == [(p, b) for p, b, _ in before] and syms_again == syms_before
     assert c.get(f"/api/repositories/{api.gid}/status").json()["last_scan"]["status"] == "COMPLETED"
@@ -96,6 +100,7 @@ def test_first_scan_with_a_broken_extractor_publishes_no_partial_index(api, make
     break_extractors(monkeypatch)
     c = api.login(make_user()[0])
     assert c.post(f"/api/repositories/{api.gid}/clone").status_code == 202
+    assert api.run_worker() == ["FAILED"]
     st = c.get(f"/api/repositories/{api.gid}/status").json()
     assert st["state"] == "FAILED" and st["last_scan"]["status"] == "FAILED"          # nothing was ever published
 

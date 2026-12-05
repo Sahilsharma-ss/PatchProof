@@ -32,7 +32,7 @@ def guard_extractors(unavailable: Mapping[str, str], unsupported: Iterable[str],
     if broken:
         parts.append("extractor(s) failed to load: " + "; ".join(f"{k} ({v})" for k, v in sorted(broken.items()))
                      + ". Install the dependencies of the interpreter that runs the backend "
-                       "(pip install -r requirements.lock.txt) and rescan")
+                       "(pip install -r requirements.txt -c requirements.lock.txt) and rescan")
     if orphaned:
         parts.append(f"{len(orphaned)} indexed file(s) cannot be extracted now, e.g. " + ", ".join(orphaned[:5]))
     raise ExtractorUnavailable("scan refused, no data was changed: " + " | ".join(parts))
