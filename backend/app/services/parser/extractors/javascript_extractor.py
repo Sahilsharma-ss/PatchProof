@@ -99,7 +99,9 @@ _MAIN_GUARD = re.compile(r"require\.main\s*===?\s*module")
 # A file that fails to parse is retried on a SAME-LENGTH copy with the offending bytes blanked, so every byte
 # offset (and therefore every line, column and source slice) is unchanged; text is always read from the original.
 # JSX text: a bare `&` or `&&` (`<Label>Distance & Travel</Label>`) is legal JSX but the grammar expects an entity.
-_JSX_TEXT_RUN = re.compile(rb">([^<>{}]*&[^<>{}]*)<")
+# Linear on purpose: the run is matched without requiring `&` inside the pattern. An earlier version put `&` in the middle
+# (`>([^<>{}]*&[^<>{}]*)<`), which re-scanned the rest of the run for every `&` when no `<` followed: quadratic.
+_JSX_TEXT_RUN = re.compile(rb">([^<>{}]*)(?=<)")
 _BARE_AMP = re.compile(rb"&(?!#?[A-Za-z0-9]+;)")
 _LINE_SPLIT = re.compile(r"\r\n|\r|\n")
 _HOOK = re.compile(r"^use[A-Z0-9]")
@@ -220,15 +222,65 @@ class JavaScriptExtractor(BaseExtractor):
     def _language_for(self, path: Path) -> Language:
         return self._lang
 
-    @staticmethod
-    def _blank_jsx_ampersands(src: bytes) -> bytes:
-        """Same length: every `&` that is not an entity, inside `>text<` runs, becomes a space."""
-        return _JSX_TEXT_RUN.sub(lambda m: b">" + _BARE_AMP.sub(b" ", m.group(1)) + b"<", src)
+    # Which syntax node must directly contain each kind of blanked span. A masked parse is accepted only if every
+    # blanked byte sits in the construct the mask is meant for; otherwise the original error stands.
+    _MASK_OWNERS = {"amp": "jsx_text", "variance": "type_parameters"}
 
-    def _masked_variants(self, src: bytes, path: Path) -> list[bytes]:
-        """Candidate same-length copies of `src` to re-parse when the original has syntax errors."""
-        masked = self._blank_jsx_ampersands(src)
-        return [masked] if masked != src else []
+    @staticmethod
+    def _ampersand_spans(src: bytes) -> list[tuple[int, int]]:
+        """Byte spans of every `&` that is not an entity, inside `>text<` runs. Linear in len(src)."""
+        if b"&" not in src:
+            return []
+        spans: list[tuple[int, int]] = []
+        for m in _JSX_TEXT_RUN.finditer(src):
+            run = m.group(1)
+            if b"&" in run:
+                base = m.start(1)
+                spans.extend((base + a.start(), base + a.end()) for a in _BARE_AMP.finditer(run))
+        return spans
+
+    @staticmethod
+    def _blank_spans(src: bytes, spans) -> bytes:
+        """A copy of `src` with each span replaced by spaces of the SAME length (every offset is unchanged)."""
+        out = bytearray(src)
+        for start, end in spans:
+            out[start:end] = b" " * (end - start)
+        return bytes(out)
+
+    def _blank_jsx_ampersands(self, src: bytes) -> bytes:
+        return self._blank_spans(src, self._ampersand_spans(src))
+
+    def _masked_variants(self, src: bytes, path: Path) -> list[tuple[bytes, list[tuple[int, int, str]]]]:
+        """Candidate same-length copies of `src` to re-parse when the original has syntax errors, with what was blanked."""
+        spans = self._ampersand_spans(src)
+        return [(self._blank_spans(src, spans), [(a, b, "amp") for a, b in spans])] if spans else []
+
+    def _span_is_justified(self, root: Node, span: tuple[int, int, str]) -> bool:
+        node = root.descendant_for_byte_range(span[0], span[1])
+        return node is not None and node.type == self._MASK_OWNERS[span[2]]
+
+    def _recover(self, parser: Parser, src: bytes, path: Path):
+        """
+        The tree of a same-length masked copy of `src`, or None if no masked copy is trustworthy.
+
+        The span finders are deliberately simple, so they also pick up text inside comments and string literals, and
+        `f(a, in x)` looks like a variance modifier. A masked parse is therefore accepted only if every blanked span sits
+        directly in the construct the mask is meant for (`_MASK_OWNERS`). Spans that do not are dropped and the copy is
+        re-parsed once without them: harmless ones (comments, strings) fall away, and genuinely invalid code keeps its error.
+        """
+        for masked, spans in self._masked_variants(src, path):
+            for _ in range(2):
+                tree = parser.parse(masked)
+                if tree.root_node.has_error:
+                    break
+                kept = [sp for sp in spans if self._span_is_justified(tree.root_node, sp)]
+                if len(kept) == len(spans):
+                    return tree
+                if not kept:
+                    break
+                spans = kept
+                masked = self._blank_spans(src, [(a, b) for a, b, _ in spans])
+        return None
 
     # ==================================================================
     # ENTRY POINT
@@ -255,12 +307,10 @@ class JavaScriptExtractor(BaseExtractor):
 
         root = tree.root_node
         if root.has_error:
-            # Retry on same-length masked copies; keep the first one that parses cleanly (the original otherwise).
-            for masked in self._masked_variants(ctx.src, path):
-                retry = parser.parse(masked)
-                if not retry.root_node.has_error:
-                    tree, root = retry, retry.root_node
-                    break
+            # Retry on a same-length masked copy (see _recover); the original tree and its error stand otherwise.
+            recovered = self._recover(parser, ctx.src, path)
+            if recovered is not None:
+                tree, root = recovered, recovered.root_node
         if root.has_error:
             bad = self._first_error(root)
             info.parse_error = (
@@ -268,7 +318,7 @@ class JavaScriptExtractor(BaseExtractor):
                 if bad is not None else "SyntaxError"
             )
 
-        info.docstring = self._module_doc(root)
+        info.docstring = self._module_doc(root, ctx)
         info.directives = self._directives(root, ctx)
         info.has_main_guard = bool(_MAIN_GUARD.search(source))
         info.exports, ctx.export_map, ctx.exports_opaque = self._collect_exports(root, ctx)
@@ -1627,11 +1677,11 @@ class JavaScriptExtractor(BaseExtractor):
             return None
         return self._clean_doc(text)
 
-    def _module_doc(self, root: Node) -> Optional[str]:
+    def _module_doc(self, root: Node, ctx: "_Ctx") -> Optional[str]:
         first = root.children[0] if root.children else None
         if first is None or first.type != "comment":
             return None
-        text = first.text.decode("utf-8", "replace")
+        text = self._t(first, ctx)               # from the ORIGINAL source: the tree may come from a masked copy
         if not text.startswith("/**"):
             return None
         nxt = first.next_sibling

@@ -30,6 +30,8 @@ unchanged at 7,409); EXACT imports 821 to 966.
 A first version of the variance regex had catastrophic backtracking and a second was quadratic; both were caught while
 testing hostile input. Tests now bound the masking time on hostile input (`tests/unit/extractors/test_grammar_gaps.py`).
 
+**Correction (closure review, docs/21):** the ampersand regex was still quadratic when no `<` followed (4 s at 40 KB, 16 s at 80 KB); my hostile test only covered matching input. It is now linear, the retry is accepted only when each blanked byte sits in the construct it targets, the module docstring is read from the original source, and parser versions are 6.
+
 ## 3. Real-repository validation (local scratch DB, production ingest path)
 
 | Repo | Licence | Lang mix | Files | Symbols | Calls | First scan | No-change rescan |

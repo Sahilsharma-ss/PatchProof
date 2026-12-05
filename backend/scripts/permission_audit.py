@@ -12,7 +12,7 @@ Checks (for roles `anon` and `authenticated` and for PUBLIC, where those roles e
   R  row-level security enabled on every table in `public`
   V  views run with the caller's rights (security_invoker)
   D  the connecting role's default ACLs in `public` must grant nothing to them, and must not leave EXECUTE on
-     new functions to PUBLIC
+     new functions to PUBLIC (other roles' defaults, e.g. supabase_admin, are listed as INFO only)
 """
 from __future__ import annotations
 
@@ -92,11 +92,20 @@ def main() -> int:
                and defaclnamespace=0 and defaclacl::text !~ '(^\{|,)=X/'""")).scalar()
         if has_public_exec_default:
             problems.append(f"D  new functions created by {me} are EXECUTE-able by PUBLIC (no global default revoke)")
+        # Default ACLs of OTHER roles (Supabase's own `supabase_admin`, which installs extensions into `public`) also grant
+        # the API roles access to what those roles create. This role cannot change them, so they are reported, not failed.
+        notes = [f"role {role} has default ACLs in {ns} (object type {kind}) that grant to {', '.join(g for g in present if f'{g}=' in acl)}"
+                 for role, ns, kind, acl in c.execute(sa.text("""
+                     select pg_get_userbyid(defaclrole), coalesce(defaclnamespace::regnamespace::text,'*'), defaclobjtype, defaclacl::text
+                     from pg_default_acl where pg_get_userbyid(defaclrole) <> current_user"""))
+                 if ns in ("public", "*") and any(f"{g}=" in acl for g in present)]
         c.rollback()
 
     print(f"{len(problems)} problem(s)")
     for p in problems:
         print("  ", p)
+    for n in notes:
+        print("   INFO (not a failure; outside this role's control):", n)
     return 1 if problems else 0
 
 

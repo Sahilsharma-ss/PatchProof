@@ -104,26 +104,20 @@ class TypeScriptExtractor(JavaScriptExtractor):
             return src[i - 1:i] in (b"<", b",")
         return False
 
-    def _blank_variance(self, src: bytes) -> bytes:
-        out = bytearray(src)
-        for m in self._VARIANCE.finditer(src):
-            if self._follows_type_param_separator(src, m.start()):
-                out[m.start():m.end()] = b" " * (m.end() - m.start())
-        return bytes(out)
+    def _variance_spans(self, src: bytes) -> list[tuple[int, int]]:
+        return [(m.start(), m.end()) for m in self._VARIANCE.finditer(src)
+                if self._follows_type_param_separator(src, m.start())]
 
-    def _masked_variants(self, src: bytes, path: Path) -> list[bytes]:
-        out: list[bytes] = []
-        variance = self._blank_variance(src)
-        if variance != src:
-            out.append(variance)
-        if path.suffix.lower() == ".tsx":                       # JSX text only exists in .tsx
-            amp = self._blank_jsx_ampersands(src)
-            if amp != src:
-                out.append(amp)
-            both = self._blank_jsx_ampersands(variance)
-            if both != src and both not in out:
-                out.append(both)
-        return out
+    def _blank_variance(self, src: bytes) -> bytes:
+        return self._blank_spans(src, self._variance_spans(src))
+
+    def _masked_variants(self, src: bytes, path: Path):
+        variance = [(a, b, "variance") for a, b in self._variance_spans(src)]
+        amp = [(a, b, "amp") for a, b in self._ampersand_spans(src)] if path.suffix.lower() == ".tsx" else []
+        candidates = [spans for spans in (variance, amp, variance + amp) if spans]    # JSX text only exists in .tsx
+        if not (variance and amp):
+            candidates = candidates[:1]                          # one kind only: the combined variant would be a duplicate
+        return [(self._blank_spans(src, [(a, b) for a, b, _ in spans]), spans) for spans in candidates]
 
     def _module_name(self, rel_path: str) -> Optional[str]:
         stem = posixpath.splitext(rel_path)[0]
