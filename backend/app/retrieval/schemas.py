@@ -162,7 +162,7 @@ class FileEntry(_Model):
     is_test: bool
     module_name: Optional[str] = None
     package_name: Optional[str] = None
-    blob_sha: Optional[str] = None           # git id of the indexed content (used to verify source later)
+    blob_sha: Optional[str] = None           # git id of the bytes the indexer read: SOURCE identity only. Present for FAILED files too; whether facts exist is `parse.status`/`parse.complete`, never inferred from blob_sha
     parse: ParseQuality
 
 
