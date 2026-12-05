@@ -59,3 +59,18 @@ class SourceNotText(RetrievalError):
     """The file is binary (or in an encoding that cannot be sliced by line)."""
     code = "SOURCE_NOT_TEXT"
     http_status = 415
+
+
+class StaleOverlay(RetrievalError):
+    """The pull request layer was built against a base that has since moved (or is not READY): it is never served."""
+    code = "STALE_OVERLAY"
+    http_status = 409
+
+    def __init__(self, message: str = "The pull request layer is out of date and is being rebuilt.", **details):
+        super().__init__(message, **details)
+
+
+class PinMismatch(RetrievalError):
+    """The caller pinned a head sha or base generation and the layer being served is a different one."""
+    code = "PIN_MISMATCH"
+    http_status = 409

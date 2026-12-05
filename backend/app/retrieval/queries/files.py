@@ -17,7 +17,7 @@ from ..limits import MAX_QUERY_LENGTH
 from ..pagination import make_page
 from ..paths import normalize_dir_path, normalize_file_path
 from ..schemas import DirectoryListing, DirectoryNode, FileDetail, FileEntry, PageInfo, ParseQuality
-from ..scope import SnapshotScope, layer_files
+from ..scope import SnapshotScope, layer_files, in_layer
 
 
 def file_entry(f: File) -> FileEntry:
@@ -94,7 +94,7 @@ def get_directory(db: Session, scope: SnapshotScope, path: Optional[str], limit:
 
     grouped = (
         select(name.label("name"), is_dir.label("is_dir"), func.count().label("file_count"))
-        .where(File.repo_id == scope.repo_id, File.snapshot_id == scope.snapshot_id, _in_directory(prefix))
+        .where(File.repo_id == scope.repo_id, in_layer(scope, File), _in_directory(prefix))
         .group_by(name, is_dir)
         .order_by(case((is_dir, 0), else_=1), name)
         .limit(limit + 1).offset(offset)
@@ -130,7 +130,7 @@ def get_file(db: Session, scope: SnapshotScope, path: str) -> FileDetail:
 
     row = db.execute(
         select(File, symbols, imports, calls, jsx)
-        .where(File.repo_id == scope.repo_id, File.snapshot_id == scope.snapshot_id, File.file_path == norm)
+        .where(File.repo_id == scope.repo_id, in_layer(scope, File), File.file_path == norm)
     ).first()
     if row is None:
         raise NotFound("File not found.")

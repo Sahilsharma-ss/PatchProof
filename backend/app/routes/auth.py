@@ -1,3 +1,4 @@
+import logging
 
 import os
 import hmac
@@ -36,6 +37,16 @@ def _cookie_secure() -> bool:
     return security_config.cookie_secure()
 
 
+def _reconcile_links(db, user_id) -> None:
+    """Sign-in re-derives the user's repository links from GitHub (docs/23 section 10, mechanism 2). Never blocks or fails a login."""
+    try:
+        from app.authz import freshness, hook
+        freshness.reconcile_user(db, user_id, hook.get_verifier())
+    except Exception:                                           # noqa: BLE001 - the read-time check and MAX_STALE still bound access
+        db.rollback()
+        logging.getLogger(__name__).warning("login-time link reconciliation failed", exc_info=True)
+
+
 def _start_session(github_user: dict) -> str:
     """Create/refresh the user and a login session; returns the cookie token."""
     with SessionLocal() as db:
@@ -48,6 +59,7 @@ def _start_session(github_user: dict) -> str:
         )
         token = create_session(db, user)
         db.commit()
+        _reconcile_links(db, user.user_id)
         return token
 
 

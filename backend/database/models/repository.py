@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, String, Text, UniqueConstraint, text
+from sqlalchemy import BigInteger, CheckConstraint, DateTime, String, Text, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -12,6 +12,7 @@ class Repository(Base):
     __tablename__ = "repositories"
     __table_args__ = (
         UniqueConstraint("github_repo_id", name="repositories_github_repo_id_key"),
+        CheckConstraint("access_state IN ('ACTIVE','REVOKED')", name="repositories_access_state_check"),
     )
 
     repo_id: Mapped[uuid.UUID] = mapped_column(
@@ -27,6 +28,7 @@ class Repository(Base):
     installation_id: Mapped[int | None] = mapped_column(BigInteger)
     tracked_branch: Mapped[str | None] = mapped_column(Text)
     index_health: Mapped[str] = mapped_column(String(12), nullable=False, server_default=text("'OK'"))
+    access_state: Mapped[str] = mapped_column(String(8), nullable=False, server_default=text("'ACTIVE'"))
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(

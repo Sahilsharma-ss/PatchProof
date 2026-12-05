@@ -17,7 +17,7 @@ from ..errors import InvalidArgument, NotFound
 from ..pagination import make_page
 from ..paths import normalize_dir_path, normalize_file_path
 from ..schemas import (RESOLVED_STATES, CallFlags, CallSiteSearch, PageInfo, ParseQuality, RawCall, RawImport)
-from ..scope import SnapshotScope
+from ..scope import SnapshotScope, in_layer
 from .files import _in_directory
 from .symbols import parse_symbol_id
 
@@ -47,7 +47,7 @@ def _call_query(scope: SnapshotScope):
         .outerjoin(Symbol, and_(Symbol.repo_id == FunctionCall.repo_id,
                                 Symbol.symbol_id == FunctionCall.source_symbol_id))
         .where(FunctionCall.repo_id == scope.repo_id, File.repo_id == scope.repo_id,
-               File.snapshot_id == scope.snapshot_id)
+               in_layer(scope, File))
     )
 
 
@@ -81,7 +81,7 @@ def _ordered_page(db: Session, query, limit: int, offset: int):
 
 def _file_of(db: Session, scope: SnapshotScope, path: str) -> File:
     norm = normalize_file_path(path)
-    f = db.scalar(select(File).where(File.repo_id == scope.repo_id, File.snapshot_id == scope.snapshot_id,
+    f = db.scalar(select(File).where(File.repo_id == scope.repo_id, in_layer(scope, File),
                                      File.file_path == norm))
     if f is None:
         raise NotFound("File not found.")
@@ -93,7 +93,7 @@ def symbol_calls(db: Session, scope: SnapshotScope, symbol_id, limit: int, offse
     exists = db.scalar(
         select(Symbol.symbol_id).join(File, and_(File.repo_id == Symbol.repo_id, File.file_id == Symbol.file_id))
         .where(Symbol.repo_id == scope.repo_id, Symbol.symbol_id == sid, File.repo_id == scope.repo_id,
-               File.snapshot_id == scope.snapshot_id))
+               in_layer(scope, File)))
     if exists is None:
         raise NotFound("Symbol not found.")
     return _ordered_page(db, _call_query(scope).where(FunctionCall.source_symbol_id == sid), limit, offset)

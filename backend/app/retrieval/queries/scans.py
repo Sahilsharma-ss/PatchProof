@@ -15,7 +15,7 @@ from ..access import RepoAccess
 from ..errors import InvalidArgument, NotFound
 from ..pagination import make_page
 from ..schemas import PageInfo, ParseProblem, ParseQuality, ScanDetail, ScanSummary
-from ..scope import SnapshotScope
+from ..scope import SnapshotScope, in_layer
 from ._common import public_sha
 
 PROBLEM_STATUSES = ("PARTIAL", "FAILED")
@@ -108,7 +108,7 @@ def list_parse_problems(db: Session, scope: SnapshotScope, status: Optional[str]
         raise InvalidArgument("status must be PARTIAL or FAILED.")
     wanted = (status,) if status else PROBLEM_STATUSES
     rows = db.scalars(
-        select(File).where(File.repo_id == scope.repo_id, File.snapshot_id == scope.snapshot_id,
+        select(File).where(File.repo_id == scope.repo_id, in_layer(scope, File),
                            File.parse_status.in_(wanted))
         .order_by(*_problem_order()).limit(limit + 1).offset(offset)
     ).all()

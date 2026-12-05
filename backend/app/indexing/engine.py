@@ -449,3 +449,14 @@ def handle_pr_overlay(claim: queue.Claim, *, retries: int = 3) -> None:
                 _hand_off_to_full(claim, str(exc))
                 raise
     raise overlay_mod.StaleBase("MAIN kept moving; the overlay build will be retried by the queue")
+
+
+def handle_reconcile_installation(claim: queue.Claim) -> None:
+    """RECONCILE_INSTALLATION (docs/23 section 10, mechanism 4): compare an installation's repositories with ours; revoke what is gone."""
+    from app.authz import freshness, hook
+    from database.connection import SessionLocal
+    installation_id = (claim.payload or {}).get("installation_id")
+    if not isinstance(installation_id, int) or isinstance(installation_id, bool):
+        raise ValueError("RECONCILE_INSTALLATION without an installation id")
+    with SessionLocal() as db:
+        freshness.reconcile_installation(db, installation_id, hook.get_verifier())

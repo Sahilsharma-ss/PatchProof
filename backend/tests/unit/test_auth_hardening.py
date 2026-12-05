@@ -185,18 +185,21 @@ def test_callback_rejects_replayed_and_foreign_state(monkeypatch):
 
     login = c.get("/api/auth/github/login")
     state = login.cookies.get("oauth_state") or login.headers["set-cookie"].split("oauth_state=")[1].split(";")[0]
-    cookie = {"oauth_state": state}
     assert "Secure" not in login.headers["set-cookie"]          # local http dev
 
+    def callback(query_state, cookie_state):
+        """One request from a client whose only cookie is `oauth_state` (the test client's own jar must not add the login cookie)."""
+        fresh = TestClient(app, follow_redirects=False)
+        fresh.cookies.set("oauth_state", cookie_state)
+        return fresh.get("/api/auth/github/callback", params={"code": "c", "state": query_state})
+
     # wrong cookie / never-issued state: 400
-    assert c.get("/api/auth/github/callback", params={"code": "c", "state": state},
-                 cookies={"oauth_state": "other"}).status_code == 400
-    assert c.get("/api/auth/github/callback", params={"code": "c", "state": "forged"},
-                 cookies={"oauth_state": "forged"}).status_code == 400
+    assert callback(state, "other").status_code == 400
+    assert callback("forged", "forged").status_code == 400
     # valid once: passes the state check (then stops on the missing secret) ...
-    assert c.get("/api/auth/github/callback", params={"code": "c", "state": state}, cookies=cookie).status_code == 500
+    assert callback(state, state).status_code == 500
     # ... and replay is refused
-    assert c.get("/api/auth/github/callback", params={"code": "c", "state": state}, cookies=cookie).status_code == 400
+    assert callback(state, state).status_code == 400
 
 
 def test_login_cookie_is_secure_in_production(monkeypatch):

@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from app.authz import freshness
 from database.models import IndexJob
 from database.models.file import File
 from database.models.repository import Repository
@@ -51,15 +52,14 @@ def upsert_repository(db: Session, gh: dict[str, Any]) -> Repository:
 
 
 def link_user(db: Session, user_id: uuid.UUID, repo_id: uuid.UUID, role: str = "MEMBER") -> None:
-    """Idempotent: grants access, never downgrades an existing role."""
-    db.execute(pg_insert(UserRepository)
-               .values(user_id=user_id, repo_id=repo_id, role=role)
-               .on_conflict_do_nothing())
+    """Idempotent: grants access (the caller has just verified it with GitHub), never downgrades an existing role; renews the link."""
+    freshness.grant(db, user_id, repo_id, role=role, source="CLONE")
 
 
 def user_can_access(db: Session, user_id: uuid.UUID, repo_id: uuid.UUID) -> bool:
-    return db.scalar(select(func.count()).select_from(UserRepository).where(
-        UserRepository.user_id == user_id, UserRepository.repo_id == repo_id)) > 0
+    return db.scalar(select(func.count()).select_from(UserRepository).join(Repository, Repository.repo_id == UserRepository.repo_id).where(
+        UserRepository.user_id == user_id, UserRepository.repo_id == repo_id, UserRepository.revoked_at.is_(None),
+        UserRepository.verified_at > freshness.utcnow() - freshness.max_stale(), Repository.access_state == "ACTIVE")) > 0
 
 
 def get_by_github_id(db: Session, github_repo_id: int) -> Repository | None:

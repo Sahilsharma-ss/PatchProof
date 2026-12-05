@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
+from app.authz import hook as authz_hook
 from app.deps import current_user, get_db
 from app.retrieval import RetrievalError, RetrievalService, authorize_repository, begin_read_transaction
 from app.retrieval.schemas import (CalleesResult, CallersResult, FileDependenciesResult, FileDependentsResult,
@@ -23,7 +24,8 @@ router = APIRouter(prefix="/api/repositories/{repository_id}", tags=["Retrieval"
 
 def get_retrieval(repository_id: int, user: User = Depends(current_user),
                   db: Session = Depends(get_db)) -> RetrievalService:
-    """One REPEATABLE READ, READ ONLY transaction per request, then authorize inside it."""
+    """Renew a stale link, then one REPEATABLE READ, READ ONLY transaction per request, then authorize inside it."""
+    authz_hook.refresh_link(db, user.user_id, repository_id)
     begin_read_transaction(db)
     access = authorize_repository(db, user.user_id, repository_id)
     return RetrievalService(db, access)

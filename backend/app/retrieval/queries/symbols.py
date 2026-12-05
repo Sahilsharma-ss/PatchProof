@@ -20,7 +20,7 @@ from ..pagination import make_page
 from ..paths import normalize_dir_path, normalize_file_path
 from ..schemas import (ParameterDetail, ParseQuality, PageInfo, SymbolBrief, SymbolCandidate, SymbolDetail,
                        SymbolMatches, SymbolMetadata, SymbolNode, SymbolOutline, VariableDetail)
-from ..scope import SnapshotScope
+from ..scope import SnapshotScope, in_layer
 from .files import _clean_query, _in_directory
 
 _TYPE = re.compile(r"^[A-Za-z_]{1,30}$")
@@ -35,7 +35,7 @@ def _base(scope: SnapshotScope):
         select(Symbol, File.file_path, File.language, File.parse_status, File.parse_error)
         .join(File, and_(File.repo_id == Symbol.repo_id, File.file_id == Symbol.file_id))
         .where(Symbol.repo_id == scope.repo_id, File.repo_id == scope.repo_id,
-               File.snapshot_id == scope.snapshot_id)
+               in_layer(scope, File))
     )
 
 
@@ -98,7 +98,7 @@ def metadata_of(extra) -> SymbolMetadata:
 
 def outline(db: Session, scope: SnapshotScope, path: str, tree: bool) -> SymbolOutline:
     norm = normalize_file_path(path)
-    f = db.scalar(select(File).where(File.repo_id == scope.repo_id, File.snapshot_id == scope.snapshot_id,
+    f = db.scalar(select(File).where(File.repo_id == scope.repo_id, in_layer(scope, File),
                                      File.file_path == norm))
     if f is None:
         raise NotFound("File not found.")

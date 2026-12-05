@@ -66,10 +66,29 @@ def handle_delivery(db: Session, *, delivery_id: str, event: str, body: bytes, p
                 outcome = "ENQUEUED"
     elif event == "pull_request":
         outcome, job_id = _pull_request(db, payload, github_repo_id, delivery_id)
+    elif event in ("installation", "installation_repositories", "repository"):
+        outcome = _access_event(db, event, payload, github_repo_id, installation.get("id"))
     db.execute(text("UPDATE webhook_deliveries SET outcome = :o, job_id = :j WHERE delivery_id = :d"),
                {"o": outcome, "j": job_id, "d": delivery_id})
     db.commit()
     return {"status": outcome.lower(), "job_id": str(job_id) if job_id else None}
+
+
+def _access_event(db: Session, event: str, payload: dict, github_repo_id, installation_id) -> str:
+    """Authorization accelerators (docs/23 section 10): revoke or mark links for re-verification. GitHub stays the source of truth."""
+    from app.authz import freshness
+    action = str(payload.get("action") or "")
+    if event == "installation" and isinstance(installation_id, int):
+        result = freshness.on_installation_event(db, installation_id, action)
+    elif event == "installation_repositories" and isinstance(installation_id, int):
+        removed = [r["id"] for r in (payload.get("repositories_removed") or []) if isinstance(r, dict) and isinstance(r.get("id"), int)]
+        result = "REVOKED" if action == "removed" and freshness.on_repositories_removed(db, installation_id, removed) else "IGNORED"
+    elif event == "repository" and isinstance(github_repo_id, int):
+        result = freshness.on_repository_event(db, github_repo_id, action)
+    else:
+        return "IGNORED_MALFORMED"
+    return "ACCESS_REVOKED" if result.startswith(("REVOKED", "UNSUSPENDED")) and not result.endswith(":0") else (
+        "ACCESS_MARKED" if result.startswith("MARKED") else "ACCESS_NOOP")
 
 
 PR_BUILD_ACTIONS = {"opened", "reopened", "synchronize", "ready_for_review"}
