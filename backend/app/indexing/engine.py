@@ -24,6 +24,7 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.impact import service as impact_service
 from app.indexing import queue
 from app.indexing.plan import Plan, build_plan, db_entries
 from app.indexing.canonical import tree_digest
@@ -40,6 +41,7 @@ logger = logging.getLogger("patchproof.indexing")
 # cheaper and safer than one very large transaction. Overridable for tests and tuning.
 REBUILD_SHARE = float(os.getenv("INDEX_REBUILD_SHARE", "0.5"))
 REBUILD_MIN_FILES = int(os.getenv("INDEX_REBUILD_MIN_FILES", "200"))
+IMPACT_ENABLED = os.getenv("INDEX_IMPACT", "1").lower() not in ("0", "off", "false", "no")   # impact runs (docs/23, section 6)
 
 
 class StaleBase(RuntimeError):
@@ -64,6 +66,7 @@ class IndexOutcome:
     failed: int = 0
     noop: bool = False
     rebuilt: str | None = None                 # reason, when a full shadow rebuild replaced the incremental path
+    impact_run: object | None = None           # run_id of the impact analysis of this change, when one was made
     seconds: dict = field(default_factory=dict)
     extraction: dict = field(default_factory=dict)
     persist: PersistStats | None = None
@@ -198,6 +201,17 @@ def _run(repo_id, out: IndexOutcome, *, snapshot_id, plan: Plan, workspace: Path
         if result is not None:
             out.extraction = result.extraction
 
+        prepared = None
+        if IMPACT_ENABLED and publish is None and was_ready and (plan.parse_set or plan.deleted):
+            try:                                   # the graph as it is BEFORE the change (its callers are gone afterwards)
+                t_i = time.perf_counter()
+                with session_factory() as db:
+                    prepared = impact_service.prepare(db, repo_id, snapshot_id, sorted({*plan.parse_set, *plan.deleted}),
+                                                      workspace=workspace)
+                out.seconds["impact_prepare"] = time.perf_counter() - t_i
+            except Exception:                      # noqa: BLE001 - impact must never block indexing
+                logger.exception("impact preparation failed for repository %s", repo_id)
+
         with session_factory() as db:
             try:
                 t2 = time.perf_counter()
@@ -218,6 +232,11 @@ def _run(repo_id, out: IndexOutcome, *, snapshot_id, plan: Plan, workspace: Path
             db.commit()
         raise
     _set_health(session_factory, repo_id, "OK")
+    if prepared is not None:
+        t_i = time.perf_counter()
+        out.impact_run = impact_service.run_for_change(session_factory, prepared, snapshot_id, kind="COMMIT",
+                                                       generation=out.generation, head_commit_sha=commit_sha)
+        out.seconds["impact"] = time.perf_counter() - t_i
     out.seconds["total"] = time.perf_counter() - t0
     return out
 
