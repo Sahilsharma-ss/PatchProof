@@ -76,6 +76,13 @@ class ChangeSet:
     """What a scan changed in the snapshot (from `PersistStats`): files added/rewritten, and whether the file set changed."""
     changed_file_ids: set = field(default_factory=set)
     path_set_changed: bool = False
+    # Of `changed_file_ids`, the files whose DECLARATIONS changed. None = unknown: every changed file is assumed to have
+    # changed its interface (the conservative, original behaviour). A file that changed only inside bodies is re-resolved
+    # itself but does not pull the files that depend on it into the dirty set (app/indexing/digests.py).
+    interface_changed_file_ids: Optional[set] = None
+    # Names of symbols added, removed or reshaped: references that mention them are re-resolved even if they never
+    # consulted the changed file (a new or changed candidate can alter an EXACT result, e.g. by making it ambiguous).
+    changed_names: set = field(default_factory=set)
 
 
 ANALYZE_TABLES = ("files", "symbols", "function_calls", "imports", "relationships", "reference_candidates",
@@ -149,12 +156,23 @@ def resolve_incremental(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID,
         kinds = cls.reference_kinds if cls.handles_references else ()
         # a context file is a dependency like any other: when it changes, the files that read it re-resolve
         changed_ids = set(changes.changed_file_ids) if changes else set()
+        gated = changes is not None and changes.interface_changed_file_ids is not None
+        iface_ids = set(changes.interface_changed_file_ids) if gated else changed_ids
         if full:
             dirty = set(all_files)
+            seeds = set(all_files)
         else:
-            dirty = ((changed_ids & all_files) | (planner.stale_files(
-                db, repo_id, snapshot_id, langs, cls.version, ref_kinds=kinds,
-                edge_types=cls.edge_types if cls.handles_edges else ()) & all_files))
+            stale = planner.stale_files(db, repo_id, snapshot_id, langs, cls.version, ref_kinds=kinds,
+                                        edge_types=cls.edge_types if cls.handles_edges else ()) & all_files
+            dirty = (changed_ids & all_files) | stale
+            # Files whose dependents must be re-resolved too. A body-only file is "stale" merely because its own fresh
+            # references are PENDING; that must not pull in everything that depends on it. (If it were stale for an older
+            # resolver version, its dependents carry that version too and are stale by themselves.)
+            body_only = (changed_ids - iface_ids) if gated else set()
+            seeds = (iface_ids & all_files) | (stale - body_only)
+            if gated and changes.changed_names:
+                named = planner.files_mentioning_names(db, repo_id, snapshot_id, langs, changes.changed_names, ref_kinds=kinds)
+                dirty |= (named & all_files)                      # re-resolved, but their own facts did not change
         stage_a = full or changes is None or changes.path_set_changed
         if stage_a and cls.path_set_sensitive:
             dirty = set(all_files)
@@ -166,6 +184,7 @@ def resolve_incremental(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID,
             w = write_import_results(db, repo_id, view.imports.keys(), imports_all, version=cls.version)
             st.imports_write = w
             dirty |= {view.imports[i].file_id for i in w.changed_ids}
+            seeds |= {view.imports[i].file_id for i in w.changed_ids}
         refs_all = None
         if stage_a and cls.handles_references:
             # same reasoning for references: a script, a stylesheet, a table that was missing may exist now
@@ -173,14 +192,15 @@ def resolve_incremental(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID,
             w = write_reference_results(db, repo_id, view.references.keys(), refs_all, version=cls.version)
             st.refs_write = w
             dirty |= {view.references[i].file_id for i in w.changed_ids}
+            seeds |= {view.references[i].file_id for i in w.changed_ids}
         st.stage_a = stage_a
         # a changed context file (another language's, read-only here) dirties the files that depend on it
-        ctx_changed = changed_ids & view.context_file_ids
+        ctx_changed = iface_ids & view.context_file_ids
         if not full and (dirty or ctx_changed) and dirty != all_files:
             deps = planner.load_dependencies(db, repo_id, snapshot_id, langs, ref_kinds=kinds)
             for src, targets in resolver.implicit_dependencies().items():
                 deps.deps[src] |= targets
-            dirty = planner.reverse_closure(dirty | ctx_changed, deps) & all_files
+            dirty = (planner.reverse_closure(seeds | ctx_changed, deps) | dirty) & all_files
         st.dirty_files = len(dirty)
 
         if not dirty:

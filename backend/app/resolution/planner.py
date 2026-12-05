@@ -85,6 +85,47 @@ def stale_files(db: Session, repo_id, snapshot_id, languages: Iterable[str], ver
     return out
 
 
+MAX_NAME_SEEDS = 400
+
+
+def _like_escape(name: str) -> str:
+    return name.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def files_mentioning_names(db: Session, repo_id, snapshot_id, languages: Iterable[str], names: Iterable[str], *,
+                           ref_kinds: Iterable[str] = ()) -> set[uuid.UUID]:
+    """
+    Files holding a reference (of ANY resolution, including EXACT) whose text mentions one of `names`: calls by name,
+    imports by name or module, entity references, and class declarations naming a base. A new or changed candidate with
+    one of these names can change such a reference's result even though the file never consulted the changed file.
+    Over-approximate by design (suffix match); with more than MAX_NAME_SEEDS names every file of the language qualifies.
+    """
+    names = sorted({n for n in names if n})
+    if not names:
+        return set()
+    p = _params(repo_id, snapshot_id, languages)
+    if len(names) > MAX_NAME_SEEDS:
+        return {r[0] for r in db.execute(text(f"SELECT f.file_id FROM files f WHERE {_SCOPE}"), p)}
+    p["suffix"] = ["%" + _like_escape(n) for n in names]
+    p["inside"] = ["%" + _like_escape(n) + "%" for n in names]
+    p["kinds"] = list(ref_kinds)
+    out: set[uuid.UUID] = set()
+    queries = [
+        f"SELECT DISTINCT c.source_file_id FROM function_calls c JOIN files f ON f.repo_id = c.repo_id AND f.file_id = c.source_file_id "
+        f"WHERE {_SCOPE} AND c.called_name LIKE ANY(:suffix)",
+        f"SELECT DISTINCT i.file_id FROM imports i JOIN files f ON f.repo_id = i.repo_id AND f.file_id = i.file_id "
+        f"WHERE {_SCOPE} AND (i.imported_name LIKE ANY(:suffix) OR i.module_name LIKE ANY(:suffix))",
+        f"SELECT DISTINCT s.file_id FROM symbols s JOIN files f ON f.repo_id = s.repo_id AND f.file_id = s.file_id "
+        f"WHERE {_SCOPE} AND s.extra::text LIKE ANY(:inside) AND s.symbol_type IN ('CLASS', 'INTERFACE', 'ENUM', 'STRUCT', 'TRAIT')",
+    ]
+    if p["kinds"]:
+        queries.append(f"SELECT DISTINCT e.file_id FROM entity_references e JOIN files f ON f.repo_id = e.repo_id AND f.file_id = e.file_id "
+                       f"WHERE {_SCOPE} AND e.ref_kind = ANY(:kinds) AND (e.ref_name LIKE ANY(:suffix) OR e.qualifier LIKE ANY(:suffix))")
+    for q in queries:
+        out |= {row[0] for row in db.execute(text(q), p)}
+    return out
+
+
 def load_dependencies(db: Session, repo_id, snapshot_id, languages: Iterable[str], *,
                       ref_kinds: Iterable[str] = ()) -> Dependencies:
     p = _params(repo_id, snapshot_id, languages, cap=MAX_CONSULTED, kinds=list(ref_kinds))
