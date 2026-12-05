@@ -654,7 +654,7 @@ PARTIAL_TREE = {
     "legacy.py": "def old():\n    print 'hello'\n    return 1\n\ndef after_old():\n    return helper()\n",
     "view.jsx": (
         'export function Ok() { return 1; }\n'
-        'export function Label() {\n  return <div>Distance & Travel</div>;\n}\n'
+        'export function Label() {\n  return <div class=>Distance</div>;\n}\n'
         'export function AfterBroken() { return helper(); }\n'
     ),
     "hopeless.py": "def (:\n",

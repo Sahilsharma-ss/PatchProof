@@ -12,6 +12,10 @@ Version of the facts each extractor emits, per language.
   asset  1   web assets are indexed as path-only rows (no entities).
   html, css, sql  1   first version: entities (symbols with `attributes`) and `references` (docs/17).
 
+  javascript/typescript 5   M1: a file the grammar rejects only because of valid syntax it does not know (TypeScript
+              variance annotations `<out T>`, a bare `&` in JSX text) is re-parsed on a same-length masked copy, so such files
+              are PARSED instead of PARTIAL; stored rows of these languages are re-extracted.
+
   python 5, javascript/typescript 4, java 3   cross-language facts (docs/17): DOM lookups, classList, CSS modules, style imports, JSX elements, embedded
               SQL and explicit ORM mappings are added as `references` / entities by the crosslang pass; the language's own facts are unchanged.
 
@@ -49,8 +53,8 @@ PARSER_VERSIONS: dict[str, int] = {
     "css": 1,
     "sql": 1,
     "python": 5,
-    "javascript": 4,
-    "typescript": 4,
+    "javascript": 5,
+    "typescript": 5,
     "java": 3,
     # registered in the parser manager but without an extractor yet
     "cpp": 1,
