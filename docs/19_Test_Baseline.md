@@ -9,7 +9,7 @@ cd backend
 pip install -r requirements.txt -c requirements.lock.txt      # exact versions; nothing was upgraded to pin them
 export DATABASE_URL_TEST="postgresql+psycopg://<local-role>@localhost:5432/patchproof_test"
 export DB_SSLMODE=disable                                     # local PostgreSQL has no TLS; not needed for Supabase
-DATABASE_URL="$DATABASE_URL_TEST" alembic upgrade head        # schema must be at head (0010)
+DATABASE_URL="$DATABASE_URL_TEST" alembic upgrade head        # schema must be at head (0012)
 scripts/full_suite.sh                                         # STRICT full run (~7 minutes), see below
 python -m pytest tests/unit -q                                # unit tests alone: no database, no flag needed
 
@@ -82,3 +82,10 @@ Left in place on purpose, see "Remaining concerns" in the M0 report: `app/servic
 ## After M2 S0-S4
 
 Strict backend suite: **1,460 passed, 0 skipped** on `patchproof_test` (isolation off and on) and on the hardened simulation database as `pp_owner` (schema 0010). Randomized differential run: 100 seeds x 10 steps, 243 tests in `tests/integration/indexing` passed. Frontend: 78 Vitest tests, eslint clean. See `docs/24_M2_S0_S4_Implementation_Report.md`.
+
+## M2 S5/S6 update (2026-12-05)
+
+Strict backend suite: **1,538 passed, 0 skipped** on the hardened non-superuser simulation database (schema 0012) and 1,527 + the one
+updated test (`test_load_layer_refuses_foreign_snapshots_and_reads_a_pr_layer_through_effective_files`) on `patchproof_test`.
+New: S5 43 tests (15 propagation, 13 semantic hashing, 15 DB), S6 32 tests (22 overlay, 10 handlers/webhooks/git).
+`alembic check` clean, permission audit 0 problems (local hardened DB and live Supabase at 0012).
