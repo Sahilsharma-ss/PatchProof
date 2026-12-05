@@ -266,7 +266,10 @@ def _persist_one(
         stored_status = cur[5] if len(cur) > 5 else None
         values = {k: v for k, v in frow.items()
                   if k not in ("file_id", "repo_id", "snapshot_id", "file_path")}
-        body_only = (new_digest is not None and new_digest == old_digest and stored_status in ("PARSED", "PARTIAL"))
+        # A file re-extracted because its parser is outdated is never treated as body-only: the old extractor's output is not
+        # a trustworthy baseline, so its inbound references are re-resolved (conservative, rare, docs/23 correction 6).
+        body_only = (new_digest is not None and new_digest == old_digest and stored_status in ("PARSED", "PARTIAL")
+                     and not is_stale(stored_version, info.language))
         if body_only:
             # Declarations are identical: keep the symbol rows (and every reference into them), refresh what is not part of
             # the interface, and replace the file's own references.
