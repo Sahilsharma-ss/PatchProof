@@ -142,9 +142,11 @@ def _apply(db: Session, repo_id, snapshot_id, plan: Plan, result, claim, scan_id
         raise queue.LeaseLost("job lease lost before publication")
 
     stats = PersistStats()
+    tp = time.perf_counter()
     if result is not None:
         stats = persist_parse_result(db, repo_id, snapshot_id, result, workspace, detect_deletions=False)
-    removed = delete_paths(db, repo_id, snapshot_id, plan.deleted)
+    removed = delete_paths(db, repo_id, snapshot_id, plan.deleted, stats.changed_names)
+    out.seconds["persist"] = time.perf_counter() - tp
     stats.deleted += len(removed)
     stats.removed += removed
     stats.unchanged = plan.unchanged
@@ -157,17 +159,21 @@ def _apply(db: Session, repo_id, snapshot_id, plan: Plan, result, claim, scan_id
         refresh_statistics(db)
 
     resolution_error, resolution_json = None, None
+    tr = time.perf_counter()
     if stats.changed or stats.removed or stats.deleted:
         try:
             with db.begin_nested():
                 resolution_json = resolve_incremental(
                     db, repo_id, snapshot_id,
-                    changes=ChangeSet({fid for fid, _ in stats.changed}, bool(stats.added or stats.deleted))).as_json()
+                    changes=ChangeSet({fid for fid, _ in stats.changed}, bool(stats.added or stats.deleted),
+                                      interface_changed_file_ids=set(stats.interface_changed),
+                                      changed_names=set(stats.changed_names))).as_json()
         except Exception as exc:                                              # noqa: BLE001
             logger.exception("Reference resolution failed for snapshot %s", snapshot_id)
             resolution_error = f"{type(exc).__name__}: {exc}"[:500]
     else:
         resolution_json = {}
+    out.seconds["resolve"] = time.perf_counter() - tr
 
     # Verification: the database tree must be exactly the tree on disk, or nothing is published.
     if tree_digest(db_entries(db, repo_id, snapshot_id)) != plan.digest:
