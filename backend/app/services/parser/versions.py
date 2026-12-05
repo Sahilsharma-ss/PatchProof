@@ -12,6 +12,9 @@ Version of the facts each extractor emits, per language.
   asset  1   web assets are indexed as path-only rows (no entities).
   html, css, sql  1   first version: entities (symbols with `attributes`) and `references` (docs/17).
 
+  javascript/typescript 6   M1 closure: the masked retry is accepted only if every blanked byte sits in the construct it is meant for
+              (`type_parameters`, `jsx_text`), so invalid code such as `f(a, in x)` keeps its syntax error; the module docstring
+              is read from the original source, not the masked copy; the ampersand scan is linear on every input.
   javascript/typescript 5   M1: a file the grammar rejects only because of valid syntax it does not know (TypeScript
               variance annotations `<out T>`, a bare `&` in JSX text) is re-parsed on a same-length masked copy, so such files
               are PARSED instead of PARTIAL; stored rows of these languages are re-extracted.
@@ -53,8 +56,8 @@ PARSER_VERSIONS: dict[str, int] = {
     "css": 1,
     "sql": 1,
     "python": 5,
-    "javascript": 5,
-    "typescript": 5,
+    "javascript": 6,
+    "typescript": 6,
     "java": 3,
     # registered in the parser manager but without an extractor yet
     "cpp": 1,
