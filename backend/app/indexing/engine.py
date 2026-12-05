@@ -30,7 +30,8 @@ from app.indexing import queue
 from app.indexing.plan import Plan, build_plan, db_entries
 from app.indexing.canonical import tree_digest
 from app.resolution.service import ChangeSet, coverage_counts, refresh_statistics, resolve_incremental
-from app.services.parse_stage import BULK_CHANGE_FILES, ScanAlreadyRunning, _summary, ensure_main_snapshot
+from app.services.parse_stage import BULK_CHANGE_FILES, ScanAlreadyRunning, _summary, ensure_main_snapshot, record_failed_scan
+from app.services.parser.availability import ExtractorUnavailable
 from app.services.parser.isolation import ExtractionBudget, resolve_budget
 from app.services.parser.parser_manager import ParserManager
 from app.services.repository_persistence import PersistStats, delete_paths, persist_parse_result
@@ -130,7 +131,13 @@ def index_workspace(repo_id, *, workspace: Path, commit_sha: str, branch: str | 
         db.commit()
         main_id = snap.snapshot_id
         was_ready = snap.status == "READY"
-        plan = build_plan(db, repo_id, main_id, manager, workspace)
+        try:
+            plan = build_plan(db, repo_id, main_id, manager, workspace)
+        except ExtractorUnavailable as exc:                 # nothing was written; leave a scan record and a health flag
+            db.rollback()
+            record_failed_scan(db, repo_id=repo_id, snapshot_id=main_id, message=str(exc), to_commit_sha=commit_sha)
+            _set_health(session_factory, repo_id, "DEGRADED")
+            raise
         from_commit = snap.commit_sha if was_ready else None
         commit_differs = snap.commit_sha != commit_sha
         reason = rebuild_reason(plan, full) if was_ready else None
@@ -171,6 +178,10 @@ def _rebuild(repo_id, out: IndexOutcome, *, main_id, base_generation: int, works
         db.execute(update(Snapshot).where(Snapshot.snapshot_id == shadow_id).values(
             kind="MAIN", status="READY", commit_sha=commit_sha, ready_at=func.now(), index_generation=base_generation + 1,
             tree_digest=plan.digest, **({"branch_name": branch} if branch else {})))
+        # Scan history belongs to the repository, not to a row that is about to be reclaimed (scans cascade with their
+        # snapshot): re-point it, in the same transaction, at the snapshot that replaces it.
+        db.execute(text("UPDATE scans SET snapshot_id = :new WHERE snapshot_id = :old AND status <> 'RUNNING'"),
+                   {"new": shadow_id, "old": main_id})
         out.generation = base_generation + 1
 
     try:

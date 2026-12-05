@@ -61,7 +61,7 @@ rebuild at the stored commit `8e4df32` with the correct interpreter (atomic swap
 | parse status | 41 PARSED, 1 PARTIAL (InfoForm.jsx) | | 42 PARSED |
 
 ## Not fixed / follow-ups
-* The server's `.venv` is still stale: until `pip install -r requirements.lock.txt` is run in it, Refresh now fails loudly instead of
+* (Fixed, see docs/27) The server `.venv` was stale; startup validation now refuses to run in such an environment.
   destroying data. A startup self-check (log/health endpoint listing unavailable extractors) is advisable.
 * A rebuild swap deletes the old MAIN snapshot, and `scans` cascade with it: the scan history of a rebuilt repository disappears
   (including the evidence of this incident for CityMatch). Scan rows should be re-pointed or kept.

@@ -110,6 +110,10 @@ export default function ProjectSettings() {
           <Button variant="secondary" size="sm" onClick={run} loading={busy} disabled={active}>
             {!busy && <RefreshCw size={13} aria-hidden="true" />} Manual rescan
           </Button>
+          <Button variant="secondary" size="sm" className="ml-2" onClick={() => run({ full: true })} loading={busy} disabled={active}
+            title="Rebuild the whole index from scratch; the current index keeps serving until the new one replaces it">
+            Full rebuild
+          </Button>
         </div>
       </Card>
 

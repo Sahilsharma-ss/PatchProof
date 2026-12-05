@@ -16,8 +16,9 @@ export async function listRepositories(signal) {
  * (older backends answer 200 with { message, repository, local_path, commit_sha }
  *  and have no status endpoint; the wizard copes with both)
  */
-export function cloneRepository(repositoryId) {
-  return request(`/api/repositories/${repositoryId}/clone`, { method: "POST" });
+export function cloneRepository(repositoryId, { full = false } = {}) {
+  // Queues a durable job for the indexing worker: an incremental refresh, or (full) an explicit full rebuild.
+  return request(`/api/repositories/${repositoryId}/clone${full ? "?full=true" : ""}`, { method: "POST" });
 }
 
 /**

@@ -535,12 +535,30 @@ def api(monkeypatch, tmp_path, source_repo, cleanup):
     async def fake_list(login):
         return [fake_repo]
 
-    async def fake_token(installation_id, repository_ids=None):
-        calls["tokens"].append(repository_ids)
-        return {"token": "ghs_faketoken"}
-
     monkeypatch.setattr(routes, "get_user_installation_repositories", fake_list)
-    monkeypatch.setattr(routes, "create_installation_token", fake_token)
+
+    from app.indexing import engine as indexing_engine, worker
+
+    def local_sync(claim, session_factory=None):
+        """The worker's GitHub sync, pointed at the local 'remote' (no token, no network)."""
+        with SessionLocal() as s:
+            repo = s.get(Repository, claim.repo_id)
+            url, name = repo.clone_url, repo.full_name
+        dest = git_workspace.repo_path(name)
+        sha, branch = git_workspace.sync_repository(url, dest, token=None, branch="main")
+        return dest, sha, branch
+
+    monkeypatch.setattr(indexing_engine, "_sync", local_sync)
+
+    def run_worker(max_jobs=20):
+        """Drain the queue like the worker process would; returns the outcomes."""
+        out = []
+        for _ in range(max_jobs):
+            r = worker.run_once("test-worker")
+            if r is None:
+                break
+            out.append(r)
+        return out
 
     def login(user_id) -> TestClient:
         with SessionLocal() as s:
@@ -551,7 +569,7 @@ def api(monkeypatch, tmp_path, source_repo, cleanup):
         return c
 
     return types.SimpleNamespace(app=app, repo=fake_repo, gid=gid, login=login, calls=calls,
-                                 anon=TestClient(app), source=source_repo, ws=tmp_path / "ws")
+                                 anon=TestClient(app), source=source_repo, ws=tmp_path / "ws", run_worker=run_worker)
 
 
 def test_endpoints_require_login(api):
@@ -577,8 +595,9 @@ def test_clone_endpoint_runs_the_whole_pipeline(api, make_user):
     r = c.post(f"/api/repositories/{api.gid}/clone")
     assert r.status_code == 202
     body = r.json()
-    assert body["repository"] == api.repo["full_name"] and "local_path" not in str(body)
-    assert api.calls["tokens"] == [[api.gid]]                  # token limited to this one repo
+    assert body["repository"] == api.repo["full_name"] and "local_path" not in str(body) and body["job_id"]
+    assert body["status"]["state"] == "PREPARING" and body["status"]["job"]["status"] == "QUEUED"   # nothing ran in the request
+    assert api.run_worker() == ["SUCCEEDED"]
 
     st = c.get(f"/api/repositories/{api.gid}/status").json()
     assert st["state"] == "READY"
@@ -591,10 +610,12 @@ def test_clicking_again_refreshes_instead_of_failing(api, make_user):
     user_id, _ = make_user()
     c = api.login(user_id)
     assert c.post(f"/api/repositories/{api.gid}/clone").status_code == 202
+    api.run_worker()
 
     write(api.source, {"later.py": "def later():\n    return 1\n"})
     new_sha = commit_all(api.source, "later")
     assert c.post(f"/api/repositories/{api.gid}/clone").status_code == 202
+    api.run_worker()
 
     st = c.get(f"/api/repositories/{api.gid}/status").json()
     assert st["commit_sha"] == new_sha and st["counts"]["files"] == 4
@@ -606,7 +627,9 @@ def test_two_users_share_one_repository_row_and_one_clone(api, make_user):
     bob, _ = make_user("bob")
     ca, cb = api.login(alice), api.login(bob)
     assert ca.post(f"/api/repositories/{api.gid}/clone").status_code == 202
+    api.run_worker()
     assert cb.post(f"/api/repositories/{api.gid}/clone").status_code == 202
+    api.run_worker()
 
     with SessionLocal() as s:
         rows = s.scalars(select(Repository).where(Repository.github_repo_id == api.gid)).all()
@@ -623,6 +646,7 @@ def test_status_is_hidden_from_users_without_access(api, make_user):
     owner, _ = make_user("owner")
     stranger, _ = make_user("stranger")
     assert api.login(owner).post(f"/api/repositories/{api.gid}/clone").status_code == 202
+    api.run_worker()
 
     s = api.login(stranger)
     assert s.get(f"/api/repositories/{api.gid}/status").status_code == 404
@@ -643,8 +667,10 @@ def test_unreachable_remote_shows_up_as_failed_status(api, make_user, tmp_path):
     user_id, _ = make_user()
     c = api.login(user_id)
     assert c.post(f"/api/repositories/{api.gid}/clone").status_code == 202
+    assert api.run_worker(max_jobs=1) == ["QUEUED"]                      # the attempt failed and was scheduled for a retry
     st = c.get(f"/api/repositories/{api.gid}/status").json()
-    assert st["state"] == "FAILED" and "clone/update failed" in st["last_scan"]["error"]
+    assert st["state"] == "PREPARING" and st["job"]["status"] == "QUEUED" and st["job"]["attempts"] == 1
+    assert "git" in st["job"]["error"].lower()
 
 
 # --------------------------------------------------------- partially parsed files

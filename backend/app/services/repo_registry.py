@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from database.models import IndexJob
 from database.models.file import File
 from database.models.repository import Repository
 from database.models.snapshot import Scan, Snapshot
@@ -72,7 +73,7 @@ def get_status(db: Session, repo: Repository) -> dict[str, Any]:
     state:
       NOT_STARTED  no snapshot yet
       PREPARING    snapshot exists, nothing scanned yet (cloning or queued)
-      SCANNING     a scan is running (a READY snapshot keeps serving its old data meanwhile)
+      SCANNING     a scan is running or an indexing job is queued (a READY snapshot keeps serving its old data meanwhile)
       READY        scanned; `last_scan.status` says whether some files failed
       FAILED       the first clone or scan failed and nothing was ever published
     """
@@ -88,12 +89,23 @@ def get_status(db: Session, repo: Repository) -> dict[str, Any]:
         "counts": None,
         "last_scan": None,
     }
+    job = db.scalar(select(IndexJob).where(IndexJob.repo_id == repo.repo_id, IndexJob.lane == "MAIN")
+                    .order_by(IndexJob.created_at.desc()).limit(1))
+    queued = job is not None and job.status in ("QUEUED", "RUNNING")
+    if job is not None:
+        out["job"] = {"kind": job.kind, "status": job.status, "attempts": job.attempts, "max_attempts": job.max_attempts,
+                      "queued_at": job.created_at, "finished_at": job.finished_at,
+                      "error": (job.last_error or None) if job.status in ("FAILED", "QUEUED") else None}
     if snap is None:
+        if queued:
+            out["state"] = "PREPARING"                     # first index waiting for a worker
+        elif job is not None and job.status == "FAILED":
+            out["state"] = "FAILED"                        # the first index exhausted its retries
         return out
 
     scan = db.scalar(select(Scan).where(Scan.snapshot_id == snap.snapshot_id)
                      .order_by(Scan.started_at.desc()).limit(1))
-    running = scan is not None and scan.status == "RUNNING"
+    running = (scan is not None and scan.status == "RUNNING") or queued       # queued work: old data keeps serving
 
     if running:
         state = "SCANNING"

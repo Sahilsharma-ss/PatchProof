@@ -1,11 +1,11 @@
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.deps import current_user, get_db
 from app.services import repo_registry
-from app.services.github_app import create_installation_token, get_user_installation_repositories
-from app.services.ingest import ingest_repository, try_begin
+from app.indexing import queue
+from app.services.github_app import get_user_installation_repositories
 from database.connection import SessionLocal
 from database.models.repository import Repository
 from database.models.user import User
@@ -48,13 +48,15 @@ def _register(user_id, selected_repo: dict):
 @router.post("/{repository_id}/clone", status_code=202)
 async def clone_repository(
     repository_id: int,
-    background: BackgroundTasks,
     user: User = Depends(current_user),
+    full: bool = False,
 ):
     """
-    Register the repository and start cloning + scanning it in the background.
-    Returns immediately; poll GET /{repository_id}/status for progress.
-    Calling it again refreshes the clone and rescans (only changed files are rewritten).
+    Register the repository and ask the indexing worker to bring it up to date ("Refresh and rescan").
+
+    The request only records the work: a durable job (incremental by default, `?full=true` for an explicit full rebuild) that a
+    worker process (`python -m app.indexing.worker`) claims. Repeated clicks coalesce into one queued job; a full request
+    supersedes a queued incremental one. Poll GET /{repository_id}/status: `state` is SCANNING while work is queued or running.
     """
     # 1. The repository must be accessible through PatchProof for this user.
     try:
@@ -76,32 +78,20 @@ async def clone_repository(
             detail="This repository is not accessible through PatchProof."
         )
 
-    # 2. A token restricted to this one repository.
-    try:
-        token_data = await create_installation_token(
-            selected_repo["installation_id"],
-            repository_ids=[repository_id]
-        )
-        installation_token = token_data["token"]
-    except Exception as error:
-        print("Installation token error:", repr(error))
-        raise HTTPException(
-            status_code=502,
-            detail="Could not generate repository access token."
-        )
-
-    # 3. Record the repository and who may see it.
+    # 2. Record the repository and who may see it; 3. enqueue the work (the worker mints its own repository-scoped token).
     repo_id, full_name = await run_in_threadpool(_register, user.user_id, selected_repo)
-
-    # 4. Clone/update and scan in the background (one job per repository at a time).
-    if try_begin(repo_id):
-        background.add_task(ingest_repository, repo_id, token=installation_token, begun=True)
-        message = "Repository accepted. Cloning and scanning in the background."
-    else:
-        message = "This repository is already being processed."
+    job_id = await run_in_threadpool(_enqueue, repo_id, "FULL" if full else "INCREMENTAL", user.user_id)
+    message = ("Full rebuild queued." if full else "Refresh queued.") + " A worker will pick it up shortly."
 
     status = await run_in_threadpool(_status_for, repo_id)
-    return {"message": message, "repository": full_name, "status": status}
+    return {"message": message, "repository": full_name, "job_id": str(job_id), "status": status}
+
+
+def _enqueue(repo_id, kind: str, user_id):
+    with SessionLocal() as db:
+        job_id = queue.enqueue(db, repo_id, kind, priority=50, payload={"source": "refresh", "requested_by": str(user_id)})
+        db.commit()
+        return job_id
 
 
 def _status_for(repo_id):
