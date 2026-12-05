@@ -1,12 +1,11 @@
-"""PROPOSED, not applied anywhere: permission hardening for Supabase's API roles.
+"""Permission hardening for Supabase's API roles. NOT YET APPLIED TO LIVE (needs explicit approval, see docs/22).
 
 Revision ID: 0008
 Revises: 0007
 
-This file is deliberately OUTSIDE migrations/versions/ so `alembic upgrade head` ignores it. To adopt it, move it to
-migrations/versions/ (and renumber if another 0008 exists), review, apply to a scratch database first, then run
-`python -m scripts.permission_audit` before and after. It has been exercised only on a local PostgreSQL that
-imitates Supabase's roles and default privileges (docs/20_M1_Validation.md); it has NOT touched Supabase.
+Adopted as the official 0008 (it was drafted under migrations/proposed/). All later migrations continue from 0008.
+Before applying anywhere real, run `python -m scripts.permission_audit` before and after. Validated only on local
+PostgreSQL that imitates Supabase's roles and default privileges (docs/20, docs/22); it has NOT touched Supabase.
 
 Why (found by the read-only audit of the live database, 2026-12-05):
 

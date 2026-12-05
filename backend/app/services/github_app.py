@@ -4,6 +4,8 @@ import time
 import jwt
 import httpx
 
+from app.services.github_identity import select_user_installations
+
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -99,10 +101,10 @@ async def create_installation_token(
 
         return response.json()
 
-async def get_user_installation_repositories(github_username: str):
+async def get_user_installation_repositories(github_user_id: int):
     """
     Fetch repositories accessible through PatchProof installations
-    belonging to the authenticated GitHub user.
+    belonging to the authenticated GitHub user (matched by immutable account id, see github_identity).
     """
 
     app_jwt = generate_app_jwt()
@@ -117,24 +119,26 @@ async def get_user_installation_repositories(github_username: str):
 
     async with httpx.AsyncClient(timeout=30.0) as client:
 
-        # Get installations of this GitHub App.
-        installations_response = await client.get(
-            f"{GITHUB_API}/app/installations",
-            headers=app_headers,
-            params={"per_page": 100}
-        )
+        # Get installations of this GitHub App, every page (the endpoint returns at most 100 per page).
+        installations = []
+        page = 1
+        while True:
+            installations_response = await client.get(
+                f"{GITHUB_API}/app/installations",
+                headers=app_headers,
+                params={"per_page": 100, "page": page}
+            )
 
-        installations_response.raise_for_status()
+            installations_response.raise_for_status()
 
-        installations = installations_response.json()
+            batch = installations_response.json()
+            installations.extend(batch)
+            if len(batch) < 100:
+                break
+            page += 1
 
-        # Filter installations by GitHub account.
-        user_installations = [
-            installation
-            for installation in installations
-            if installation.get("account", {}).get("login", "").lower()
-            == github_username.lower()
-        ]
+        # Keep this user's own, active installations (by account id and type, not by login).
+        user_installations = select_user_installations(installations, github_user_id)
 
         if not user_installations:
             return []

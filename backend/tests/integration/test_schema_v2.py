@@ -179,7 +179,7 @@ def test_deleted_file_is_hard_deleted(db, make_repo, write_tree):
     assert count(db, FunctionCall, repo_id=repo, called_name="apply_discount") == 1  # test file's call only
 
 
-def test_parse_failure_new_file_recorded_existing_file_untouched(db, make_repo, write_tree):
+def test_parse_failure_is_recorded_and_changed_file_loses_its_stale_facts(db, make_repo, write_tree):
     repo = make_repo()
     main = make_main(db, repo)
     root = write_tree(SAMPLE_TREE)
@@ -200,9 +200,10 @@ def test_parse_failure_new_file_recorded_existing_file_untouched(db, make_repo, 
 
     old = db.scalar(select(File).where(File.snapshot_id == main.snapshot_id,
                                        File.file_path == "pricing.py"))
-    assert old.parse_status == "PARSED"                 # previous good data kept
-    assert symbol_id(db, main.snapshot_id, "apply_discount") is not None
-    assert count(db, Symbol, repo_id=repo) == good_symbols
+    # The bytes changed and no longer parse: the previous facts must not stay presented as current (docs/22, A).
+    assert old.parse_status == "FAILED"
+    assert symbol_id(db, main.snapshot_id, "apply_discount") is None
+    assert count(db, Symbol, repo_id=repo) < good_symbols
 
 
 # ------------------------------------------------------------------ isolation & constraints

@@ -1,6 +1,5 @@
 
 import os
-import secrets
 import hmac
 
 import httpx
@@ -10,7 +9,9 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, JSONResponse
 from sqlalchemy.orm import Session
 
+from app import security_config
 from app.deps import SESSION_COOKIE, current_user, get_db
+from app.services.oauth_state import OAuthStateStore
 from app.services.session_store import create_session, delete_session, upsert_user
 from database.connection import SessionLocal
 from database.models.user import User
@@ -25,11 +26,14 @@ GITHUB_CALLBACK_URL = os.getenv(
     "GITHUB_CALLBACK_URL",
     "http://localhost:8000/api/auth/github/callback"
 )
-FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
+FRONTEND_URL = security_config.frontend_url()
 
-# OAuth "state" values for the login redirect (short-lived CSRF tokens).
-# Still in memory: with more than one worker process this needs a shared store.
-oauth_states = set()
+# OAuth "state" values for the login redirect: bounded, expiring, single-use (see services/oauth_state.py).
+oauth_states = OAuthStateStore()
+
+
+def _cookie_secure() -> bool:
+    return security_config.cookie_secure()
 
 
 def _start_session(github_user: dict) -> str:
@@ -55,8 +59,7 @@ async def github_login():
             detail="GITHUB_CLIENT_ID is not configured"
         )
 
-    state = secrets.token_urlsafe(32)
-    oauth_states.add(state)
+    state = oauth_states.issue()
 
     authorization_url = (
         "https://github.com/login/oauth/authorize"
@@ -71,7 +74,7 @@ async def github_login():
         key="oauth_state",
         value=state,
         httponly=True,
-        secure=os.getenv("COOKIE_SECURE", "false").lower() == "true",
+        secure=_cookie_secure(),
         samesite="lax",
         max_age=600
     )
@@ -100,18 +103,16 @@ async def github_callback(
 
     cookie_state = request.cookies.get("oauth_state")
 
+    # The cookie must match, and the state must be one we issued, unexpired and not yet used (consumed atomically).
     if (
         not cookie_state
-        or not hmac.compare_digest(cookie_state, state)
-        or state not in oauth_states
+        or not hmac.compare_digest(cookie_state.encode(), state.encode())
+        or not oauth_states.consume(state)
     ):
         raise HTTPException(
             status_code=400,
             detail="Invalid or expired OAuth state"
         )
-
-    # Prevent reusing the same state.
-    oauth_states.discard(state)
 
     if not GITHUB_CLIENT_SECRET:
         raise HTTPException(
@@ -186,7 +187,7 @@ async def github_callback(
         key="patchproof_session",
         value=session_id,
         httponly=True,
-        secure=os.getenv("COOKIE_SECURE", "false").lower() == "true",
+        secure=_cookie_secure(),
         samesite="lax",
         max_age=86400,
         path="/"

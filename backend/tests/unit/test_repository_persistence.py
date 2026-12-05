@@ -12,7 +12,7 @@ from app.services.row_mapper import FileContents
 
 class TestRepositoryPersistence(unittest.TestCase):
 
-    def test_existing_file_parse_error_does_not_modify_database(self):
+    def test_existing_file_with_changed_bytes_that_fails_discards_its_old_facts(self):
         db = MagicMock()
         repo_id = uuid.uuid4()
         file_id = uuid.uuid4()
@@ -36,8 +36,9 @@ class TestRepositoryPersistence(unittest.TestCase):
                 symbol_id_map={},
             )
 
+        # Changed bytes that no longer parse: the old facts must not stay presented as current (docs/22, section A).
         self.assertEqual(status, "failed:SyntaxError: invalid syntax")
-        db.execute.assert_not_called()
+        db.execute.assert_called()
 
     @patch("app.services.repository_persistence.map_contents")
     @patch("app.services.repository_persistence.map_file_row")
