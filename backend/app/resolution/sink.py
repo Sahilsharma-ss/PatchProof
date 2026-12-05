@@ -19,7 +19,7 @@ from typing import Iterable, Mapping
 from sqlalchemy import bindparam, delete, func, select, update
 from sqlalchemy.orm import Session
 
-from database.models import (EntityReference, FunctionCall, Import, ReferenceCandidate, Relationship,
+from database.models import (EntityReference, File, FunctionCall, Import, ReferenceCandidate, Relationship, Symbol,
                              UnresolvedReference)
 
 from .types import EdgeResult, HierarchyResult, LINKED, Resolution
@@ -106,8 +106,28 @@ def write_results(db: Session, repo_id: uuid.UUID, spec: KindSpec, known_ids: It
                 ReferenceCandidate.repo_id == repo_id, cand_key.in_(part))):
             cand_now.setdefault(c[0], []).append((c[1], c[2], c[3], c[4]))
 
+    # Candidates are stored in a STABLE order: by what they are (path, qualified name, type, line), never by their
+    # generated ids, which differ between two indexes of the same commit. (The resolvers' own order sorts by id.)
+    cand_files = {c.file_id for r in results.values() for c in r.candidates if c.file_id}
+    cand_syms = {c.symbol_id for r in results.values() for c in r.candidates if c.symbol_id}
+    file_key: dict = {}
+    sym_key: dict = {}
+    for part in _chunks(sorted(cand_files, key=str)):
+        file_key.update({fid: path for fid, path in db.execute(
+            select(File.file_id, File.file_path).where(File.repo_id == repo_id, File.file_id.in_(part)))})
+    for part in _chunks(sorted(cand_syms, key=str)):
+        sym_key.update({sid: (path, q, t, ln or 0) for sid, path, q, t, ln in db.execute(
+            select(Symbol.symbol_id, File.file_path, Symbol.qualified_name, Symbol.symbol_type, Symbol.start_line)
+            .join(File, (File.repo_id == Symbol.repo_id) & (File.file_id == Symbol.file_id))
+            .where(Symbol.repo_id == repo_id, Symbol.symbol_id.in_(part)))})
+
+    def _order(c):
+        if c.symbol_id:
+            return (0, *sym_key.get(c.symbol_id, ("", "", "", 0)), c.reason or "")
+        return (1, file_key.get(c.file_id, ""), "", "", 0, c.reason or "")
+
     def cand_rows(r: Resolution):
-        return [(i, c.file_id, c.symbol_id, c.reason) for i, c in enumerate(r.candidates)]
+        return [(i, c.file_id, c.symbol_id, c.reason) for i, c in enumerate(sorted(r.candidates, key=_order))]
 
     changed: list[uuid.UUID] = []
     for rid in ids:
