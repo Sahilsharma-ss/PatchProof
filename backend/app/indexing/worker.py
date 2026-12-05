@@ -1,0 +1,104 @@
+"""
+The background worker process (docs/23: API and worker are separate processes).
+
+    python -m app.indexing.worker            # polls the queue until interrupted
+
+`run_once` claims one job, keeps its lease alive from a heartbeat thread, runs the handler for its kind and records the
+outcome. Handlers publish through a transaction that calls `queue.verify_lease`, so a worker that loses its lease cannot
+publish even if it keeps running. A handler may raise `LeaseLost` to stop quietly.
+"""
+from __future__ import annotations
+
+import logging
+import os
+import signal
+import socket
+import threading
+import time
+import uuid
+from typing import Callable
+
+from app.indexing import queue
+from app.indexing.queue import Claim, LeaseLost
+
+logger = logging.getLogger("patchproof.worker")
+Handler = Callable[[Claim], None]
+
+
+def default_handlers() -> dict[str, Handler]:
+    from app.indexing import engine
+    return {"INCREMENTAL": engine.handle_incremental, "FULL": engine.handle_full,
+            "RECONCILE_REPO": engine.handle_reconcile}
+
+
+def _heartbeat_loop(claim: Claim, stop: threading.Event, session_factory) -> None:
+    interval = max(0.05, claim.lease_seconds / 3)
+    while not stop.wait(interval):
+        try:
+            with session_factory() as db:
+                if not queue.heartbeat(db, claim):
+                    claim.lost.set()
+                    return
+        except Exception:                                    # noqa: BLE001 - a DB blip must not kill the handler
+            logger.exception("heartbeat failed for job %s", claim.job_id)
+
+
+def run_once(worker_id: str, handlers: dict[str, Handler] | None = None, *, lease_seconds: float = queue.DEFAULT_LEASE_SECONDS,
+             session_factory=None, backoff_base: float = queue.BACKOFF_BASE_SECONDS) -> str | None:
+    """Process at most one job. Returns the job's resulting state or None when the queue had nothing runnable."""
+    if session_factory is None:
+        from database.connection import SessionLocal as session_factory
+    handlers = handlers if handlers is not None else default_handlers()
+    with session_factory() as db:
+        queue.reap_expired(db, backoff_base=backoff_base)
+        claim = queue.claim(db, worker_id, lease_seconds=lease_seconds)
+    if claim is None:
+        return None
+    claim.lost = threading.Event()
+    stop = threading.Event()
+    beat = threading.Thread(target=_heartbeat_loop, args=(claim, stop, session_factory), daemon=True)
+    beat.start()
+    try:
+        handler = handlers.get(claim.kind)
+        if handler is None:
+            raise RuntimeError(f"no handler for job kind {claim.kind}")
+        handler(claim)
+        outcome, error = "SUCCEEDED", None
+    except LeaseLost:
+        outcome, error = "LOST", None
+    except Exception as exc:                                  # noqa: BLE001 - recorded, retried with backoff
+        logger.exception("job %s (%s) failed", claim.job_id, claim.kind)
+        outcome, error = "RETRY", f"{type(exc).__name__}: {exc}"
+    finally:
+        stop.set()
+        beat.join(timeout=5)
+    with session_factory() as db:
+        if outcome == "SUCCEEDED":
+            queue.finish(db, claim, "SUCCEEDED")
+            return "SUCCEEDED"
+        if outcome == "RETRY":
+            return queue.retry_or_fail(db, claim, error, backoff_base=backoff_base)
+    return "LOST"
+
+
+def main() -> int:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    worker_id = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:6]}"
+    stopping = threading.Event()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, lambda *_: stopping.set())
+    poll = float(os.getenv("WORKER_POLL_SECONDS", "2"))
+    logger.info("worker %s started", worker_id)
+    while not stopping.is_set():
+        try:
+            if run_once(worker_id) is None:
+                stopping.wait(poll)
+        except Exception:                                      # noqa: BLE001
+            logger.exception("worker loop error")
+            stopping.wait(poll)
+    logger.info("worker %s stopped", worker_id)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

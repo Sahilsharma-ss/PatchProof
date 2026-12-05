@@ -17,7 +17,7 @@ def test_single_head_and_linear_history():
     script = _script()
     assert len(script.get_heads()) == 1
     revisions = list(script.walk_revisions())               # head first
-    assert [r.revision for r in reversed(revisions)][:8] == [f"000{i}" for i in range(1, 9)]
+    assert [r.revision for r in reversed(revisions)][:10] == [f"{i:04d}" for i in range(1, 11)]
     for r in revisions:
         assert not isinstance(r.down_revision, tuple), f"{r.revision} merges branches"
         assert not r.branch_labels
