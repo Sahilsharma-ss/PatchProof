@@ -50,6 +50,9 @@ class PersistStats:
     removed: list[tuple[str, str | None]] = field(default_factory=list)
     # Of `updated`: files rewritten only because their parser_version was older (content unchanged).
     reparsed_for_parser: int = 0
+    # Files that changed and could not be extracted this time: their previous facts described other bytes, so they were
+    # removed rather than left looking current (the file is stored as FAILED).
+    facts_discarded: list[str] = field(default_factory=list)
 
 
 def _bulk(db: Session, model: type, rows: list[dict[str, Any]]) -> None:
@@ -156,6 +159,43 @@ def _clear_file_children(db: Session, repo_id, file_id) -> None:
     ))
 
 
+def _persist_failure(db: Session, repo_id, root: Path, info: FileInfo, cur: tuple | None, snapshot_id,
+                     touched: list | None, discarded: list | None) -> str:
+    """
+    A file whose extraction failed (syntax the parser cannot recover from, a timeout, a lost worker).
+
+    * A file new to the snapshot is recorded as FAILED with no children, so the knowledge base knows it exists.
+    * A known file whose bytes are the ones the stored facts came from keeps them: the failure is about this attempt
+      (for example a timeout on a busy machine), not about the facts.
+    * A known file whose bytes changed no longer has facts that describe it. They are removed and the file is stored as
+      FAILED, with references from other files into it back to PENDING. Presenting them as current would be wrong, and
+      the next scan retries the extraction.
+    """
+    reason = "failed:" + info.parse_error
+    if cur is None:
+        frow = map_file_row(info, repo_id, uuid.uuid4(), None, snapshot_id=snapshot_id)
+        db.execute(insert(File), [frow])
+        return reason
+
+    file_id = cur[0]
+    stored_blob, stored_status = (cur[4], cur[5]) if len(cur) > 5 else (None, None)
+    size, blob_sha = _read_file_facts(root / info.relative_path)
+    same_bytes = blob_sha is not None and stored_blob == blob_sha
+    if same_bytes and stored_status in ("PARSED", "PARTIAL", "FAILED"):
+        return reason                                   # facts (or their absence) still describe these bytes
+
+    _clear_file_children(db, repo_id, file_id)
+    frow = map_file_row(info, repo_id, file_id, size, snapshot_id=snapshot_id, git_blob_sha=blob_sha)
+    values = {k: v for k, v in frow.items() if k not in ("file_id", "repo_id", "snapshot_id", "file_path")}
+    db.execute(update(File).where(File.repo_id == repo_id, File.file_id == file_id)
+               .values(**values, updated_at=func.now()))
+    if touched is not None:
+        touched.append((file_id, info.relative_path))   # the resolver must re-link what pointed into it
+    if discarded is not None and stored_status != "FAILED":
+        discarded.append(info.relative_path)
+    return reason
+
+
 def _persist_one(
     db: Session,
     repo_id,
@@ -167,6 +207,7 @@ def _persist_one(
     *,
     snapshot_id=None,
     touched: list | None = None,
+    discarded: list | None = None,
 ) -> str:
     """
     Persist one file. Returns added / updated / unchanged / "failed:<reason>".
@@ -174,14 +215,8 @@ def _persist_one(
     a file that was added or rewritten.
     """
 
-    # A file that failed parsing never modifies existing records. A brand-new
-    # file is still recorded (parse_status = FAILED, no children) so that the
-    # knowledge base knows it exists.
     if info.parse_error and not is_recovered(info):
-        if cur is None:
-            frow = map_file_row(info, repo_id, uuid.uuid4(), None, snapshot_id=snapshot_id)
-            db.execute(insert(File), [frow])
-        return "failed:" + info.parse_error
+        return _persist_failure(db, repo_id, root, info, cur, snapshot_id, touched, discarded)
 
     stored_version = cur[2] if cur is not None and len(cur) > 2 and isinstance(cur[2], int) else None
     if cur is not None and cur[1] == info.content_hash and not is_stale(stored_version, info.language):
@@ -297,12 +332,12 @@ def persist_parse_result(
     root = Path(workspace_root).resolve()
     stats = PersistStats()
 
-    # 1. Files already stored in this snapshot: path -> (file_id, content_hash, parser_version, module_name)
+    # 1. Files already stored in this snapshot: path -> (file_id, content_hash, parser_version, module_name, git_blob_sha, parse_status)
     existing = {
-        path: (fid, h, pv, mod)
-        for path, fid, h, pv, mod in db.execute(
+        path: (fid, h, pv, mod, blob, status)
+        for path, fid, h, pv, mod, blob, status in db.execute(
             select(File.file_path, File.file_id, File.content_hash, File.parser_version,
-                   File.module_name).where(
+                   File.module_name, File.git_blob_sha, File.parse_status).where(
                 File.repo_id == repo_id,
                 File.snapshot_id == snapshot_id,
             )
@@ -351,13 +386,14 @@ def persist_parse_result(
         # A copy, so a failed file cannot contaminate the shared mapping.
         working_map = symbol_id_map.copy()
         touched: list[tuple[uuid.UUID, str]] = []
+        discarded: list[str] = []
 
         try:
             with db.begin_nested():
                 status = _persist_one(
                     db, repo_id, root, info, existing.get(path),
                     persist_free_names, working_map,
-                    snapshot_id=snapshot_id, touched=touched,
+                    snapshot_id=snapshot_id, touched=touched, discarded=discarded,
                 )
         except Exception as exc:
             logger.exception("Persisting %s failed", path)
@@ -366,6 +402,8 @@ def persist_parse_result(
 
         if status.startswith("failed:"):
             stats.failed.append((path, status[7:]))
+            stats.changed += touched                  # its dependants must be re-resolved when its facts were removed
+            stats.facts_discarded += discarded
         else:
             symbol_id_map.update(working_map)
             setattr(stats, status, getattr(stats, status) + 1)
@@ -378,7 +416,7 @@ def persist_parse_result(
 
     # 4. Files that disappeared from the repository are removed (hard delete)
     if detect_deletions:
-        for path, (file_id, _hash, _pv, module_name) in existing.items():
+        for path, (file_id, _hash, _pv, module_name, _blob, _status) in existing.items():
             if path in seen:
                 continue
             try:

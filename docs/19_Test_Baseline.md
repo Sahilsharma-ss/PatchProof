@@ -9,7 +9,7 @@ cd backend
 pip install -r requirements.txt -c requirements.lock.txt      # exact versions; nothing was upgraded to pin them
 export DATABASE_URL_TEST="postgresql+psycopg://<local-role>@localhost:5432/patchproof_test"
 export DB_SSLMODE=disable                                     # local PostgreSQL has no TLS; not needed for Supabase
-DATABASE_URL="$DATABASE_URL_TEST" alembic upgrade head        # schema must be at 0007 (the local database already is)
+DATABASE_URL="$DATABASE_URL_TEST" alembic upgrade head        # schema must be at head (0008)
 scripts/full_suite.sh                                         # STRICT full run (~7 minutes), see below
 python -m pytest tests/unit -q                                # unit tests alone: no database, no flag needed
 

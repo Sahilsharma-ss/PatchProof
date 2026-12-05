@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Optional
 
 from app.services.parser.extractors.base_extractor import BaseExtractor
+from app.services.parser.isolation import ExtractionBudget, IsolatedExtractor
 from app.services.parser.file_discovery import IGNORED_DIRECTORIES, discover_files
 from app.services.parser.language_detector import LANGUAGE_EXTENSIONS
 from app.services.parser.models.parser_models import FileInfo
@@ -45,6 +46,8 @@ class ParseResult:
     unsupported: list[str] = field(default_factory=list)
     # language -> why its extractor is unavailable.
     unavailable_languages: dict[str, str] = field(default_factory=dict)
+    # Set when extraction ran in worker processes under a budget: files, timeouts, crashes, seconds, ...
+    extraction: dict[str, Any] = field(default_factory=dict)
 
     @property
     def failed(self) -> list[FileInfo]:
@@ -67,7 +70,12 @@ class ParserManager:
         repo_root: str | Path | None = None,
         detector: Optional[Callable[[Path], Optional[str]]] = None,
         extractor_options: Optional[dict[str, Any]] = None,
+        budget: Optional[ExtractionBudget] = None,
     ) -> None:
+        # With a budget, parse_repository extracts every file in a worker process that is killed when the file's time is
+        # spent (see isolation.py). Without one, extraction runs in this process, as before.
+        self.budget = budget
+        self._custom_extractors = False
         self.repo_root = Path(repo_root).resolve() if repo_root else None
         self.detector = detector
         self.extractor_options = dict(extractor_options or {})
@@ -83,6 +91,7 @@ class ParserManager:
         language = extractor.language
         if not language:
             raise ValueError("extractor.language must be set")
+        self._custom_extractors = True                 # a worker process cannot be given this instance
         self._instances[language] = extractor
         self._unavailable.pop(language, None)
         for ext in extensions or extractor.extensions:
@@ -167,8 +176,20 @@ class ParserManager:
         parseable, unsupported, reasons = self._plan(base, languages, ignore_dirs)
         result = ParseResult(repository_path=str(base), unsupported=unsupported,
                              unavailable_languages=reasons)
-        for path, language in parseable:
-            result.files.append(self._parse(path, language, base))
+        if self.budget is None:
+            for path, language in parseable:
+                result.files.append(self._parse(path, language, base))
+            return result
+        if self._custom_extractors or self.extractor_specs != EXTRACTOR_CLASSES:
+            raise ValueError("an extraction budget needs the default extractors: a worker process cannot be given "
+                             "extractors registered in this one")
+        with IsolatedExtractor(self.budget, base, self.extractor_options) as isolated:
+            result.files = isolated.extract_many(parseable)
+            result.extraction = dict(vars(isolated.stats), isolated=True, timeout_seconds=self.budget.timeout_seconds,
+                                     workers=self.budget.workers)
+        for info, (path, language) in zip(result.files, parseable):
+            if not info.language:
+                info.language = language
         return result
 
     # ---------------------------------------------------------- internals

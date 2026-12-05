@@ -721,7 +721,8 @@ def test_fixing_a_partial_file_upgrades_it_to_parsed(source_repo, make_ingest_re
     assert scans(repo_id)[-1].files_updated == 1
 
 
-def test_a_file_that_becomes_unparseable_after_being_partial_keeps_old_data(source_repo, make_ingest_repo, tmp_path):
+def test_a_file_that_becomes_unparseable_no_longer_presents_its_old_facts(source_repo, make_ingest_repo, tmp_path):
+    """Its old symbols described other bytes. Keeping them would show them as current (a stale-facts defect fixed in M1b)."""
     write(source_repo, {"legacy.py": PARTIAL_TREE["legacy.py"]})
     commit_all(source_repo, "partial")
     repo_id = make_ingest_repo(str(source_repo))
@@ -733,5 +734,129 @@ def test_a_file_that_becomes_unparseable_after_being_partial_keeps_old_data(sour
     commit_all(source_repo, "now hopeless")
     ingest.ingest_repository(repo_id, workspace=ws)
 
-    assert counts(repo_id) == before                                # never wipes existing symbols
-    assert scans(repo_id)[-1].files_failed == 1
+    row = file_rows(repo_id)["legacy.py"]
+    assert row.parse_status == "FAILED" and row.content_hash is None and row.parse_error
+    with SessionLocal() as s:
+        assert s.scalar(select(func.count()).select_from(Symbol).where(Symbol.file_id == row.file_id)) == 0
+    assert counts(repo_id)[1] < before[1]                          # the file's old symbols are gone
+    last = scans(repo_id)[-1]
+    assert last.files_failed == 1 and last.status == "COMPLETED_WITH_ERRORS"
+    assert "previous facts of 1 changed file" in last.error_message and "legacy.py" in last.error_message
+    assert main_snapshot(repo_id).status == "READY"
+
+
+# --------------------------------------------------- extraction budget (a hostile file must not stall a scan)
+
+HOSTILE = ">" + "x&" * 40_000 + ">\n"      # syntax error with a flat error tree: quadratic extraction, ~20 s unbudgeted
+
+
+@pytest.fixture()
+def budget_env(monkeypatch):
+    monkeypatch.setenv("PARSER_ISOLATION", "on")
+    monkeypatch.setenv("PARSER_FILE_TIMEOUT_SECONDS", "2")
+    monkeypatch.setenv("PARSER_WORKERS", "1")
+    monkeypatch.setenv("PARSER_MAX_WORKER_LOSSES", "25")
+
+
+def test_a_hostile_file_times_out_and_the_rest_of_the_repository_is_indexed(
+        source_repo, make_ingest_repo, tmp_path, budget_env):
+    import time
+    write(source_repo, {"good_before.py": "def before():\n    return 1\n", "z_good_after.py": "def after():\n    return 2\n"})
+    (source_repo / "hostile.jsx").write_text(HOSTILE)
+    commit_all(source_repo, "add files")
+    repo_id = make_ingest_repo(str(source_repo))
+    started = time.monotonic()
+    ingest.ingest_repository(repo_id, workspace=tmp_path / "ws" / "demo")
+    assert time.monotonic() - started < 25                            # unbudgeted this file alone takes about 20 s more
+
+    rows = file_rows(repo_id)
+    assert rows["hostile.jsx"].parse_status == "FAILED"
+    assert rows["hostile.jsx"].parse_error.startswith("ExtractionTimeout")
+    assert rows["good_before.py"].parse_status == rows["z_good_after.py"].parse_status == "PARSED"   # either side of it
+    scan = scans(repo_id)[-1]
+    assert scan.status == "COMPLETED_WITH_ERRORS" and scan.files_failed == 1
+    assert "exceeded the extraction time budget" in scan.error_message and "hostile.jsx" in scan.error_message
+    assert main_snapshot(repo_id).status == "READY"                   # the scan still publishes what it extracted
+
+
+def test_a_changed_file_that_now_times_out_does_not_leave_stale_facts_or_stale_links(
+        source_repo, make_ingest_repo, tmp_path, budget_env):
+    from database.models.function_call import FunctionCall
+    write(source_repo, {"lib.js": "export function helper() { return 1 }\n",
+                        "caller.js": "import { helper } from './lib.js';\nexport function run() { return helper() }\n"})
+    commit_all(source_repo, "js")
+    repo_id = make_ingest_repo(str(source_repo))
+    ws = tmp_path / "ws" / "demo"
+    ingest.ingest_repository(repo_id, workspace=ws)
+
+    def helper_call():
+        with SessionLocal() as s:
+            return s.execute(select(FunctionCall.resolution, FunctionCall.target_symbol_id)
+                             .where(FunctionCall.repo_id == repo_id, FunctionCall.called_name == "helper")).one()
+    assert helper_call().resolution == "EXACT" and helper_call().target_symbol_id is not None
+
+    (source_repo / "lib.js").write_text(HOSTILE)
+    commit_all(source_repo, "lib.js becomes hostile")
+    ingest.ingest_repository(repo_id, workspace=ws)
+
+    lib = file_rows(repo_id)["lib.js"]
+    assert lib.parse_status == "FAILED" and lib.parse_error.startswith("ExtractionTimeout")
+    with SessionLocal() as s:
+        assert s.scalar(select(func.count()).select_from(Symbol).where(Symbol.file_id == lib.file_id)) == 0
+    call = helper_call()
+    assert call.resolution != "EXACT" and call.target_symbol_id is None     # the link into the removed symbol is gone
+    last = scans(repo_id)[-1]
+    assert last.status == "COMPLETED_WITH_ERRORS" and "previous facts of 1 changed file" in last.error_message
+    assert file_rows(repo_id)["caller.js"].parse_status == "PARSED"
+
+
+def test_a_failure_on_unchanged_bytes_keeps_the_facts_that_still_describe_them(
+        source_repo, make_ingest_repo, tmp_path, monkeypatch):
+    """A timeout on a busy machine says nothing about the stored facts of a file that has not changed."""
+    from app.services import parse_stage
+    from app.services.parser.isolation import failure_info
+    from app.services.parser.parser_manager import ParserManager
+    repo_id = make_ingest_repo(str(source_repo))
+    ws = tmp_path / "ws" / "demo"
+    ingest.ingest_repository(repo_id, workspace=ws)
+    before = counts(repo_id)
+    victim = next(iter(sorted(file_rows(repo_id))))
+
+    real = ParserManager.parse_repository
+
+    def parse_with_a_timeout(self, *a, **k):
+        result = real(self, *a, **k)
+        result.files = [failure_info(Path(f.file_path), f.language, ws.resolve(),
+                                     "ExtractionTimeout: simulated") if f.relative_path == victim else f
+                        for f in result.files]
+        return result
+    monkeypatch.setattr(ParserManager, "parse_repository", parse_with_a_timeout)
+    ingest.ingest_repository(repo_id, workspace=ws)
+
+    assert counts(repo_id) == before                                   # nothing removed: the bytes are unchanged
+    assert file_rows(repo_id)[victim].parse_status == "PARSED"
+    last = scans(repo_id)[-1]
+    assert last.files_failed == 1 and last.status == "COMPLETED_WITH_ERRORS"
+    assert "exceeded the extraction time budget" in last.error_message
+    assert "previous facts" not in last.error_message
+
+
+def test_too_many_hostile_files_fail_the_scan_and_keep_the_previous_state(
+        source_repo, make_ingest_repo, tmp_path, budget_env, monkeypatch):
+    monkeypatch.setenv("PARSER_FILE_TIMEOUT_SECONDS", "1")
+    monkeypatch.setenv("PARSER_MAX_WORKER_LOSSES", "2")
+    repo_id = make_ingest_repo(str(source_repo))
+    ws = tmp_path / "ws" / "demo"
+    ingest.ingest_repository(repo_id, workspace=ws)
+    before = counts(repo_id)
+    assert main_snapshot(repo_id).status == "READY"
+
+    for name in ("h1.jsx", "h2.jsx", "h3.jsx"):
+        (source_repo / name).write_text(HOSTILE)
+    commit_all(source_repo, "hostile files")
+    ingest.ingest_repository(repo_id, workspace=ws)
+
+    last = scans(repo_id)[-1]
+    assert last.status == "FAILED" and "extraction budget" in last.error_message
+    assert counts(repo_id) == before                                   # rolled back: the previous state still stands
+    assert main_snapshot(repo_id).status == "READY"

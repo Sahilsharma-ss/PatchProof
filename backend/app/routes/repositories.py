@@ -20,7 +20,7 @@ router = APIRouter(
 async def get_repositories(user: User = Depends(current_user)):
     # Fetch repositories through the GitHub App installation.
     try:
-        repositories = await get_user_installation_repositories(user.github_username)
+        repositories = await get_user_installation_repositories(user.github_id)
 
     except Exception as error:
         print("Repository fetch error:", repr(error))
@@ -58,7 +58,7 @@ async def clone_repository(
     """
     # 1. The repository must be accessible through PatchProof for this user.
     try:
-        repositories = await get_user_installation_repositories(user.github_username)
+        repositories = await get_user_installation_repositories(user.github_id)
     except Exception:
         raise HTTPException(
             status_code=502,

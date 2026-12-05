@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app import security_config
 from app.routes.auth import router as auth_router
 from app.routes.repositories import router as repositories_router
 from app.routes.retrieval import install_error_handlers, router as retrieval_router
@@ -11,9 +12,11 @@ app = FastAPI(
     version="1.0.0"
 )
 
+security_config.validate()      # refuse to start with insecure cookies or a wildcard CORS origin
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=security_config.allowed_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

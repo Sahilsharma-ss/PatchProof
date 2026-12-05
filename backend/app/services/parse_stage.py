@@ -16,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.resolution.service import ChangeSet, coverage_counts, refresh_statistics, resolve_incremental
+from app.services.parser.isolation import CRASH_PREFIX, TIMEOUT_PREFIX, ExtractionBudget, resolve_budget
 from app.services.parser.parser_manager import ParseResult, ParserManager
 from app.services.repository_persistence import PersistStats, persist_parse_result
 from database.connection import SessionLocal
@@ -51,6 +52,16 @@ def _summary(stats: PersistStats, result: ParseResult, resolution_error: str | N
     parts = []
     if resolution_error:
         parts.append(f"reference resolution failed (references stay unresolved until the next scan): {resolution_error}")
+    timed_out = [p for p, r in stats.failed if r.startswith(TIMEOUT_PREFIX)]
+    lost = [p for p, r in stats.failed if r.startswith(CRASH_PREFIX)]
+    if timed_out:
+        parts.append(f"{len(timed_out)} file(s) exceeded the extraction time budget and were not extracted: "
+                     + ", ".join(timed_out[:20]))
+    if lost:
+        parts.append(f"{len(lost)} file(s) lost their extraction worker and were not extracted: " + ", ".join(lost[:20]))
+    if stats.facts_discarded:
+        parts.append(f"previous facts of {len(stats.facts_discarded)} changed file(s) were removed because the new version "
+                     "could not be extracted: " + ", ".join(stats.facts_discarded[:20]))
     if stats.failed:
         head = "; ".join(f"{p}: {r}" for p, r in stats.failed[:20])
         parts.append(f"{len(stats.failed)} file(s) failed. {head}")
@@ -84,7 +95,9 @@ def ensure_main_snapshot(db: Session, repo_id, commit_sha: str,
 
 
 def run_parse_stage(db: Session, *, repo_id, snapshot_id, workspace_path,
-                    commit_sha: str, branch_name: str | None = None) -> PersistStats:
+                    commit_sha: str, branch_name: str | None = None,
+                    budget: ExtractionBudget | None | str = "env") -> PersistStats:
+    """`budget`: the per-file extraction budget; "env" (default) reads PARSER_* from the environment, None disables it."""
     snapshot = db.scalar(select(Snapshot).where(
         Snapshot.repo_id == repo_id, Snapshot.snapshot_id == snapshot_id))
     if snapshot is None:
@@ -116,7 +129,10 @@ def run_parse_stage(db: Session, *, repo_id, snapshot_id, workspace_path,
     scan_id = scan.scan_id
 
     try:
-        result = ParserManager(repo_root=workspace_path).parse_repository()
+        result = ParserManager(repo_root=workspace_path,
+                               budget=resolve_budget() if budget == "env" else budget).parse_repository()
+        if result.extraction.get("timeouts") or result.extraction.get("crashes"):
+            logger.warning("Scan %s: extraction budget enforced: %s", scan_id, result.extraction)
         stats = persist_parse_result(db, repo_id, snapshot_id, result, Path(workspace_path))
         if stats.added + stats.deleted >= BULK_CHANGE_FILES or len(stats.changed) >= BULK_CHANGE_FILES * 5:
             refresh_statistics(db)          # a bulk change leaves the planner statistics stale (see refresh_statistics)
