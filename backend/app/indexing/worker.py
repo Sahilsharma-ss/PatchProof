@@ -18,8 +18,11 @@ import time
 import uuid
 from typing import Callable
 
+from sqlalchemy import update
+
 from app.indexing import queue
 from app.indexing.queue import Claim, LeaseLost
+from database.models import Repository
 
 logger = logging.getLogger("patchproof.worker")
 Handler = Callable[[Claim], None]
@@ -77,7 +80,11 @@ def run_once(worker_id: str, handlers: dict[str, Handler] | None = None, *, leas
             queue.finish(db, claim, "SUCCEEDED")
             return "SUCCEEDED"
         if outcome == "RETRY":
-            return queue.retry_or_fail(db, claim, error, backoff_base=backoff_base)
+            state = queue.retry_or_fail(db, claim, error, backoff_base=backoff_base)
+            if state == "FAILED":                             # retries exhausted: surface it, keep serving the last good MAIN
+                db.execute(update(Repository).where(Repository.repo_id == claim.repo_id).values(index_health="DEGRADED"))
+                db.commit()
+            return state
     return "LOST"
 
 

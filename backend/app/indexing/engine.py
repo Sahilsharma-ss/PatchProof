@@ -13,6 +13,8 @@ that by comparing every incremental result with a fresh full index (canonical du
 from __future__ import annotations
 
 import logging
+import os
+import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -33,6 +35,11 @@ from app.services.repository_persistence import PersistStats, delete_paths, pers
 from database.models import Repository, Scan, Snapshot
 
 logger = logging.getLogger("patchproof.indexing")
+
+# Fallback to a full rebuild (docs/23, section 11): when more than this share of the files changed, a shadow rebuild is
+# cheaper and safer than one very large transaction. Overridable for tests and tuning.
+REBUILD_SHARE = float(os.getenv("INDEX_REBUILD_SHARE", "0.5"))
+REBUILD_MIN_FILES = int(os.getenv("INDEX_REBUILD_MIN_FILES", "200"))
 
 
 class StaleBase(RuntimeError):
@@ -56,6 +63,7 @@ class IndexOutcome:
     parsed: int = 0
     failed: int = 0
     noop: bool = False
+    rebuilt: str | None = None                 # reason, when a full shadow rebuild replaced the incremental path
     seconds: dict = field(default_factory=dict)
     extraction: dict = field(default_factory=dict)
     persist: PersistStats | None = None
@@ -68,12 +76,33 @@ def _lock_snapshot(db: Session, snapshot_id, expected_generation: int) -> None:
         raise StaleBase(f"snapshot generation is {row[0] if row else None}, the plan was made at {expected_generation}")
 
 
+def rebuild_reason(plan: Plan, full: bool) -> str | None:
+    """Why this run must be a full shadow rebuild instead of an incremental apply (None: incremental)."""
+    if full:
+        return "requested"
+    if plan.baseline_untrusted:
+        return "stored tree digest no longer matches the database (changed outside the engine)"
+    total = max(len(plan.entries), 1)
+    changed = len(plan.added) + len(plan.modified) + len(plan.deleted)
+    if plan.db_digest is not None and plan.stored_digest is not None and changed >= REBUILD_MIN_FILES \
+            and changed / total > REBUILD_SHARE:
+        return f"{changed} of {total} files changed (more than {REBUILD_SHARE:.0%})"
+    return None
+
+
+def _set_health(session_factory, repo_id, state: str) -> None:
+    with session_factory() as db:
+        db.execute(update(Repository).where(Repository.repo_id == repo_id).values(index_health=state))
+        db.commit()
+
+
 def index_workspace(repo_id, *, workspace: Path, commit_sha: str, branch: str | None = None,
                     claim: queue.Claim | None = None, budget="env", session_factory=None,
                     full: bool = False) -> IndexOutcome:
     """
-    Bring MAIN to the tree in `workspace` (already at `commit_sha`). Parses only what changed.
-    `claim`: the job's lease; the publishing transaction fails if it was lost. `full=True` re-extracts everything.
+    Bring MAIN to the tree in `workspace` (already at `commit_sha`). Parses only what changed, or, when the plan says the
+    incremental path is not trustworthy or not worthwhile (see `rebuild_reason`), builds a shadow snapshot from scratch
+    and swaps it in atomically. `claim`: the job's lease; the publishing transaction fails if it was lost.
     """
     if session_factory is None:
         from database.connection import SessionLocal as session_factory
@@ -84,25 +113,82 @@ def index_workspace(repo_id, *, workspace: Path, commit_sha: str, branch: str | 
     with session_factory() as db:
         snap = ensure_main_snapshot(db, repo_id, commit_sha, branch)
         db.commit()
-        snapshot_id = snap.snapshot_id
+        main_id = snap.snapshot_id
         was_ready = snap.status == "READY"
-        plan = build_plan(db, repo_id, snapshot_id, manager, workspace)
-        if full:
-            plan.modified = sorted(set(plan.modified) | (set(plan.entries) - set(plan.added)))
-            plan.retry, plan.unchanged = [], 0
-        out.seconds["plan"] = time.perf_counter() - t0
+        plan = build_plan(db, repo_id, main_id, manager, workspace)
         from_commit = snap.commit_sha if was_ready else None
         commit_differs = snap.commit_sha != commit_sha
+        reason = rebuild_reason(plan, full) if was_ready else None
+        out.seconds["plan"] = time.perf_counter() - t0
 
-        scan = Scan(repo_id=repo_id, snapshot_id=snapshot_id, scan_type="INCREMENTAL" if plan.entries and was_ready else "FULL",
-                    status="RUNNING", from_commit_sha=from_commit, to_commit_sha=commit_sha)
-        db.add(scan)
-        try:
+    if reason is not None:
+        out.rebuilt = reason
+        logger.warning("repository %s: full shadow rebuild (%s)", repo_id, reason)
+        return _rebuild(repo_id, out, main_id=main_id, base_generation=plan.base_generation, workspace=workspace,
+                        commit_sha=commit_sha, branch=branch, claim=claim, manager=manager, session_factory=session_factory,
+                        from_commit=from_commit, t0=t0)
+    return _run(repo_id, out, snapshot_id=main_id, plan=plan, workspace=workspace, commit_sha=commit_sha, branch=branch,
+                claim=claim, manager=manager, session_factory=session_factory, was_ready=was_ready,
+                from_commit=from_commit, commit_differs=commit_differs, publish=None, t0=t0)
+
+
+def _rebuild(repo_id, out: IndexOutcome, *, main_id, base_generation: int, workspace: Path, commit_sha: str,
+             branch: str | None, claim, manager, session_factory, from_commit, t0) -> IndexOutcome:
+    """Build a REBUILD snapshot from the tree, verify it, then swap it in for MAIN in one transaction."""
+    with session_factory() as db:
+        previous_health = db.scalar(select(Repository.index_health).where(Repository.repo_id == repo_id)) or "OK"
+    _set_health(session_factory, repo_id, "REBUILDING")
+    with session_factory() as db:
+        stale = db.scalars(select(Snapshot.snapshot_id).where(Snapshot.repo_id == repo_id, Snapshot.kind == "REBUILD")).all()
+        for sid in stale:                                   # a crashed earlier rebuild
+            db.execute(text("DELETE FROM snapshots WHERE snapshot_id = :s"), {"s": sid})
+        shadow = Snapshot(repo_id=repo_id, kind="REBUILD", commit_sha=commit_sha, branch_name=branch, status="BUILDING")
+        db.add(shadow)
+        db.commit()
+        shadow_id = shadow.snapshot_id
+        plan = build_plan(db, repo_id, shadow_id, manager, workspace)
+
+    def swap(db: Session) -> None:
+        _lock_snapshot(db, main_id, base_generation)
+        if claim is not None and not queue.verify_lease(db, claim):
+            raise queue.LeaseLost("job lease lost before publication")
+        db.execute(update(Snapshot).where(Snapshot.snapshot_id == main_id).values(kind="RETIRED", status="DISCARDED"))
+        db.execute(update(Snapshot).where(Snapshot.snapshot_id == shadow_id).values(
+            kind="MAIN", status="READY", commit_sha=commit_sha, ready_at=func.now(), index_generation=base_generation + 1,
+            tree_digest=plan.digest, **({"branch_name": branch} if branch else {})))
+        out.generation = base_generation + 1
+
+    try:
+        out = _run(repo_id, out, snapshot_id=shadow_id, plan=plan, workspace=workspace, commit_sha=commit_sha, branch=branch,
+                   claim=None, manager=manager, session_factory=session_factory, was_ready=False, from_commit=from_commit,
+                   commit_differs=True, publish=swap, t0=t0)
+    except Exception:
+        with session_factory() as db:                       # MAIN is untouched; drop the half-built shadow
+            db.execute(text("DELETE FROM snapshots WHERE snapshot_id = :s AND kind = 'REBUILD'"), {"s": shadow_id})
             db.commit()
-        except IntegrityError as exc:
-            db.rollback()
-            raise ScanAlreadyRunning(f"snapshot {snapshot_id} is already being scanned") from exc
-        out.scan_id = scan_id = scan.scan_id
+        lost_race = sys.exc_info()[0] in (StaleBase, queue.LeaseLost)   # not a fault of the data: keep the old state
+        _set_health(session_factory, repo_id, previous_health if lost_race else "DEGRADED")
+        raise
+    with session_factory() as db:                           # the old MAIN is no longer reachable: reclaim its rows
+        db.execute(text("DELETE FROM snapshots WHERE snapshot_id = :s AND kind = 'RETIRED'"), {"s": main_id})
+        db.commit()
+    return out
+
+
+def _run(repo_id, out: IndexOutcome, *, snapshot_id, plan: Plan, workspace: Path, commit_sha: str, branch, claim, manager,
+         session_factory, was_ready: bool, from_commit, commit_differs: bool, publish, t0) -> IndexOutcome:
+    if True:
+        with session_factory() as db:
+            scan = Scan(repo_id=repo_id, snapshot_id=snapshot_id,
+                        scan_type="INCREMENTAL" if plan.entries and was_ready else "FULL",
+                        status="RUNNING", from_commit_sha=from_commit, to_commit_sha=commit_sha)
+            db.add(scan)
+            try:
+                db.commit()
+            except IntegrityError as exc:
+                db.rollback()
+                raise ScanAlreadyRunning(f"snapshot {snapshot_id} is already being scanned") from exc
+            out.scan_id = scan_id = scan.scan_id
 
     try:
         t1 = time.perf_counter()
@@ -116,7 +202,7 @@ def index_workspace(repo_id, *, workspace: Path, commit_sha: str, branch: str | 
             try:
                 t2 = time.perf_counter()
                 stats = _apply(db, repo_id, snapshot_id, plan, result, claim, scan_id, commit_sha, branch, workspace,
-                               commit_differs, out)
+                               commit_differs, out, publish)
                 out.seconds["apply"] = time.perf_counter() - t2
                 out.persist = stats
                 db.commit()
@@ -127,19 +213,21 @@ def index_workspace(repo_id, *, workspace: Path, commit_sha: str, branch: str | 
         with session_factory() as db:
             db.execute(update(Scan).where(Scan.scan_id == scan_id).values(
                 status="FAILED", completed_at=func.clock_timestamp(), error_message=f"{type(exc).__name__}: {exc}"[:4000]))
-            if not was_ready:
+            if not was_ready and publish is None:
                 db.execute(update(Snapshot).where(Snapshot.snapshot_id == snapshot_id).values(status="FAILED"))
             db.commit()
         raise
+    _set_health(session_factory, repo_id, "OK")
     out.seconds["total"] = time.perf_counter() - t0
     return out
 
 
 def _apply(db: Session, repo_id, snapshot_id, plan: Plan, result, claim, scan_id, commit_sha, branch, workspace: Path,
-           commit_differs: bool, out: IndexOutcome) -> PersistStats:
-    _lock_snapshot(db, snapshot_id, plan.base_generation)
-    if claim is not None and not queue.verify_lease(db, claim):
-        raise queue.LeaseLost("job lease lost before publication")
+           commit_differs: bool, out: IndexOutcome, publish=None) -> PersistStats:
+    if publish is None:
+        _lock_snapshot(db, snapshot_id, plan.base_generation)
+        if claim is not None and not queue.verify_lease(db, claim):
+            raise queue.LeaseLost("job lease lost before publication")
 
     stats = PersistStats()
     tp = time.perf_counter()
@@ -191,15 +279,18 @@ def _apply(db: Session, repo_id, snapshot_id, plan: Plan, result, claim, scan_id
         calls_resolved=calls.get("EXACT", 0) + calls.get("INFERRED", 0),
         calls_unresolved=calls.get("UNRESOLVED", 0) + calls.get("AMBIGUOUS", 0) + calls.get("PENDING", 0),
         resolution_stats=resolution_json, error_message=_summary(stats, summary_result, resolution_error)))
-    published = db.execute(update(Snapshot).where(Snapshot.snapshot_id == snapshot_id,
-                                                  Snapshot.index_generation == plan.base_generation).values(
-        status="READY", commit_sha=commit_sha, ready_at=func.now(), index_generation=Snapshot.index_generation + 1,
-        tree_digest=plan.digest, **({"branch_name": branch} if branch else {}))).rowcount
-    if published != 1:
-        raise StaleBase("snapshot changed during the apply")
+    if publish is not None:
+        publish(db)                              # shadow rebuild: swap it in for MAIN (fenced, compare-and-swap)
+    else:
+        published = db.execute(update(Snapshot).where(Snapshot.snapshot_id == snapshot_id,
+                                                      Snapshot.index_generation == plan.base_generation).values(
+            status="READY", commit_sha=commit_sha, ready_at=func.now(), index_generation=Snapshot.index_generation + 1,
+            tree_digest=plan.digest, **({"branch_name": branch} if branch else {}))).rowcount
+        if published != 1:
+            raise StaleBase("snapshot changed during the apply")
+        out.generation = plan.base_generation + 1
     db.execute(update(Repository).where(Repository.repo_id == repo_id).values(last_synced_at=func.now(),
                                                                               last_fetched_at=func.now()))
-    out.generation = plan.base_generation + 1
     out.noop = plan.is_empty and not commit_differs
     return stats
 
@@ -232,9 +323,20 @@ def _sync(claim: queue.Claim, session_factory=None):
     return dest, sha, head_branch or branch
 
 
+def _hand_off_to_full(claim: queue.Claim, reason: str) -> None:
+    from database.connection import SessionLocal
+    with SessionLocal() as db:
+        queue.enqueue(db, claim.repo_id, "FULL", payload={"reason": reason[:300]}, priority=50)
+        db.commit()
+
+
 def handle_incremental(claim: queue.Claim) -> None:
     dest, sha, branch = _sync(claim)
-    index_workspace(claim.repo_id, workspace=dest, commit_sha=sha, branch=branch, claim=claim)
+    try:
+        index_workspace(claim.repo_id, workspace=dest, commit_sha=sha, branch=branch, claim=claim)
+    except TreeMismatch as exc:
+        logger.error("repository %s: %s; scheduling a full rebuild", claim.repo_id, exc)
+        _hand_off_to_full(claim, str(exc))             # nothing was published; the full job rebuilds from the tree
 
 
 def handle_full(claim: queue.Claim) -> None:
@@ -243,4 +345,18 @@ def handle_full(claim: queue.Claim) -> None:
 
 
 def handle_reconcile(claim: queue.Claim) -> None:
-    handle_incremental(claim)
+    """Compare the tree with the database without parsing; schedule the repair the drift calls for."""
+    from database.connection import SessionLocal
+    dest, sha, branch = _sync(claim)
+    manager = ParserManager(repo_root=dest)
+    with SessionLocal() as db:
+        snap = db.scalar(select(Snapshot).where(Snapshot.repo_id == claim.repo_id, Snapshot.kind == "MAIN"))
+        if snap is None:
+            queue.enqueue(db, claim.repo_id, "INCREMENTAL")
+        else:
+            plan = build_plan(db, claim.repo_id, snap.snapshot_id, manager, dest)
+            if plan.baseline_untrusted:
+                queue.enqueue(db, claim.repo_id, "FULL", payload={"reason": "reconcile: tree digest mismatch"}, priority=50)
+            elif not plan.is_empty or snap.commit_sha != sha:
+                queue.enqueue(db, claim.repo_id, "INCREMENTAL")
+        db.commit()
