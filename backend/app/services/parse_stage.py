@@ -140,7 +140,9 @@ def run_parse_stage(db: Session, *, repo_id, snapshot_id, workspace_path,
         status = ("COMPLETED_WITH_ERRORS" if (stats.failed or stats.partial or resolution_error) else "COMPLETED")
 
         db.execute(update(Scan).where(Scan.scan_id == scan_id).values(
-            status=status, completed_at=func.now(),
+            # clock_timestamp(), not now(): now() is the START of this transaction, which begins after the (slow)
+            # parse, so the stored duration used to read ~0.01 s for scans that took 20+ s.
+            status=status, completed_at=func.clock_timestamp(),
             files_added=stats.added, files_updated=stats.updated,
             files_unchanged=stats.unchanged, files_deleted=stats.deleted,
             files_failed=len(stats.failed),
@@ -163,7 +165,7 @@ def run_parse_stage(db: Session, *, repo_id, snapshot_id, workspace_path,
     except Exception as exc:
         db.rollback()   # snapshot returns to its previous, consistent state
         db.execute(update(Scan).where(Scan.scan_id == scan_id).values(
-            status="FAILED", completed_at=func.now(),
+            status="FAILED", completed_at=func.clock_timestamp(),
             error_message=f"{type(exc).__name__}: {exc}"[:4000]))
         if not was_ready:
             db.execute(update(Snapshot).where(Snapshot.snapshot_id == snapshot_id)

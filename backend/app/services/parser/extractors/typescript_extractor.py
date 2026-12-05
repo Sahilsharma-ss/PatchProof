@@ -33,6 +33,7 @@ TypeScript has on top of JavaScript:
 from __future__ import annotations
 
 import posixpath
+import re
 from pathlib import Path
 from typing import Optional
 
@@ -72,6 +73,57 @@ class TypeScriptExtractor(JavaScriptExtractor):
             raw = _tsts.language_tsx() if key == "tsx" else _tsts.language_typescript()
             cache[key] = Language(raw)
         return cache[key]
+
+    # Variance annotations (TypeScript 4.7): `interface Box<out T>`, `<in T>`, `<in out T>`. tree-sitter-typescript
+    # 0.23.2 does not know them and reports a syntax error, which loses exact resolution in the whole file.
+    # The candidate pattern is simple and linear. Whether a candidate really follows `<` or `,` (comments and
+    # whitespace may sit in between: `<\n  /** @ts-ignore */\n  out T`) is decided by a bounded backward scan,
+    # not by a regex with nested quantifiers (those backtrack catastrophically on hostile input).
+    _VARIANCE = re.compile(rb"(?<![\w$])(in\s+out|out\s+in|in|out)(?=\s+[A-Za-z_$])")
+
+    @staticmethod
+    def _follows_type_param_separator(src: bytes, pos: int) -> bool:
+        i = pos
+        for _ in range(64):                                     # at most 64 whitespace/comment hops
+            while i > 0 and src[i - 1:i] in b" \t\r\n":
+                i -= 1
+            if i == 0:
+                return False
+            if src[i - 2:i] == b"*/":                           # block comment: jump to its start
+                start = src.rfind(b"/*", max(0, i - 2000), i - 2)
+                if start < 0:
+                    return False
+                i = start
+                continue
+            window = max(0, i - 2000)                           # every scan is bounded: no quadratic behaviour
+            line_start = src.rfind(b"\n", window, i) + 1 if src.rfind(b"\n", window, i) >= 0 else window
+            comment = src.find(b"//", line_start, i)            # line comment ending right before here
+            if comment >= 0:
+                i = comment
+                continue
+            return src[i - 1:i] in (b"<", b",")
+        return False
+
+    def _blank_variance(self, src: bytes) -> bytes:
+        out = bytearray(src)
+        for m in self._VARIANCE.finditer(src):
+            if self._follows_type_param_separator(src, m.start()):
+                out[m.start():m.end()] = b" " * (m.end() - m.start())
+        return bytes(out)
+
+    def _masked_variants(self, src: bytes, path: Path) -> list[bytes]:
+        out: list[bytes] = []
+        variance = self._blank_variance(src)
+        if variance != src:
+            out.append(variance)
+        if path.suffix.lower() == ".tsx":                       # JSX text only exists in .tsx
+            amp = self._blank_jsx_ampersands(src)
+            if amp != src:
+                out.append(amp)
+            both = self._blank_jsx_ampersands(variance)
+            if both != src and both not in out:
+                out.append(both)
+        return out
 
     def _module_name(self, rel_path: str) -> Optional[str]:
         stem = posixpath.splitext(rel_path)[0]

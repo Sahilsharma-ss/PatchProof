@@ -165,12 +165,20 @@ class TestAuditFindings(unittest.TestCase):
 
 
 class TestRecovery(unittest.TestCase):
-    def test_grammar_rejected_jsx_text_still_yields_symbols(self):           # InfoForm.jsx case
+    def test_bare_ampersand_in_jsx_text_now_parses_cleanly(self):             # InfoForm.jsx case (fixed in M1)
+        # tree-sitter-javascript 0.25.0 rejects a bare `&` in JSX text; the extractor re-parses a same-length masked copy.
         info = parse_fixture("js", "broken.jsx")
-        self.assertIsNotNone(info.parse_error)
+        self.assertIsNone(info.parse_error)
         names = [s.name for s in info.symbols]
         self.assertEqual(names, ["Ok", "Label", "AfterBroken"])
         self.assertEqual(call_names(by_name(info)["AfterBroken"]), ["helper"])
+
+    def test_a_genuine_syntax_error_still_yields_the_surrounding_symbols(self):
+        src = "export function Ok() { return 1; }\nexport function Bad() { return ( ; }\nexport function After() { return helper(); }\n"
+        info = parse_source("js", src, "genuine.js")
+        self.assertIsNotNone(info.parse_error)
+        self.assertIn("Ok", [s.name for s in info.symbols])
+        self.assertIn("After", [s.name for s in info.symbols])
 
     def test_bom_and_crlf_keep_correct_line_numbers(self):
         info = parse_fixture("js", "bom_crlf.mjs")

@@ -94,6 +94,13 @@ _COND_TYPES = {"if_statement", "try_statement", "ternary_expression", "switch_ca
 _JSX_TYPES = {"jsx_element", "jsx_self_closing_element", "jsx_fragment"}
 _WS = re.compile(r"\s+")
 _MAIN_GUARD = re.compile(r"require\.main\s*===?\s*module")
+
+# Syntax that is valid but that the pinned tree-sitter grammars reject (see docs/20_M1_Validation.md).
+# A file that fails to parse is retried on a SAME-LENGTH copy with the offending bytes blanked, so every byte
+# offset (and therefore every line, column and source slice) is unchanged; text is always read from the original.
+# JSX text: a bare `&` or `&&` (`<Label>Distance & Travel</Label>`) is legal JSX but the grammar expects an entity.
+_JSX_TEXT_RUN = re.compile(rb">([^<>{}]*&[^<>{}]*)<")
+_BARE_AMP = re.compile(rb"&(?!#?[A-Za-z0-9]+;)")
 _LINE_SPLIT = re.compile(r"\r\n|\r|\n")
 _HOOK = re.compile(r"^use[A-Z0-9]")
 _REACT_BASE = re.compile(r"(?:^|\.)(?:Pure)?Component$")
@@ -213,6 +220,16 @@ class JavaScriptExtractor(BaseExtractor):
     def _language_for(self, path: Path) -> Language:
         return self._lang
 
+    @staticmethod
+    def _blank_jsx_ampersands(src: bytes) -> bytes:
+        """Same length: every `&` that is not an entity, inside `>text<` runs, becomes a space."""
+        return _JSX_TEXT_RUN.sub(lambda m: b">" + _BARE_AMP.sub(b" ", m.group(1)) + b"<", src)
+
+    def _masked_variants(self, src: bytes, path: Path) -> list[bytes]:
+        """Candidate same-length copies of `src` to re-parse when the original has syntax errors."""
+        masked = self._blank_jsx_ampersands(src)
+        return [masked] if masked != src else []
+
     # ==================================================================
     # ENTRY POINT
     # ==================================================================
@@ -237,6 +254,13 @@ class JavaScriptExtractor(BaseExtractor):
             return info
 
         root = tree.root_node
+        if root.has_error:
+            # Retry on same-length masked copies; keep the first one that parses cleanly (the original otherwise).
+            for masked in self._masked_variants(ctx.src, path):
+                retry = parser.parse(masked)
+                if not retry.root_node.has_error:
+                    tree, root = retry, retry.root_node
+                    break
         if root.has_error:
             bad = self._first_error(root)
             info.parse_error = (
