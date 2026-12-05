@@ -56,9 +56,29 @@ def _canon(obj) -> str:
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), default=str)
 
 
-def dump_snapshot(db: Session, repo_id, snapshot_id) -> dict[str, list[str]]:
+def _layered_queries() -> dict[str, str]:
+    """The same queries with the file scope replaced by effective_files(:s): a PR's own files plus MAIN's unreplaced ones."""
+    scope = "SELECT file_id FROM effective_files(:s)"
+    return {t: q.replace(_SCOPE_FILES, scope) for t, q in _QUERIES.items()} | {
+        "files": "SELECT to_jsonb(t) FROM effective_files(:s) t"}
+
+
+def dump_snapshot(db: Session, repo_id, snapshot_id, *, layered: bool = False) -> dict[str, list[str]]:
+    """
+    `layered=True` dumps a PR layer as its readers see it: the effective files, their stored rows, with the PR's overrides
+    applied (app/indexing/overlay_view.py). Per-layer bookkeeping (`change_type`, `old_path`) is normalised, since a file the
+    PR replaced is a MODIFIED row there and a BASE row in a fresh index of the same tree.
+    """
     p = {"r": repo_id, "s": snapshot_id}
-    raw = {t: [row[0] for row in db.execute(text(q), p)] for t, q in _QUERIES.items()}
+    raw = {t: [row[0] for row in db.execute(text(q), p)] for t, q in (_layered_queries() if layered else _QUERIES).items()}
+    if layered:
+        from app.indexing.overlay_view import apply_overrides
+        res = [dict(r._mapping) for r in db.execute(text("SELECT * FROM pr_resolution_overrides WHERE pr_snapshot_id = :s"), p)]
+        edg = [dict(r._mapping) for r in db.execute(text("SELECT * FROM pr_edge_overrides WHERE pr_snapshot_id = :s"), p)]
+        raw = apply_overrides(raw, [{**r, "ref_id": str(r["ref_id"])} for r in res],
+                              [{**r, "source_symbol_id": str(r["source_symbol_id"])} for r in edg], repo_id=repo_id)
+        for r in raw["files"]:
+            r["change_type"], r["old_path"] = "BASE", None
 
     files = {r["file_id"]: r["file_path"] for r in raw["files"]}
     symbols = {r["symbol_id"]: _canon([files.get(r["file_id"]), r["parser_symbol_id"], r["qualified_name"],

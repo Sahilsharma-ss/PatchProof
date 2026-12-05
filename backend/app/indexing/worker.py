@@ -31,7 +31,7 @@ Handler = Callable[[Claim], None]
 def default_handlers() -> dict[str, Handler]:
     from app.indexing import engine
     return {"INCREMENTAL": engine.handle_incremental, "FULL": engine.handle_full,
-            "RECONCILE_REPO": engine.handle_reconcile}
+            "RECONCILE_REPO": engine.handle_reconcile, "PR_OVERLAY": engine.handle_pr_overlay}
 
 
 def _heartbeat_loop(claim: Claim, stop: threading.Event, session_factory) -> None:

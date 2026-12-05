@@ -74,7 +74,7 @@ def _check_shape(r: Resolution, spec: KindSpec) -> None:
 
 
 def write_results(db: Session, repo_id: uuid.UUID, spec: KindSpec, known_ids: Iterable[uuid.UUID],
-                  results: Mapping[uuid.UUID, Resolution], *, version: int) -> WriteStats:
+                  results: Mapping[uuid.UUID, Resolution], *, version: int, overlay=None) -> WriteStats:
     model, id_col = spec.model, spec.id_column
     known = set(known_ids)
     stray = set(results) - known
@@ -138,6 +138,19 @@ def write_results(db: Session, repo_id: uuid.UUID, spec: KindSpec, known_ids: It
             stats.unchanged += 1
         else:
             changed.append(rid)
+    if overlay is not None:
+        # A PR job: results for MAIN rows are never written, they become overrides (see overlay_ctx.py).
+        diverted = [rid for rid in changed if not overlay.owns_row(spec.kind, rid)]
+        for rid in diverted:
+            r = results[rid]
+            overlay.resolution_overrides[(spec.kind, rid)] = dict(
+                resolution=r.status, target_file_id=r.target_file_id if spec.links_to_files else None,
+                target_symbol_id=r.target_symbol_id, resolution_method=r.method, reason_code=r.reason,
+                candidate_count=r.candidate_count, evidence=r.evidence, resolver_version=version,
+                candidates=[dict(rank=rank, file_id=str(fid) if fid else None, symbol_id=str(sid) if sid else None,
+                                 reason=reason) for rank, fid, sid, reason in cand_rows(r)])
+        gone = set(diverted)
+        changed = [rid for rid in changed if rid not in gone]
     stats.changed = len(changed)
     stats.changed_ids = list(changed)
 
@@ -171,16 +184,46 @@ def write_results(db: Session, repo_id: uuid.UUID, spec: KindSpec, known_ids: It
     return stats
 
 
-def write_import_results(db, repo_id, known_ids, results, *, version: int) -> WriteStats:
-    return write_results(db, repo_id, IMPORTS, known_ids, results, version=version)
+def write_import_results(db, repo_id, known_ids, results, *, version: int, overlay=None) -> WriteStats:
+    return write_results(db, repo_id, IMPORTS, known_ids, results, version=version, overlay=overlay)
 
 
-def write_call_results(db, repo_id, known_ids, results, *, version: int) -> WriteStats:
-    return write_results(db, repo_id, CALLS, known_ids, results, version=version)
+def write_call_results(db, repo_id, known_ids, results, *, version: int, overlay=None) -> WriteStats:
+    return write_results(db, repo_id, CALLS, known_ids, results, version=version, overlay=overlay)
 
 
-def write_reference_results(db, repo_id, known_ids, results, *, version: int) -> WriteStats:
-    return write_results(db, repo_id, REFERENCES, known_ids, results, version=version)
+def write_reference_results(db, repo_id, known_ids, results, *, version: int, overlay=None) -> WriteStats:
+    return write_results(db, repo_id, REFERENCES, known_ids, results, version=version, overlay=overlay)
+
+
+def _divert_main_edges(overlay, types: tuple, desired: dict, current: dict, version: int, bases_now=None, bases_want=None):
+    """
+    A PR job: edges whose source is a MAIN symbol are not written. For each such symbol whose stored edges (of `types`) or
+    unresolved bases differ from the desired ones, the COMPLETE desired set becomes an override. Returns (desired, current)
+    reduced to the overlay's own symbols, which are written in place as usual.
+    """
+    tkey = ",".join(sorted(types))
+    main_sources = {k[0] for k in {*desired, *current} if not overlay.owns_symbol(k[0])}
+    if bases_now is not None:
+        main_sources |= {c for c in {*bases_now, *bases_want} if not overlay.owns_symbol(c)}
+    for src in main_sources:
+        want = {k: v for k, v in desired.items() if k[0] == src}
+        have = {k: v for k, v in current.items() if k[0] == src}
+        same = set(want) == set(have) and all(
+            have[k][1:] == (w["resolution"], w["resolution_method"], _canon(w["evidence"]), w["line_number"], version)
+            for k, w in want.items())
+        if bases_now is not None:
+            same = same and sorted(bases_now.get(src, []), key=str) == sorted(bases_want.get(src, []), key=str)
+        if same:
+            continue
+        overlay.edge_overrides[(src, tkey)] = dict(
+            edges=[dict(target_symbol_id=str(k[1]), relationship_type=k[2], resolution=w["resolution"],
+                        resolution_method=w["resolution_method"], evidence=w["evidence"], line_number=w["line_number"],
+                        resolver_version=version) for k, w in sorted(want.items(), key=lambda kv: str(kv[0]))],
+            unresolved_bases=[dict(reference_name=n, reference_type=t, line_number=ln, resolution_status=st)
+                              for n, t, ln, st in sorted(bases_want.get(src, []), key=str)] if bases_now is not None else [])
+    own = lambda d: {k: v for k, v in d.items() if overlay.owns_symbol(k[0])}      # noqa: E731
+    return own(desired), own(current)
 
 
 # ---------------------------------------------------------------------------- derived edges (STYLES, ...)
@@ -194,7 +237,8 @@ class EdgeWriteStats:
 
 
 def write_edges(db: Session, repo_id: uuid.UUID, known_symbol_ids: Iterable[uuid.UUID], result: EdgeResult, *,
-                edge_types: Iterable[str], version: int, owned_symbol_ids: Iterable[uuid.UUID] | None = None) -> EdgeWriteStats:
+                edge_types: Iterable[str], version: int, owned_symbol_ids: Iterable[uuid.UUID] | None = None,
+                overlay=None) -> EdgeWriteStats:
     """
     Make the stored edges of `edge_types` whose SOURCE is one of `owned_symbol_ids` equal to `result` (same scoping rules as
     `write_hierarchy`: sources outside the owned set are never read, changed or deleted; targets must be in the layer).
@@ -222,6 +266,8 @@ def write_edges(db: Session, repo_id: uuid.UUID, known_symbol_ids: Iterable[uuid
             current[(row.source_symbol_id, row.target_symbol_id, row.relationship_type)] = (
                 row.relationship_id, row.resolution, row.resolution_method, _canon(row.evidence), row.line_number,
                 row.resolver_version)
+    if overlay is not None:
+        desired, current = _divert_main_edges(overlay, types, desired, current, version)
     to_delete = [v[0] for k, v in current.items() if k not in desired]
     inserts, updates = [], []
     for key, want in desired.items():
@@ -264,7 +310,7 @@ class HierarchyWriteStats:
 
 
 def write_hierarchy(db: Session, repo_id: uuid.UUID, known_symbol_ids: Iterable[uuid.UUID], result: HierarchyResult, *,
-                    version: int, owned_symbol_ids: Iterable[uuid.UUID] | None = None) -> HierarchyWriteStats:
+                    version: int, owned_symbol_ids: Iterable[uuid.UUID] | None = None, overlay=None) -> HierarchyWriteStats:
     """
     Make the stored class-hierarchy facts of the layer equal to `result`:
       * linked bases   -> `relationships` rows (INHERITS / IMPLEMENTS), overrides -> OVERRIDES rows
@@ -311,6 +357,19 @@ def write_hierarchy(db: Session, repo_id: uuid.UUID, known_symbol_ids: Iterable[
                 row.relationship_id, row.resolution, row.resolution_method, _canon(row.evidence), row.line_number,
                 row.resolver_version)
 
+    # bases that did not link, as stored now (needed before the overlay split below)
+    ur = UnresolvedReference.__table__
+    now: dict[uuid.UUID, list[tuple]] = {}
+    for part in _chunks(ids):
+        for row in db.execute(select(ur.c.source_symbol_id, ur.c.reference_name, ur.c.reference_type, ur.c.line_number,
+                                     ur.c.resolution_status).where(
+                ur.c.repo_id == repo_id, ur.c.source_symbol_id.in_(part), ur.c.reference_type == BASE_REFERENCE_TYPE)):
+            now.setdefault(row.source_symbol_id, []).append((row.reference_name, row.reference_type, row.line_number,
+                                                             row.resolution_status))
+    if overlay is not None:
+        desired, current = _divert_main_edges(overlay, types, desired, current, version, now, unresolved)
+        now = {c: v for c, v in now.items() if overlay.owns_symbol(c)}
+        unresolved = {c: v for c, v in unresolved.items() if overlay.owns_symbol(c)}
     to_delete = [v[0] for k, v in current.items() if k not in desired]
     inserts, updates = [], []
     for key, want in desired.items():
@@ -335,14 +394,6 @@ def write_hierarchy(db: Session, repo_id: uuid.UUID, known_symbol_ids: Iterable[
     stats.edges_added, stats.edges_updated, stats.edges_removed = len(inserts), len(updates), len(to_delete)
 
     # bases that did not link: replace per class when anything differs
-    ur = UnresolvedReference.__table__
-    now: dict[uuid.UUID, list[tuple]] = {}
-    for part in _chunks(ids):
-        for row in db.execute(select(ur.c.source_symbol_id, ur.c.reference_name, ur.c.reference_type, ur.c.line_number,
-                                     ur.c.resolution_status).where(
-                ur.c.repo_id == repo_id, ur.c.source_symbol_id.in_(part), ur.c.reference_type == BASE_REFERENCE_TYPE)):
-            now.setdefault(row.source_symbol_id, []).append((row.reference_name, row.reference_type, row.line_number,
-                                                             row.resolution_status))
     stale = [c for c in set(now) | set(unresolved) if sorted(now.get(c, []), key=str) != sorted(unresolved.get(c, []), key=str)]
     for part in _chunks(stale):
         db.execute(delete(ur).where(ur.c.repo_id == repo_id, ur.c.reference_type == BASE_REFERENCE_TYPE,

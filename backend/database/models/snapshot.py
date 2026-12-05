@@ -71,6 +71,8 @@ class Snapshot(Base):
     base_commit_sha: Mapped[str | None] = mapped_column(String(40))
     pr_number: Mapped[int | None] = mapped_column(Integer)
     head_sha: Mapped[str | None] = mapped_column(String(40))
+    # PR: MAIN's index_generation this overlay was built against (stale when MAIN has moved on; migration 0012).
+    base_generation: Mapped[int | None] = mapped_column(BigInteger)
     status: Mapped[str] = mapped_column(
         String(20), nullable=False, server_default=text("'BUILDING'")
     )

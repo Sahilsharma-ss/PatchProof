@@ -25,6 +25,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.impact import service as impact_service
+from app.indexing import overlay as overlay_mod
 from app.indexing import queue
 from app.indexing.plan import Plan, build_plan, db_entries
 from app.indexing.canonical import tree_digest
@@ -91,6 +92,17 @@ def rebuild_reason(plan: Plan, full: bool) -> str | None:
             and changed / total > REBUILD_SHARE:
         return f"{changed} of {total} files changed (more than {REBUILD_SHARE:.0%})"
     return None
+
+
+def _requeue_overlays(session_factory, repo_id) -> None:
+    """After MAIN advanced: stale PR layers are rebuilt against the new base. Never blocks indexing."""
+    try:
+        with session_factory() as db:
+            available = bool(db.scalar(text("SELECT to_regclass('public.pr_resolution_overrides') IS NOT NULL")))
+        if available:
+            overlay_mod.requeue_stale_overlays(session_factory, repo_id)
+    except Exception:                                      # noqa: BLE001
+        logger.exception("could not schedule the rebuild of stale pull request layers for %s", repo_id)
 
 
 def _set_health(session_factory, repo_id, state: str) -> None:
@@ -172,7 +184,9 @@ def _rebuild(repo_id, out: IndexOutcome, *, main_id, base_generation: int, works
         lost_race = sys.exc_info()[0] in (StaleBase, queue.LeaseLost)   # not a fault of the data: keep the old state
         _set_health(session_factory, repo_id, previous_health if lost_race else "DEGRADED")
         raise
+    _requeue_overlays(session_factory, repo_id)               # PR layers built on the old MAIN must be rebuilt
     with session_factory() as db:                           # the old MAIN is no longer reachable: reclaim its rows
+        db.execute(text("DELETE FROM snapshots WHERE base_snapshot_id = :s AND kind = 'PR'"), {"s": main_id})
         db.execute(text("DELETE FROM snapshots WHERE snapshot_id = :s AND kind = 'RETIRED'"), {"s": main_id})
         db.commit()
     return out
@@ -232,6 +246,8 @@ def _run(repo_id, out: IndexOutcome, *, snapshot_id, plan: Plan, workspace: Path
             db.commit()
         raise
     _set_health(session_factory, repo_id, "OK")
+    if publish is None:
+        _requeue_overlays(session_factory, repo_id)
     if prepared is not None:
         t_i = time.perf_counter()
         out.impact_run = impact_service.run_for_change(session_factory, prepared, snapshot_id, kind="COMMIT",
@@ -379,3 +395,46 @@ def handle_reconcile(claim: queue.Claim) -> None:
             elif not plan.is_empty or snap.commit_sha != sha:
                 queue.enqueue(db, claim.repo_id, "INCREMENTAL")
         db.commit()
+
+
+def _sync_pr(claim: queue.Claim, number: int):
+    """Context manager yielding (worktree, head sha) of pull request `number` (a seam for tests)."""
+    import asyncio
+    from app.services import git_workspace
+    from app.services.github_app import create_installation_token
+    from database.connection import SessionLocal
+    with SessionLocal() as db:
+        repo = db.get(Repository, claim.repo_id)
+        if repo is None:
+            raise queue.LeaseLost("repository no longer exists")
+        full_name, installation_id, github_repo_id = repo.full_name, repo.installation_id, repo.github_repo_id
+    token = None
+    if installation_id:
+        token = asyncio.run(create_installation_token(installation_id, [github_repo_id]))["token"]
+    return git_workspace.checkout_pull_request(git_workspace.repo_path(full_name), number, token=token)
+
+
+def handle_pr_overlay(claim: queue.Claim, *, retries: int = 3) -> None:
+    """Build (or rebuild) a pull request layer, or delete it when the pull request was closed."""
+    from database.connection import SessionLocal
+    payload = claim.payload or {}
+    number = payload.get("pr_number")
+    if not isinstance(number, int) or isinstance(number, bool):
+        raise ValueError("PR_OVERLAY job without an integer pr_number")
+    if payload.get("action") == "closed":
+        with SessionLocal() as db:
+            overlay_mod.delete_overlay(db, claim.repo_id, number)
+            db.commit()
+        return
+    for attempt in range(retries):
+        with _sync_pr(claim, number) as (path, sha):
+            try:
+                overlay_mod.build_overlay(claim.repo_id, pr_number=number, workspace=path, head_sha=sha, claim=claim)
+                return
+            except overlay_mod.StaleBase:
+                logger.info("MAIN moved while building the overlay of #%s (attempt %s)", number, attempt + 1)
+            except overlay_mod.BaseUntrusted as exc:
+                logger.error("%s; scheduling a full rebuild of MAIN first", exc)
+                _hand_off_to_full(claim, str(exc))
+                raise
+    raise overlay_mod.StaleBase("MAIN kept moving; the overlay build will be retried by the queue")

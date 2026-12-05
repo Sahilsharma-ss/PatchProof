@@ -176,6 +176,33 @@ def _sync_locked(clone_url: str, dest: Path, *, token: str | None,
     return head(dest)
 
 
+@contextlib.contextmanager
+def checkout_pull_request(dest: Path, number: int, *, token: str | None = None):
+    """
+    Check the head of pull request `number` out into a temporary worktree of the clone at `dest` and yield (path, head sha).
+    The head comes from `refs/pull/<n>/head` of the BASE repository, so a fork needs no credentials of its own. The main
+    working tree is never touched (MAIN indexing keeps running against it); the worktree is removed afterwards.
+    """
+    if not isinstance(number, int) or isinstance(number, bool) or number <= 0:
+        raise GitSyncError("invalid pull request number")
+    work = dest.parent / f".{dest.name}.pr-{number}-{uuid.uuid4().hex[:8]}"
+    with _repo_lock(dest):
+        _git(["fetch", "--quiet", "--no-tags", "origin", f"+refs/pull/{number}/head:refs/patchproof/pr/{number}"],
+             token=token, timeout=GIT_TIMEOUT, cwd=dest)
+        sha = _git(["rev-parse", f"refs/patchproof/pr/{number}"], token=None, timeout=30, cwd=dest)
+        _git(["-c", "core.symlinks=false", "worktree", "add", "--quiet", "--detach", str(work), sha],
+             token=None, timeout=GIT_TIMEOUT, cwd=dest)
+    try:
+        yield work, sha
+    finally:
+        with _repo_lock(dest):
+            try:
+                _git(["worktree", "remove", "--force", str(work)], token=None, timeout=60, cwd=dest)
+            except GitSyncError:
+                shutil.rmtree(work, ignore_errors=True)
+                _git(["worktree", "prune"], token=None, timeout=60, cwd=dest)
+
+
 PIN_NAMESPACE = "refs/patchproof/indexed"
 
 

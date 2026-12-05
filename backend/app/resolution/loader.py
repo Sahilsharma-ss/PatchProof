@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from typing import Iterable
 
-from sqlalchemy import select
+from sqlalchemy import column, func, select
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Session
 
 from database.models import EntityReference, File, FunctionCall, Import, Parameter, Snapshot, Symbol, Variable
@@ -17,9 +18,21 @@ def _rows(db: Session, stmt):
     return [dict(r._mapping) for r in db.execute(stmt)]
 
 
+def layer_condition(db: Session, repo_id, snapshot_id):
+    """
+    Which files belong to the layer: the snapshot's own files for MAIN / REBUILD, and `effective_files` (the PR's files plus
+    the base files it did not replace or delete) for a PR layer.
+    """
+    kind = db.scalar(select(Snapshot.kind).where(Snapshot.repo_id == repo_id, Snapshot.snapshot_id == snapshot_id))
+    if kind == "PR":
+        ef = func.effective_files(snapshot_id).table_valued(column("file_id", PG_UUID(as_uuid=True)))
+        return File.file_id.in_(select(ef.c.file_id))
+    return File.snapshot_id == snapshot_id
+
+
 def snapshot_languages(db: Session, repo_id, snapshot_id) -> set[str]:
     return {lang for (lang,) in db.execute(select(File.language).where(
-        File.repo_id == repo_id, File.snapshot_id == snapshot_id).distinct()) if lang}
+        File.repo_id == repo_id, layer_condition(db, repo_id, snapshot_id)).distinct()) if lang}
 
 
 def load_layer(db: Session, repo_id, snapshot_id, languages: str | Iterable[str], *, with_calls: bool = False,
@@ -27,27 +40,25 @@ def load_layer(db: Session, repo_id, snapshot_id, languages: str | Iterable[str]
                context_languages: Iterable[str] = (), index_all_files: bool = False) -> LayerView:
     """
     The files of one snapshot in the given language(s), and everything beneath them. Calls and parameters are only
-    read when `with_calls` (they are the largest tables). Only MAIN snapshots are loaded for now: a PR layer must
-    read `effective_files(snapshot_id)` instead (design doc 08, section 11) and that is built with Step 5, so it is
-    refused rather than approximated.
+    read when `with_calls` (they are the largest tables). A PR layer must
+    read `effective_files(snapshot_id)` instead (design doc 08, section 11): `layer_condition` does that for a PR layer.
     """
     langs = (languages,) if isinstance(languages, str) else tuple(languages)
     ctx_langs = tuple(l for l in context_languages if l not in langs)
     snap = db.scalar(select(Snapshot).where(Snapshot.repo_id == repo_id, Snapshot.snapshot_id == snapshot_id))
     if snap is None:
         raise ValueError("snapshot does not belong to this repository")
-    if snap.kind not in ("MAIN", "REBUILD"):     # a REBUILD shadow is a complete repository snapshot, like MAIN
-        raise NotImplementedError("reference resolution of PR layers is not implemented (Step 5)")
+    layer = layer_condition(db, repo_id, snapshot_id)      # a REBUILD shadow is a full snapshot; a PR layer is layered
 
-    in_layer = (File.repo_id == repo_id, File.snapshot_id == snapshot_id, File.language.in_(langs))
+    in_layer = (File.repo_id == repo_id, layer, File.language.in_(langs))
     files = _rows(db, select(*_FILE_COLS).where(*in_layer))
     # Context files (design doc 17, section 7): other languages' files whose DECLARATIONS (symbols, variables,
     # imports) are read so that this language's references can reach them. Their own references are not resolved here.
     # `index_all_files` additionally lists every other file of the snapshot (path, language, status) WITHOUT its children.
     ctx_where = ((File.language.notin_(langs) | File.language.is_(None)) if index_all_files else File.language.in_(ctx_langs))
-    context_files = (_rows(db, select(*_FILE_COLS).where(File.repo_id == repo_id, File.snapshot_id == snapshot_id, ctx_where))
+    context_files = (_rows(db, select(*_FILE_COLS).where(File.repo_id == repo_id, layer, ctx_where))
                      if (ctx_langs or index_all_files) else [])
-    reach = (File.repo_id == repo_id, File.snapshot_id == snapshot_id, File.language.in_(langs + ctx_langs))
+    reach = (File.repo_id == repo_id, layer, File.language.in_(langs + ctx_langs))
 
     def children(model, key, *cols, where=in_layer):
         return _rows(db, select(*cols).join(

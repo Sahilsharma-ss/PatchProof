@@ -110,26 +110,33 @@ def coverage_counts(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID) -> 
     return out
 
 
+def _layer_sql(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID) -> str:
+    """SQL condition on files alias `f` for "belongs to this layer" (a PR layer reads through effective_files)."""
+    kind = db.scalar(text("SELECT kind FROM snapshots WHERE repo_id = :r AND snapshot_id = :s"), {"r": repo_id, "s": snapshot_id})
+    return "f.file_id IN (SELECT file_id FROM effective_files(:s))" if kind == "PR" else "f.snapshot_id = :s"
+
+
 def _has_reference_work(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID, cls) -> bool:
     """
     A resolver that owns only entity references has nothing to do (and nothing to clean up) when the snapshot has none of its kinds and no stored edge of its
     types: it is not even loaded. This keeps a Python-only or JavaScript-only repository exactly as cheap as before the cross-language resolvers existed.
     """
-    if db.scalar(text("""SELECT EXISTS (SELECT 1 FROM entity_references e JOIN files f ON f.repo_id = e.repo_id AND f.file_id = e.file_id
-                         WHERE f.repo_id = :r AND f.snapshot_id = :s AND e.ref_kind = ANY(:k))"""),
+    in_layer = _layer_sql(db, repo_id, snapshot_id)
+    if db.scalar(text(f"""SELECT EXISTS (SELECT 1 FROM entity_references e JOIN files f ON f.repo_id = e.repo_id AND f.file_id = e.file_id
+                         WHERE f.repo_id = :r AND {in_layer} AND e.ref_kind = ANY(:k))"""),
                  {"r": repo_id, "s": snapshot_id, "k": list(cls.reference_kinds)}):
         return True
     if cls.handles_edges and cls.edge_types:
-        return bool(db.scalar(text("""SELECT EXISTS (SELECT 1 FROM relationships x JOIN symbols y ON y.repo_id = x.repo_id AND y.symbol_id = x.source_symbol_id
+        return bool(db.scalar(text(f"""SELECT EXISTS (SELECT 1 FROM relationships x JOIN symbols y ON y.repo_id = x.repo_id AND y.symbol_id = x.source_symbol_id
                                       JOIN files f ON f.repo_id = y.repo_id AND f.file_id = y.file_id
-                                      WHERE f.repo_id = :r AND f.snapshot_id = :s AND x.relationship_type = ANY(:t))"""),
+                                      WHERE f.repo_id = :r AND {in_layer} AND x.relationship_type = ANY(:t))"""),
                               {"r": repo_id, "s": snapshot_id, "t": list(cls.edge_types)}))
     return False
 
 
 def resolve_incremental(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID, *, changes: Optional[ChangeSet] = None,
                         languages: Optional[Iterable[str]] = None, scan_id: uuid.UUID | None = None,
-                        full: bool = False) -> ResolutionStats:
+                        full: bool = False, overlay=None) -> ResolutionStats:
     """
     Re-resolve what a change can have affected and store only what differs (see planner.py for why that set is sound).
     `changes=None` means "unknown": the file set is assumed to have changed. `full=True` re-resolves everything.
@@ -181,7 +188,7 @@ def resolve_incremental(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID,
         if stage_a and cls.handles_imports:
             # the file set may have changed: a module that was missing or ambiguous can now resolve differently
             imports_all = resolver.resolve_imports(all_files if view.context_file_ids else None)
-            w = write_import_results(db, repo_id, view.imports.keys(), imports_all, version=cls.version)
+            w = write_import_results(db, repo_id, view.imports.keys(), imports_all, version=cls.version, overlay=overlay)
             st.imports_write = w
             dirty |= {view.imports[i].file_id for i in w.changed_ids}
             seeds |= {view.imports[i].file_id for i in w.changed_ids}
@@ -189,7 +196,7 @@ def resolve_incremental(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID,
         if stage_a and cls.handles_references:
             # same reasoning for references: a script, a stylesheet, a table that was missing may exist now
             refs_all = resolver.resolve_references(all_files if view.context_file_ids else None)
-            w = write_reference_results(db, repo_id, view.references.keys(), refs_all, version=cls.version)
+            w = write_reference_results(db, repo_id, view.references.keys(), refs_all, version=cls.version, overlay=overlay)
             st.refs_write = w
             dirty |= {view.references[i].file_id for i in w.changed_ids}
             seeds |= {view.references[i].file_id for i in w.changed_ids}
@@ -218,7 +225,7 @@ def resolve_incremental(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID,
         if cls.handles_imports:
             if imports_all is None:
                 imports = resolver.resolve_imports(dirty)
-                st.imports_write = write_import_results(db, repo_id, view.imports.keys(), imports, version=cls.version)
+                st.imports_write = write_import_results(db, repo_id, view.imports.keys(), imports, version=cls.version, overlay=overlay)
             else:
                 imports = {i: r for i, r in imports_all.items() if view.imports[i].file_id in dirty}
             for r in imports.values():
@@ -229,7 +236,7 @@ def resolve_incremental(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID,
         if cls.handles_references:
             if refs_all is None:
                 refs = resolver.resolve_references(dirty)
-                st.refs_write = write_reference_results(db, repo_id, view.references.keys(), refs, version=cls.version)
+                st.refs_write = write_reference_results(db, repo_id, view.references.keys(), refs, version=cls.version, overlay=overlay)
             else:
                 refs = {i: r for i, r in refs_all.items() if view.references[i].file_id in dirty}
             for r in refs.values():
@@ -242,7 +249,7 @@ def resolve_incremental(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID,
             st.edges = len(edge_result.edges)
             owned = [s.symbol_id for s in view.symbols.values() if s.file_id in dirty]
             st.edges_write = write_edges(db, repo_id, view.symbols.keys(), edge_result, edge_types=cls.edge_types,
-                                         version=cls.version, owned_symbol_ids=owned)
+                                         version=cls.version, owned_symbol_ids=owned, overlay=overlay)
 
         if cls.handles_calls:
             calls = resolver.resolve_calls(dirty)
@@ -250,7 +257,7 @@ def resolve_incremental(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID,
                 st.calls[r.status] += 1
                 if r.reason:
                     st.call_reasons[r.reason] += 1
-            st.calls_write = write_call_results(db, repo_id, view.calls.keys(), calls, version=cls.version)
+            st.calls_write = write_call_results(db, repo_id, view.calls.keys(), calls, version=cls.version, overlay=overlay)
         if cls.handles_hierarchy:
             hierarchy = resolver.resolve_hierarchy(dirty)
             for b in hierarchy.bases:
@@ -258,7 +265,7 @@ def resolve_incremental(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID,
             st.overrides = len(hierarchy.overrides)
             known = [s.symbol_id for s in view.symbols.values() if s.file_id in dirty]
             st.hierarchy_write = write_hierarchy(db, repo_id, view.symbols.keys(), hierarchy, version=cls.version,
-                                                 owned_symbol_ids=known)
+                                                 owned_symbol_ids=known, overlay=overlay)
         out.resolvers[cls.name] = st
 
     if scan_id is not None:
