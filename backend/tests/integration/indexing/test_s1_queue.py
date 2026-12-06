@@ -222,6 +222,46 @@ def test_untracked_branch_deleted_branch_unknown_repo_and_ping(db, repo):
     assert _deliver(db, "d-e", row, ref="refs/heads/release")["status"] == "enqueued"
 
 
+def _pr_event(db, did, repo_row, base, action="opened", number=7):
+    payload = {"action": action, "number": number, "repository": {"id": repo_row.github_repo_id},
+               "pull_request": {"number": number, "base": {"ref": base}, "head": {"sha": "e" * 40}}}
+    return webhooks.handle_delivery(db, delivery_id=did, event="pull_request", body=_body(payload), payload=payload)
+
+
+def test_tracked_branch_null_means_follow_the_github_default_branch(db, repo):
+    """
+    `tracked_branch` is an explicit override, NULL by design. NULL resolves to `default_branch` at read time (push, PR base and
+    the engine's fetch), so a repository follows GitHub's default branch, including after it is renamed, with no backfill.
+    Writing the default into `tracked_branch` would freeze it and stop following a rename.
+    """
+    row = _repo_row(db, repo)                                   # default_branch = main, tracked_branch NULL
+    assert row.tracked_branch is None
+    # NULL: the default branch is tracked. A merge produces a push to it (INCREMENTAL) and a `closed` event (layer retired).
+    assert _deliver(db, "d-tb1", row, ref="refs/heads/main")["status"] == "enqueued"
+    assert _pr_event(db, "d-tb2", row, base="main")["status"] == "enqueued_pr"
+    assert _pr_event(db, "d-tb3", row, base="main", action="closed")["status"] == "enqueued_pr_close"
+    assert _deliver(db, "d-tb4", row, ref="refs/heads/topic")["status"] == "ignored_untracked_branch"
+    assert _pr_event(db, "d-tb5", row, base="topic", number=8)["status"] == "ignored_untracked_base"
+    # GitHub renames the default branch and the reconciler stores the new name: tracking follows without touching tracked_branch.
+    row.default_branch = "trunk"
+    db.commit()
+    assert _deliver(db, "d-tb6", row, ref="refs/heads/main")["status"] == "ignored_untracked_branch"
+    assert _deliver(db, "d-tb7", row, ref="refs/heads/trunk")["status"] == "enqueued"
+    assert _pr_event(db, "d-tb8", row, base="trunk", number=9)["status"] == "enqueued_pr"
+    # An explicit tracked_branch wins over the default for pushes and for PR bases.
+    row.tracked_branch = "release"
+    db.commit()
+    assert _deliver(db, "d-tb9", row, ref="refs/heads/trunk")["status"] == "ignored_untracked_branch"
+    assert _pr_event(db, "d-tba", row, base="trunk", number=10)["status"] == "ignored_untracked_base"
+    assert _pr_event(db, "d-tbb", row, base="release", number=11)["status"] == "enqueued_pr"
+    # No default known (legacy rows) and nothing configured: nothing is tracked, nothing is enqueued.
+    row.tracked_branch = None
+    row.default_branch = None
+    db.commit()
+    assert _deliver(db, "d-tbc", row, ref="refs/heads/main")["status"] == "ignored_untracked_branch"
+    assert _pr_event(db, "d-tbd", row, base="main", number=12)["status"] == "ignored_untracked_base"
+
+
 def test_out_of_order_deliveries_coalesce_to_one_job_that_syncs_the_tip(db, repo):
     row = _repo_row(db, repo)
     _deliver(db, "d-new", row, after="b" * 40)
