@@ -79,3 +79,47 @@ When more nodes match than `max_nodes`, the nearest are kept and the response sa
   logic and page behaviour, while the drawn canvas was checked in a browser against live CityMatch data.
 * **Data caveat.** The development database holds a second, local test copy of CityMatch (`github_repo_id = -1`).
   The graph reads by repository id, so it is not mixed in, but statistics grouped by repository name double-count it.
+
+## 2. Folder structure view
+
+The view opens as **one node, the repository**. Clicking it shows its top-level folders and files, and clicking a
+folder opens or closes it (closing also closes everything below). Each folder is loaded when it is opened
+(`GET /tree?path=…&limit=200`). No new endpoint: the view reuses `/tree`, `/file`, `/file/dependencies` and `/graph`.
+
+Two kinds of lines, styled so they cannot be confused:
+
+| line | meaning |
+|---|---|
+| grey, no arrowhead | "this folder contains that" (the tree) |
+| blue arrow | the selected file depends on it |
+| amber arrow | it uses the selected file |
+| dashed | at least one of the links behind the arrow is inferred |
+
+Only the **selected file** has arrows (`/graph?level=file&focus=<file>&depth=1`). When the file at the other end is inside
+a closed folder, the arrow goes to the nearest open folder that contains it, labelled "N files".
+
+The details panel of a file holds a **summary built from the index**, not written by AI: language and size, what
+it declares and exports, how many repository files and libraries it uses (library references reduced to their
+package, e.g. `react.useState` -> `react`), and how many files use it. Below that are the lists behind those numbers.
+From the panel you can reveal a connected file in the tree (its folders open), open the file in the dependency graph,
+or open a function's call graph.
+
+Code: `pages/knowledge/FolderStructure.jsx`, `components/graph/StructureCanvas.jsx`, `components/graph/structureModel.js`
+(tree entries, roll-up of hidden files, layout, summary). Tests: `structureModel.test.js` and the folder-structure
+cases in `DependencyGraph.test.jsx`.
+
+### 2.1 Known limitations
+
+* **Arrows to folders higher up loop backwards.** The tree is laid out left to right, so an arrow from a file to an
+  ancestor-level folder (for example `pages/MapPage.jsx -> components`) runs back across the tree. It is readable but
+  not routed around nodes, which would need a custom edge type.
+* **Each folder costs one request.** Against Supabase this took about 1 to 3 seconds per folder. Nothing is loaded
+  ahead of time.
+* **200 entries per folder.** A larger folder shows a "More files not shown" node. There is no paging inside the tree.
+* **The open folders are not in the URL.** Reloading the page starts again from the single repository node (the
+  selected view, `?view=structure`, is kept).
+* **Connections are one step deep.** Only the selected file's direct dependencies and dependents are drawn. Use the
+  dependency graph for depth 2 and 3.
+* **The summary is only as rich as the index.** Exported names come from the extractor, so Python files usually list
+  none. Library names come from resolved EXTERNAL references, so an unresolved library call is not counted.
+* **Asset files are listed.** Images and fonts appear in the tree (faded), because the view shows the repository as it is.
