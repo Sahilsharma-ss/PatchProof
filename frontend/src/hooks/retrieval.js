@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 
 import { useProject } from "../components/layout/ProjectLayout";
@@ -127,6 +127,20 @@ export const useEntityRelations = (symbolId, enabled = true) =>
 // ---------------------------------------------------------------------------------- dependency graph
 export const useGraph = (params, enabled = true) =>
   useRetrieval("graph", [params], (id, s) => api.getGraph(id, params, s), { enabled, placeholderData: keepPreviousData });
+/**
+ * Several directory levels at once (the folder structure view loads each folder when it is expanded).
+ * One page of up to 200 entries per folder; `has_more` on a result means the folder was cut there.
+ */
+export function useDirectories(paths) {
+  const { repoId, generation, ready } = useScope();
+  return useQueries({
+    queries: paths.map((path) => ({
+      queryKey: ["retrieval", repoId, generation, "tree-level", path],
+      queryFn: ({ signal }) => api.getTree(repoId, { path, limit: 200 }, signal),
+      enabled: ready,
+    })),
+  });
+}
 /** Flat symbol list of one file (the graph's file panel lists its functions and classes). */
 export const useFileOutline = (path, enabled = true) =>
   useRetrieval("file-outline", [path], (id, s) => api.getFileSymbols(id, path, { tree: false }, s), { enabled: !!path && enabled });

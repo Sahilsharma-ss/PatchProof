@@ -3,7 +3,8 @@ import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { Button } from "../../components/common/Button";
-import { EmptyState, Notice } from "../../components/common/feedback";
+import { Notice } from "../../components/common/feedback";
+import FolderStructure from "./FolderStructure";
 import { SearchInput } from "../../components/common/SearchInput";
 import GraphCanvas from "../../components/graph/GraphCanvas";
 import { breadcrumbs, describeKinds, isCodeSymbol, KIND_LABELS, LEVEL_KINDS, neighbours } from "../../components/graph/graphModel";
@@ -18,7 +19,7 @@ const DIRECTIONS = [["both", "Both ways"], ["out", "Depends on"], ["in", "Used b
 /**
  * Dependency Graph page. Two views, switched at the top:
  *   dependencies  resolved dependencies at three levels (folders -> files -> functions); the default
- *   structure     the folder tree with its connections (planned next)
+ *   structure     the folder tree, expanded folder by folder, with the selected file's connections
  * All view state lives in the URL, so a view can be shared or reloaded.
  */
 export default function DependencyGraph() {
@@ -51,10 +52,8 @@ export default function DependencyGraph() {
       {!ready ? (
         <Notice tone="info" title="Nothing to draw yet">This repository has no finished index ({project.status?.state ?? "NOT_STARTED"}).</Notice>
       ) : view === "structure" ? (
-        <EmptyState icon={FolderTree} title="Folder structure view is coming next">
-          It will show the folder tree from the repository root, expanding folder by folder, with each file&apos;s connections.
-          Use the dependency graph in the meantime.
-        </EmptyState>
+        <FolderStructure rootLabel={project.repo.name} base={`/projects/${project.id}`}
+          onOpenInGraph={(patch) => setParam({ view: null, level: null, focus: null, depth: null, dir: null, kinds: null, ...patch })} />
       ) : (
         <DependencyView params={params} setParam={setParam} base={`/projects/${project.id}`} />
       )}

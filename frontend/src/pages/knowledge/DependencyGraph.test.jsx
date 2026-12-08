@@ -20,6 +20,19 @@ vi.mock("../../components/graph/GraphCanvas", () => ({
   ),
 }));
 
+vi.mock("../../components/graph/StructureCanvas", () => ({
+  default: ({ entries, links, onClickNode, onOpenFile }) => (
+    <ul aria-label="tree nodes">
+      {entries.map((e) => (
+        <li key={e.id}>
+          <button type="button" onClick={() => onClickNode(e)} onDoubleClick={() => e.kind === "file" && onOpenFile(e.path)}>{e.label}</button>
+        </li>
+      ))}
+      {links.map((l) => <li key={l.id}>{`link ${l.source} -> ${l.target}${l.label ? ` (${l.label})` : ""}`}</li>)}
+    </ul>
+  ),
+}));
+
 const node = (id, over = {}) => ({
   id, kind: "file", label: id.split("/").pop() || "root", path: id, language: "python", symbol_type: null, qualified_name: null,
   start_line: null, file_count: null, code_symbols: 2, has_children: false, distance: null, focus: false, external_refs: 1,
@@ -82,7 +95,7 @@ describe("dependency graph page", () => {
     render();
     await screen.findByRole("button", { name: "app" });
     await userEvent.click(screen.getByRole("tab", { name: /Folder structure/ }));
-    expect(await screen.findByText(/Folder structure view is coming next/)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "demo" })).toBeInTheDocument();      // the repository as one node
     await userEvent.click(screen.getByRole("tab", { name: /Dependency graph/ }));
     expect(await screen.findByRole("button", { name: "app" })).toBeInTheDocument();
   });
@@ -156,5 +169,76 @@ describe("dependency graph page", () => {
     render();
     expect(await screen.findByText("Nothing to draw yet")).toBeInTheDocument();
     expect(graphCalls(be)).toHaveLength(0);
+  });
+});
+
+// ------------------------------------------------------------------------------------------ folder structure view
+
+const fileEntry = (path, over = {}) => ({ path, name: path.split("/").pop(), extension: "js", language: "javascript", size_bytes: 10, line_count: 40,
+  is_test: false, module_name: null, package_name: null, blob_sha: "b".repeat(40), parse: parse(), ...over });
+const listing = (path, directories, files) => envelope({ path, directories, files }, { limit: 200, offset: 0, returned: directories.length + files.length, has_more: false, total: null });
+
+function structureRoutes(over = {}) {
+  return routes({
+    [`GET ${base}/summary`]: () => ({ body: envelope({ repository: { github_repo_id: 1, full_name: "acme/demo", name: "demo" }, snapshot_state: "READY", counts: { files_total: 3 }, last_scan: null }) }),
+    [`GET ${base}/tree`]: (url) => {
+      const path = url.searchParams.get("path") || "";
+      if (path === "") return { body: listing("", [{ name: "app", path: "app", file_count: 2 }, { name: "lib", path: "lib", file_count: 1 }], [fileEntry("README.md", { language: "markdown" })]) };
+      if (path === "app") return { body: listing("app", [], [fileEntry("app/main.js"), fileEntry("app/cli.js")]) };
+      return { body: listing(path, [], [fileEntry("lib/util.js")]) };
+    },
+    [`GET ${base}/graph`]: (url) => ({ body: graph("file", [node("app/main.js", { focus: true }), node("lib/util.js"), node("app/cli.js")],
+      [edge("app/main.js", "lib/util.js", { count: 2, kinds: { import: 1, call: 1 } }), edge("app/cli.js", "app/main.js")], { focus: url.searchParams.get("focus"), depth: 1 }) }),
+    [`GET ${base}/file`]: () => ({ body: envelope({ ...fileEntry("app/main.js"), exports: ["start"], export_targets: {}, directives: [], encoding: "utf-8",
+      module_docstring: null, has_main: false, symbol_count: 4, jsx_element_count: 0, import_count: 2, call_count: 3 }) }),
+    [`GET ${base}/file/dependencies`]: () => ({ body: envelope({ path: "app/main.js", basis: "RESOLVED", total_imports: 2, dependencies: [],
+      external: [{ module: "express", origin: "npm", import_count: 1 }], ambiguous: [], unresolved_by_reason: {}, pending_count: 0 }) }),
+    ...over,
+  });
+}
+
+describe("folder structure view", () => {
+  it("starts as one repository node and expands folder by folder", async () => {
+    const be = fakeBackend(structureRoutes());
+    render("?view=structure");
+    await userEvent.click(await screen.findByRole("button", { name: "demo" }));
+    expect(await screen.findByRole("button", { name: "app" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "README.md" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "app" }));
+    expect(await screen.findByRole("button", { name: "main.js" })).toBeInTheDocument();
+    expect(be.calls.filter((c) => c.path.endsWith("/tree")).map((c) => c.search.get("path") ?? "")).toEqual(["", "app"]);
+    await userEvent.click(screen.getByRole("button", { name: "app" }));                // collapse again
+    await waitFor(() => expect(screen.queryByRole("button", { name: "main.js" })).not.toBeInTheDocument());
+  });
+
+  it("selecting a file draws its connections and shows a summary from the index", async () => {
+    fakeBackend(structureRoutes());
+    render("?view=structure");
+    await userEvent.click(await screen.findByRole("button", { name: "demo" }));
+    await userEvent.click(await screen.findByRole("button", { name: "app" }));
+    await userEvent.click(await screen.findByRole("button", { name: "main.js" }));
+    // lib is closed, so the link to lib/util.js is drawn to the lib folder; cli.js is visible and points at main.js
+    expect(await screen.findByText("link app/main.js -> lib (1 file)")).toBeInTheDocument();
+    expect(screen.getByText("link app/cli.js -> app/main.js")).toBeInTheDocument();
+    const panel = screen.getByRole("complementary", { name: "Details" });
+    const summary = within(panel).getByRole("region", { name: "Summary" });
+    expect(await within(summary).findByText(/Javascript file, 40 lines\. Declares 1 function or class \(exports start\)\. Uses 1 file in this repository and 1 library \(express\)\. Used by 1 file\./)).toBeInTheDocument();
+    expect(within(panel).getByText(/not written by AI/)).toBeInTheDocument();
+    expect(within(within(panel).getByRole("region", { name: "Libraries" })).getByText("express")).toBeInTheDocument();
+  });
+
+  it("reveals a connected file in the tree and opens files in the dependency graph", async () => {
+    const be = fakeBackend(structureRoutes());
+    render("?view=structure");
+    await userEvent.click(await screen.findByRole("button", { name: "demo" }));
+    await userEvent.click(await screen.findByRole("button", { name: "app" }));
+    await userEvent.click(await screen.findByRole("button", { name: "main.js" }));
+    const uses = await screen.findByRole("region", { name: "Imports & uses (in this repository)" });
+    await userEvent.click(within(uses).getByRole("button", { name: /lib\/util\.js/ }));
+    expect(await screen.findByRole("button", { name: "util.js" })).toBeInTheDocument();     // lib was opened to show it
+    await userEvent.dblClick(screen.getByRole("button", { name: "util.js" }));
+    await waitFor(() => expect(screen.getByRole("tab", { name: /Dependency graph/ })).toHaveAttribute("aria-selected", "true"));
+    const last = graphCalls(be).at(-1).search;
+    expect([last.get("level"), last.get("focus")]).toEqual(["file", "lib/util.js"]);
   });
 });
