@@ -16,6 +16,7 @@ from . import limits
 from .access import RepoAccess
 from .errors import SnapshotNotReady
 from .queries import entities as q_entities
+from .queries import graph as q_graph
 from .queries import files as q_files
 from .queries import references as q_references
 from .queries import resolution as q_resolution
@@ -30,6 +31,7 @@ from .schemas import (CalleesResult, CallersResult, CallSiteSearch, DirectoryLis
                       SymbolBrief, SymbolDetail, SymbolMatches, SymbolOutline, SymbolSource)
 from .schemas import EntityDetail, EntityRef, EntityRefEvidence, EntityRelations
 from .git_source import GitSourceReader
+from .graph_schemas import GraphResult
 from .scope import SnapshotScope, resolve_scope
 
 
@@ -240,6 +242,18 @@ class RetrievalService:
         limit, offset = limits.validate_page(limit, offset)
         data, page = q_resolution.dependents(self._db, self.scope, path, limit, offset)
         return Envelope[FileDependentsResult](snapshot=self.snapshot_ref(), data=data, page=page)
+
+    def get_graph(self, level: str, *, focus: str | None = None, depth: int | None = None, direction: str | None = None,
+                  kinds: str | list[str] | None = None, max_nodes: int | None = None) -> Envelope[GraphResult]:
+        """Dependency graph at the folder, file or symbol level (see queries/graph.py). Edges are resolved references only."""
+        depth, direction, kinds, max_nodes = q_graph.validate(level, depth, direction, kinds, max_nodes)
+        if level == "folder":
+            data = q_graph.folder_graph(self._db, self.scope, focus, kinds, max_nodes)
+        elif level == "file":
+            data = q_graph.file_graph(self._db, self.scope, focus, depth, direction, kinds, max_nodes)
+        else:
+            data = q_graph.symbol_graph(self._db, self.scope, focus, depth, direction, kinds, max_nodes)
+        return Envelope[GraphResult](snapshot=self.snapshot_ref(), data=data)
 
     def get_call_evidence(self, call_id: str) -> Envelope[ReferenceEvidence]:
         return Envelope[ReferenceEvidence](snapshot=self.snapshot_ref(), data=q_resolution.call_evidence(self._db, self.scope, call_id))

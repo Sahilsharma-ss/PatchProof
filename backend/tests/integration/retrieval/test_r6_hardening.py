@@ -23,7 +23,7 @@ def concrete(path_template: str) -> tuple[str, dict]:
 def test_the_route_table_is_what_the_matrix_assumes():
     """If a retrieval route is added, this fails until the authorization matrix below covers it."""
     got = sorted((sorted(r.methods - {"HEAD", "OPTIONS"})[0], r.path) for r in ROUTES)
-    assert len(got) == 30 and all(m == "GET" for m, _ in got), got           # 26 + entity-references, its evidence, entities, entity relations
+    assert len(got) == 31 and all(m == "GET" for m, _ in got), got           # 26 + entity-references, its evidence, entities, entity relations, graph
     assert not any(r.methods & {"POST", "PUT", "PATCH", "DELETE"} for r in ROUTES)
 
 

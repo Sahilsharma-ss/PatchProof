@@ -59,12 +59,4 @@ export const PLANNED = {
       ["GET", "/api/projects/{id}/symbols/{symbolId}", "Parameters, imports, callers, callees, resolution status"],
     ],
   },
-  dependencies: {
-    title: "Dependency Graph",
-    summary: "Bounded neighborhoods of the file, call and inheritance graphs. Needs reference resolution to be meaningful.",
-    needs: [
-      ["GET", "/api/projects/{id}/graph?mode=&node=&depth=", "Nodes and edges around one node, with confidence"],
-      ["GET", "/api/projects/{id}/pull-requests/{number}/impact-graph", "Added, modified, deleted and indirectly affected nodes"],
-    ],
-  },
 };

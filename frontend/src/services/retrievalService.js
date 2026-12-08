@@ -71,3 +71,8 @@ export const listEntityReferences = (id, { kind, status, reason, path, sourceSym
 export const getEntityReferenceEvidence = (id, refId, signal) => get(id, `entity-references/${encodeURIComponent(refId)}/evidence`, null, signal);
 export const getEntity = (id, symbolId, signal) => get(id, `entities/${encodeURIComponent(symbolId)}`, null, signal);
 export const getEntityRelations = (id, symbolId, signal) => get(id, `entities/${encodeURIComponent(symbolId)}/relations`, null, signal);
+
+// ------------------------------------------------------------------------- dependency graph (GET /graph)
+// level: folder | file | symbol. focus: folder path, file path or symbol id. kinds: comma list of import,call,inherit,reference.
+export const getGraph = (id, { level, focus, depth, direction, kinds, maxNodes } = {}, signal) =>
+  get(id, "graph", { level, focus, depth, direction, kinds, max_nodes: maxNodes }, signal);
