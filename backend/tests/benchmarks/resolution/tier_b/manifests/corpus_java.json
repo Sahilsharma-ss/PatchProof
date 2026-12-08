@@ -1,0 +1,12 @@
+{
+ "language": "java",
+ "note": "Main sources (src/main/java) of four open-source projects, read as source, never executed, not committed. Proposed by the assistant; approved by the project owner on 2026-12-04 (decision D10, Java), with the evaluation caveats retained. Preparation: module-info.java removed; commons-io's package directory org/apache/commons/io/build was renamed build_src because the scanner ignores directories named build (the package declarations are unchanged).",
+ "packages": [
+  {"name": "gson", "version": "ed271aa (main, 2026-11-30)", "license": "Apache-2.0", "path": "gson/src/main/java", "dir": "gson"},
+  {"name": "commons-csv", "version": "e4e2833 (master, 2026-11-30)", "license": "Apache-2.0", "path": "src/main/java", "dir": "commons-csv"},
+  {"name": "commons-io", "version": "31b8dc0 (master, 2026-11-30)", "license": "Apache-2.0", "path": "src/main/java", "dir": "commons-io"},
+  {"name": "spring-petclinic", "version": "1a87d29 (main, 2026-12-03)", "license": "Apache-2.0", "path": "src/main/java", "dir": "spring-petclinic"}
+ ],
+ "sampling": {"seed": 7, "calls_imports_bases": {"gson": [45, 12, 6], "commons-csv": [45, 10, 4], "commons-io": [45, 12, 6], "spring-petclinic": [40, 12, 6]}},
+ "labels": "two independent model-agent labellers per package (protocol LABELLING_PROTOCOL_JAVA.md); final = labeller A after full agreement, minus one excluded site (CSVFormat.java:1422, non-unique truncated key) and with constructor calls normalised to the class (see docs/16)"
+}

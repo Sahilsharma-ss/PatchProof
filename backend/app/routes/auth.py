@@ -1,12 +1,21 @@
+import logging
 
 import os
-import secrets
 import hmac
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, JSONResponse
+from sqlalchemy.orm import Session
+
+from app import security_config
+from app.deps import SESSION_COOKIE, current_user, get_db
+from app.services.oauth_state import OAuthStateStore
+from app.services.session_store import create_session, delete_session, upsert_user
+from database.connection import SessionLocal
+from database.models.user import User
 
 load_dotenv()
 
@@ -18,12 +27,40 @@ GITHUB_CALLBACK_URL = os.getenv(
     "GITHUB_CALLBACK_URL",
     "http://localhost:8000/api/auth/github/callback"
 )
-FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
+FRONTEND_URL = security_config.frontend_url()
 
-# Temporary in-memory storage for local development.
-# We will replace this with persistent encrypted database storage.
-oauth_states = set()
-user_sessions = {}
+# OAuth "state" values for the login redirect: bounded, expiring, single-use (see services/oauth_state.py).
+oauth_states = OAuthStateStore()
+
+
+def _cookie_secure() -> bool:
+    return security_config.cookie_secure()
+
+
+def _reconcile_links(db, user_id) -> None:
+    """Sign-in re-derives the user's repository links from GitHub (docs/23 section 10, mechanism 2). Never blocks or fails a login."""
+    try:
+        from app.authz import freshness, hook
+        freshness.reconcile_user(db, user_id, hook.get_verifier())
+    except Exception:                                           # noqa: BLE001 - the read-time check and MAX_STALE still bound access
+        db.rollback()
+        logging.getLogger(__name__).warning("login-time link reconciliation failed", exc_info=True)
+
+
+def _start_session(github_user: dict) -> str:
+    """Create/refresh the user and a login session; returns the cookie token."""
+    with SessionLocal() as db:
+        user = upsert_user(
+            db,
+            github_id=github_user["id"],
+            login=github_user["login"],
+            avatar_url=github_user.get("avatar_url"),
+            email=github_user.get("email"),
+        )
+        token = create_session(db, user)
+        db.commit()
+        _reconcile_links(db, user.user_id)
+        return token
 
 
 @router.get("/github/login")
@@ -34,8 +71,7 @@ async def github_login():
             detail="GITHUB_CLIENT_ID is not configured"
         )
 
-    state = secrets.token_urlsafe(32)
-    oauth_states.add(state)
+    state = oauth_states.issue()
 
     authorization_url = (
         "https://github.com/login/oauth/authorize"
@@ -50,7 +86,7 @@ async def github_login():
         key="oauth_state",
         value=state,
         httponly=True,
-        secure=os.getenv("COOKIE_SECURE", "false").lower() == "true",
+        secure=_cookie_secure(),
         samesite="lax",
         max_age=600
     )
@@ -79,18 +115,16 @@ async def github_callback(
 
     cookie_state = request.cookies.get("oauth_state")
 
+    # The cookie must match, and the state must be one we issued, unexpired and not yet used (consumed atomically).
     if (
         not cookie_state
-        or not hmac.compare_digest(cookie_state, state)
-        or state not in oauth_states
+        or not hmac.compare_digest(cookie_state.encode(), state.encode())
+        or not oauth_states.consume(state)
     ):
         raise HTTPException(
             status_code=400,
             detail="Invalid or expired OAuth state"
         )
-
-    # Prevent reusing the same state.
-    oauth_states.discard(state)
 
     if not GITHUB_CLIENT_SECRET:
         raise HTTPException(
@@ -150,18 +184,9 @@ async def github_callback(
 
         github_user = user_response.json()
 
-    # Create an opaque application session.
-    session_id = secrets.token_urlsafe(32)
-
-    user_sessions[session_id] = {
-        "access_token": access_token,
-        "github_user": {
-            "id": github_user["id"],
-            "login": github_user["login"],
-            "name": github_user.get("name"),
-            "avatar_url": github_user.get("avatar_url")
-        }
-    }
+    # Create an opaque application session in the database. The GitHub user
+    # access token is not kept: nothing uses it after this point.
+    session_id = await run_in_threadpool(_start_session, github_user)
 
     response = RedirectResponse(
         url=f"{FRONTEND_URL}/dashboard",
@@ -174,7 +199,7 @@ async def github_callback(
         key="patchproof_session",
         value=session_id,
         httponly=True,
-        secure=os.getenv("COOKIE_SECURE", "false").lower() == "true",
+        secure=_cookie_secure(),
         samesite="lax",
         max_age=86400,
         path="/"
@@ -184,29 +209,22 @@ async def github_callback(
 
 
 @router.get("/me")
-async def get_current_user(request: Request):
-    session_id = request.cookies.get("patchproof_session")
-
-    session = user_sessions.get(session_id)
-
-    if not session:
-        raise HTTPException(
-            status_code=401,
-            detail="Not authenticated"
-        )
-
+def get_current_user(user: User = Depends(current_user)):
     return {
         "authenticated": True,
-        "user": session["github_user"]
+        "user": {
+            "id": user.github_id,
+            "login": user.github_username,
+            "name": user.github_username,
+            "avatar_url": user.avatar_url
+        }
     }
 
 
 @router.post("/logout")
-async def logout(request: Request):
-    session_id = request.cookies.get("patchproof_session")
-
-    if session_id:
-        user_sessions.pop(session_id, None)
+def logout(request: Request, db: Session = Depends(get_db)):
+    delete_session(db, request.cookies.get(SESSION_COOKIE))
+    db.commit()
 
     response = JSONResponse({
         "message": "Logged out successfully"

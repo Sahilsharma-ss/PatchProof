@@ -1,0 +1,11 @@
+{
+ "language": "javascript",
+ "note": "Installed npm packages read as source (their lib/ directories), never executed, not committed. Proposed by the assistant from the project's installed packages; approved by the project owner on 2026-12-04 (decision D10, JavaScript).",
+ "packages": [
+  {"name": "enhanced-resolve", "version": "5.27.1", "license": "MIT", "path": "lib/"},
+  {"name": "postcss", "version": "8.5.32", "license": "MIT", "path": "lib/"},
+  {"name": "css-tree", "version": "3.2.1", "license": "MIT", "path": "lib/ (ES modules)"},
+  {"name": "undici", "version": "7.30.3", "license": "MIT", "path": "lib/ and index.js"}
+ ],
+ "sampling": {"seed": 7, "calls_imports_bases": {"enhanced-resolve": [45, 12, 0], "postcss": [45, 12, 3], "css-tree": [45, 14, 0], "undici": [45, 12, 6]}}
+}

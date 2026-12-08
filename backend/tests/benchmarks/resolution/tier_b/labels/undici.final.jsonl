@@ -1,0 +1,63 @@
+{"id": "lib/api/api-request.js:11:base:AsyncResource#0", "verdict": "external", "origin": "stdlib", "ext_path": "node:async_hooks.AsyncResource", "note": "external"}
+{"id": "lib/api/readable.js:3:import:node:assert#0", "verdict": "external", "origin": "stdlib", "ext_path": "node:assert", "note": "external"}
+{"id": "lib/core/constants.js:108:call:Object.setPrototypeOf#0", "verdict": "external", "origin": "builtin", "ext_path": "Object.setPrototypeOf", "note": "external"}
+{"id": "lib/core/errors.js:21:base:UndiciError#0", "verdict": "internal", "target": "lib/core/errors.js::UndiciError", "tier": "exact", "note": "resolves by scoping"}
+{"id": "lib/core/errors.js:39:base:UndiciError#0", "verdict": "internal", "target": "lib/core/errors.js::UndiciError", "tier": "exact", "note": "resolves by scoping"}
+{"id": "lib/core/request.js:387:call:InvalidArgumentError#0", "verdict": "internal", "target": "lib/core/errors.js::InvalidArgumentError", "tier": "exact", "note": "resolves by scoping"}
+{"id": "lib/core/util.js:24:call:assert#0", "verdict": "external", "origin": "stdlib", "ext_path": "node:assert", "note": "external"}
+{"id": "lib/core/util.js:209:call:InvalidArgumentError#0", "verdict": "internal", "target": "lib/core/errors.js::InvalidArgumentError", "tier": "exact", "note": "resolves by scoping"}
+{"id": "lib/core/util.js:452:call:Object.defineProperty#0", "verdict": "external", "origin": "builtin", "ext_path": "Object.defineProperty", "note": "external"}
+{"id": "lib/core/util.js:520:call:Buffer.from#0", "verdict": "external", "origin": "builtin", "ext_path": "Buffer.from", "note": "external"}
+{"id": "lib/dispatcher/balanced-pool.js:182:call:this[kClients].map(pool => pool[kNeedDrain]).reduce#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "reduce on result of map"}
+{"id": "lib/dispatcher/client-h1.js:295:call:assert#0", "verdict": "external", "origin": "stdlib", "ext_path": "node:assert", "note": "external"}
+{"id": "lib/dispatcher/client-h1.js:937:call:parser.finish#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "parser is this[kParser]"}
+{"id": "lib/dispatcher/client-h1.js:1494:call:assert#0", "verdict": "external", "origin": "stdlib", "ext_path": "node:assert", "note": "external"}
+{"id": "lib/dispatcher/client-h2.js:752:call:parseH2Headers#0", "verdict": "internal", "target": "lib/dispatcher/client-h2.js::parseH2Headers", "tier": "exact", "note": "resolves by scoping"}
+{"id": "lib/dispatcher/client.js:420:call:util.errorRequest#0", "verdict": "internal", "target": "lib/core/util.js::errorRequest", "tier": "exact", "note": "resolves by scoping"}
+{"id": "lib/dispatcher/dispatcher-base.js:183:call:this[kDispatch]#0", "verdict": "unresolvable", "reason": "dynamic_callee", "note": "computed member"}
+{"id": "lib/dispatcher/proxy-agent.js:274:call:this[kAgent].destroy#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "computed attribute receiver"}
+{"id": "lib/dispatcher/socks5-proxy-agent.js:16:call:Symbol#0", "verdict": "external", "origin": "builtin", "ext_path": "Symbol", "note": "external"}
+{"id": "lib/dispatcher/socks5-proxy-agent.js:187:call:URL#0", "verdict": "external", "origin": "stdlib", "ext_path": "node:url.URL", "note": "URL imported from node:url"}
+{"id": "lib/handler/deduplication-handler.js:500:call:this.#waitingHandlers.filter#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "array field method"}
+{"id": "lib/interceptor/cache.js:288:call:staleResponseRequiresRevalidation#0", "verdict": "internal", "target": "lib/interceptor/cache.js::staleResponseRequiresRevalidation", "tier": "exact", "note": "resolves by scoping"}
+{"id": "lib/interceptor/decompress.js:387:call:this.#onDecompressionEnd#0", "verdict": "internal", "target": "lib/interceptor/decompress.js::DecompressHandler.#onDecompressionEnd", "tier": "inferred", "note": "this private method"}
+{"id": "lib/interceptor/dns.js:347:call:family.ips.splice#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "untyped_receiver"}
+{"id": "lib/interceptor/response-error.js:7:base:DecoratorHandler#0", "verdict": "internal", "target": "lib/handler/decorator-handler.js::DecoratorHandler", "tier": "exact", "note": "resolves by scoping"}
+{"id": "lib/mock/mock-call-history.js:163:call:this.logs.filter#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "array field method"}
+{"id": "lib/mock/mock-pool.js:6:import:./mock-symbols:kClose#0", "verdict": "internal", "target": "lib/mock/mock-symbols.js", "tier": "exact", "note": "property of exported object"}
+{"id": "lib/mock/snapshot-agent.js:265:call:this.get#0", "verdict": "internal", "target": "lib/mock/mock-agent.js::MockAgent.get", "tier": "inferred", "note": "inherited, not overridden in SnapshotAgent"}
+{"id": "lib/mock/snapshot-recorder.js:3:import:node:fs/promises:readFile#0", "verdict": "external", "origin": "stdlib", "ext_path": "node:fs/promises.readFile", "note": "external"}
+{"id": "lib/mock/snapshot-recorder.js:435:call:writeFile#0", "verdict": "external", "origin": "stdlib", "ext_path": "node:fs/promises.writeFile", "note": "external"}
+{"id": "lib/util/date.js:381:call:date.charCodeAt#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "parameter"}
+{"id": "lib/web/cache/cache.js:41:call:webidl.util.markAsUncloneable#0", "verdict": "unresolvable", "reason": "callable_value", "note": "conditionally assigned function"}
+{"id": "lib/web/cookies/index.js:5:import:../webidl:webidl#0", "verdict": "internal", "target": "lib/web/webidl/index.js", "tier": "exact", "note": "module-level variable"}
+{"id": "lib/web/cookies/index.js:174:call:webidl.nullableConverter#0", "verdict": "internal", "target": "lib/web/webidl/index.js::webidl.nullableConverter", "tier": "exact", "note": "resolves by scoping"}
+{"id": "lib/web/cookies/parse.js:6:import:node:assert#0", "verdict": "external", "origin": "stdlib", "ext_path": "node:assert", "note": "external"}
+{"id": "lib/web/fetch/body.js:15:import:./data-url:serializeAMimeType#0", "verdict": "internal", "target": "lib/web/fetch/data-url.js::serializeAMimeType", "tier": "exact", "note": "resolves by scoping"}
+{"id": "lib/web/fetch/body.js:18:import:../infra:parseJSONFromBytes#0", "verdict": "internal", "target": "lib/web/infra/index.js::parseJSONFromBytes", "tier": "exact", "note": "resolves by scoping"}
+{"id": "lib/web/fetch/body.js:147:call:str.replace(/\\n/g, '%0A').replace#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "untyped_receiver"}
+{"id": "lib/web/fetch/body.js:157:call:Uint8Array#0", "verdict": "external", "origin": "builtin", "ext_path": "Uint8Array", "note": "external"}
+{"id": "lib/web/fetch/headers.js:466:call:webidl.converters.ByteString#0", "verdict": "internal", "target": "lib/web/webidl/index.js::webidl.converters.ByteString", "tier": "exact", "note": "resolves by scoping"}
+{"id": "lib/web/fetch/index.js:16:import:./util:simpleRangeHeaderValue#0", "verdict": "internal", "target": "lib/web/fetch/util.js::simpleRangeHeaderValue", "tier": "exact", "note": "resolves by scoping"}
+{"id": "lib/web/fetch/index.js:83:base:EE#0", "verdict": "external", "origin": "stdlib", "ext_path": "node:events", "note": "external"}
+{"id": "lib/web/fetch/index.js:1062:call:queueMicrotask#0", "verdict": "external", "origin": "builtin", "ext_path": "queueMicrotask", "note": "external"}
+{"id": "lib/web/fetch/index.js:1251:call:makeNetworkError#0", "verdict": "internal", "target": "lib/web/fetch/response.js::makeNetworkError", "tier": "exact", "note": "resolves by scoping"}
+{"id": "lib/web/fetch/index.js:1557:call:Buffer.from(`${username}:${password}`).toString#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "method on result of call"}
+{"id": "lib/web/fetch/index.js:2394:call:resolve#0", "verdict": "unresolvable", "reason": "callable_value", "note": "Promise executor parameter"}
+{"id": "lib/web/fetch/request.js:378:call:TypeError#0", "verdict": "external", "origin": "builtin", "ext_path": "TypeError", "note": "external"}
+{"id": "lib/web/fetch/response.js:555:call:setResponseHeaders#0", "verdict": "internal", "target": "lib/web/fetch/response.js::Response.setResponseHeaders", "tier": "inferred", "note": "destructured static, deleted at runtime but defined"}
+{"id": "lib/web/fetch/util.js:38:call:isValidEncodedURL#0", "verdict": "internal", "target": "lib/web/fetch/util.js::isValidEncodedURL", "tier": "exact", "note": "resolves by scoping"}
+{"id": "lib/web/fetch/util.js:726:call:Object.getPrototypeOf#1", "verdict": "external", "origin": "builtin", "ext_path": "Object.getPrototypeOf", "note": "external"}
+{"id": "lib/web/subresource-integrity/subresource-integrity.js:3:import:node:assert#0", "verdict": "external", "origin": "stdlib", "ext_path": "node:assert", "note": "external"}
+{"id": "lib/web/webidl/index.js:16:call:Function.call.bind#0", "verdict": "external", "origin": "builtin", "ext_path": "Function.call.bind", "note": "external"}
+{"id": "lib/web/webidl/index.js:357:call:webidl.errors.exception#0", "verdict": "internal", "target": "lib/web/webidl/index.js::webidl.errors.exception", "tier": "exact", "note": "resolves by scoping"}
+{"id": "lib/web/webidl/index.js:543:call:types.isArrayBuffer#0", "verdict": "external", "origin": "stdlib", "ext_path": "node:util.types.isArrayBuffer", "note": "external"}
+{"id": "lib/web/websocket/connection.js:3:import:./constants:opcodes#0", "verdict": "internal", "target": "lib/web/websocket/constants.js", "tier": "exact", "note": "module-level variable"}
+{"id": "lib/web/websocket/connection.js:196:call:getDecodeSplit#0", "verdict": "internal", "target": "lib/web/fetch/util.js::getDecodeSplit", "tier": "exact", "note": "resolves by scoping"}
+{"id": "lib/web/websocket/events.js:10:base:Event#0", "verdict": "external", "origin": "builtin", "ext_path": "Event", "note": "external"}
+{"id": "lib/web/websocket/receiver.js:474:call:Buffer.allocUnsafe#0", "verdict": "external", "origin": "builtin", "ext_path": "Buffer.allocUnsafe", "note": "external"}
+{"id": "lib/web/websocket/receiver.js:475:call:body.writeUInt16BE#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "local from external call"}
+{"id": "lib/web/websocket/sender.js:4:import:./constants:opcodes#0", "verdict": "internal", "target": "lib/web/websocket/constants.js", "tier": "exact", "note": "module-level variable"}
+{"id": "lib/web/websocket/stream/websocketstream.js:11:import:../receiver:ByteParser#0", "verdict": "internal", "target": "lib/web/websocket/receiver.js::ByteParser", "tier": "exact", "note": "resolves by scoping"}
+{"id": "lib/web/websocket/stream/websocketstream.js:391:call:utf8DecodeBytes#0", "verdict": "internal", "target": "lib/encoding/index.js::utf8DecodeBytes", "tier": "exact", "note": "resolves by scoping"}
+{"id": "lib/web/websocket/websocket.js:743:call:webidl.is.Blob#0", "verdict": "unresolvable", "reason": "callable_value", "note": "assigned result of MakeTypeAssertion()"}

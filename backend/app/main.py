@@ -1,16 +1,12 @@
-import sys
-from pathlib import Path
-
-# Add backend directory to sys.path so app can be imported when running directly
-backend_dir = Path(__file__).resolve().parent.parent
-if str(backend_dir) not in sys.path:
-    sys.path.insert(0, str(backend_dir))
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app import dependency_check, security_config
 from app.routes.auth import router as auth_router
+from app.routes.pull_requests import router as pull_requests_router
 from app.routes.repositories import router as repositories_router
+from app.routes.webhooks import router as webhooks_router
+from app.routes.retrieval import install_error_handlers, router as retrieval_router
 
 app = FastAPI(
     title="PR Sentinel API",
@@ -18,9 +14,12 @@ app = FastAPI(
     version="1.0.0"
 )
 
+security_config.validate()      # refuse to start with insecure cookies or a wildcard CORS origin
+_dependencies = dependency_check.enforce()      # refuse to start in an environment that cannot load every extractor
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=security_config.allowed_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -28,6 +27,10 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(repositories_router)
+app.include_router(retrieval_router)
+app.include_router(pull_requests_router)
+app.include_router(webhooks_router)
+install_error_handlers(app)
 
 
 @app.get("/")
@@ -37,9 +40,4 @@ def home():
 
 @app.get("/api/health")
 def health():
-    return {"status": "healthy"}
-
-
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)
+    return {"status": "healthy", "dependencies": "ok" if _dependencies.ok else "degraded"}

@@ -4,84 +4,39 @@ import time
 import jwt
 import httpx
 
-from pathlib import Path
-from dotenv import find_dotenv, load_dotenv
+from app.services.github_identity import select_user_installations
 
-load_dotenv(find_dotenv())
+from pathlib import Path
+from dotenv import load_dotenv
+
+load_dotenv()
 
 GITHUB_API = "https://api.github.com"
 
 APP_ID = os.getenv("GITHUB_APP_ID")
 PRIVATE_KEY_PATH = os.getenv("GITHUB_PRIVATE_KEY_PATH")
 
+if not APP_ID:
+    raise RuntimeError("GITHUB_APP_ID is missing from .env")
 
-def _resolve_private_key_path(path_str: str | None) -> Path | None:
-    if not path_str:
-        return None
-    raw_path = Path(path_str)
-    if raw_path.is_file():
-        return raw_path.resolve()
+if not PRIVATE_KEY_PATH:
+    raise RuntimeError("GITHUB_PRIVATE_KEY_PATH is missing from .env")
 
-    candidates = [
-        Path(__file__).resolve().parents[2] / raw_path,  # backend / <path>
-        Path(__file__).resolve().parents[3] / raw_path,  # workspace root / <path>
-        Path.cwd() / raw_path,                           # current working dir / <path>
-    ]
-    for candidate in candidates:
-        if candidate.is_file():
-            return candidate.resolve()
+private_key_path = Path(PRIVATE_KEY_PATH)
 
-    # Fallback: check for any .pem file inside backend/secrets or secrets/
-    for folder in [
-        Path(__file__).resolve().parents[2] / "secrets",
-        Path(__file__).resolve().parents[3] / "secrets",
-        Path.cwd() / "secrets",
-    ]:
-        if folder.is_dir():
-            pem_files = list(folder.glob("*.pem"))
-            if pem_files:
-                return pem_files[0].resolve()
+if not private_key_path.is_absolute():
+    private_key_path = Path(__file__).resolve().parents[2] / private_key_path
 
-    return None
-
-
-def get_private_key() -> str:
-    global PRIVATE_KEY
-    if PRIVATE_KEY:
-        return PRIVATE_KEY
-
-    resolved_path = _resolve_private_key_path(PRIVATE_KEY_PATH)
-    if resolved_path and resolved_path.is_file():
-        with open(resolved_path, "r", encoding="utf-8") as key_file:
-            PRIVATE_KEY = key_file.read()
-        return PRIVATE_KEY
-
+if not private_key_path.is_file():
     raise RuntimeError(
-        f"GitHub private key not found. Configured path: '{PRIVATE_KEY_PATH}'. "
-        "Please place your GitHub App private key (.pem) in 'backend/secrets/' or update GITHUB_PRIVATE_KEY_PATH in .env."
+        f"GitHub private key not found: {private_key_path}"
     )
 
-
-PRIVATE_KEY: str | None = None
-_initial_key_path = _resolve_private_key_path(PRIVATE_KEY_PATH)
-if _initial_key_path and _initial_key_path.is_file():
-    try:
-        with open(_initial_key_path, "r", encoding="utf-8") as key_file:
-            PRIVATE_KEY = key_file.read()
-    except Exception as e:
-        print(f"[WARNING] Could not read GitHub private key at {_initial_key_path}: {e}")
-else:
-    print(
-        f"[INFO] GitHub private key not found at configured path '{PRIVATE_KEY_PATH}'. "
-        "Server started. GitHub App endpoints will require a valid .pem key in 'backend/secrets/'."
-    )
+with open(private_key_path, "r", encoding="utf-8") as key_file:
+    PRIVATE_KEY = key_file.read()
 
 
 def generate_app_jwt():
-    if not APP_ID:
-        raise RuntimeError("GITHUB_APP_ID is missing from .env")
-
-    private_key = get_private_key()
     now = int(time.time())
 
     payload = {
@@ -92,7 +47,7 @@ def generate_app_jwt():
 
     return jwt.encode(
         payload,
-        private_key,
+        PRIVATE_KEY,
         algorithm="RS256"
     )
 
@@ -146,10 +101,10 @@ async def create_installation_token(
 
         return response.json()
 
-async def get_user_installation_repositories(github_username: str):
+async def get_user_installation_repositories(github_user_id: int):
     """
     Fetch repositories accessible through PatchProof installations
-    belonging to the authenticated GitHub user.
+    belonging to the authenticated GitHub user (matched by immutable account id, see github_identity).
     """
 
     app_jwt = generate_app_jwt()
@@ -164,24 +119,26 @@ async def get_user_installation_repositories(github_username: str):
 
     async with httpx.AsyncClient(timeout=30.0) as client:
 
-        # Get installations of this GitHub App.
-        installations_response = await client.get(
-            f"{GITHUB_API}/app/installations",
-            headers=app_headers,
-            params={"per_page": 100}
-        )
+        # Get installations of this GitHub App, every page (the endpoint returns at most 100 per page).
+        installations = []
+        page = 1
+        while True:
+            installations_response = await client.get(
+                f"{GITHUB_API}/app/installations",
+                headers=app_headers,
+                params={"per_page": 100, "page": page}
+            )
 
-        installations_response.raise_for_status()
+            installations_response.raise_for_status()
 
-        installations = installations_response.json()
+            batch = installations_response.json()
+            installations.extend(batch)
+            if len(batch) < 100:
+                break
+            page += 1
 
-        # Filter installations by GitHub account.
-        user_installations = [
-            installation
-            for installation in installations
-            if installation.get("account", {}).get("login", "").lower()
-            == github_username.lower()
-        ]
+        # Keep this user's own, active installations (by account id and type, not by login).
+        user_installations = select_user_installations(installations, github_user_id)
 
         if not user_installations:
             return []

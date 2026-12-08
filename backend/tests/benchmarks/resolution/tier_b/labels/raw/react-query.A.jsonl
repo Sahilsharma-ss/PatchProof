@@ -1,0 +1,54 @@
+{"id": "src/HydrationBoundary.tsx:90:call:useQueryClient#0", "verdict": "internal", "target": "src/QueryClientProvider.tsx::useQueryClient", "tier": "exact", "tags": [], "note": ""}
+{"id": "src/HydrationBoundary.tsx:92:call:React.useRef#0", "verdict": "external", "origin": "third_party", "ext_path": "react.useRef", "tags": [], "note": ""}
+{"id": "src/HydrationBoundary.tsx:93:call:React.useEffect#0", "verdict": "external", "origin": "third_party", "ext_path": "react.useEffect", "tags": [], "note": ""}
+{"id": "src/HydrationBoundary.tsx:113:call:React.useMemo#0", "verdict": "external", "origin": "third_party", "ext_path": "react.useMemo", "tags": [], "note": ""}
+{"id": "src/QueryClientProvider.tsx:2:import:react:*#0", "verdict": "external", "origin": "third_party", "ext_path": "react", "tags": [], "note": ""}
+{"id": "src/QueryClientProvider.tsx:3:import:@tanstack/query-core:QueryClient#0", "verdict": "external", "origin": "third_party", "ext_path": "@tanstack/query-core.QueryClient", "tags": [], "note": ""}
+{"id": "src/QueryClientProvider.tsx:8:call:React.createContext#0", "verdict": "external", "origin": "third_party", "ext_path": "react.createContext", "tags": [], "note": ""}
+{"id": "src/QueryClientProvider.tsx:75:call:client.unmount#0", "verdict": "unresolvable", "reason": "untyped_receiver", "tags": [], "note": ""}
+{"id": "src/QueryClientProvider.tsx:80:call:QueryClientContext.Provider#0", "verdict": "unresolvable", "reason": "untyped_receiver", "tags": [], "note": ""}
+{"id": "src/QueryErrorResetBoundary.tsx:103:call:React.useContext#0", "verdict": "external", "origin": "third_party", "ext_path": "react.useContext", "tags": [], "note": ""}
+{"id": "src/QueryErrorResetBoundary.tsx:166:call:children#0", "verdict": "unresolvable", "reason": "callable_value", "tags": [], "note": ""}
+{"id": "src/errorBoundaryUtils.ts:2:import:@tanstack/query-core:shouldThrowError#0", "verdict": "external", "origin": "third_party", "ext_path": "@tanstack/query-core.shouldThrowError", "tags": [], "note": ""}
+{"id": "src/index.ts:36:import:./useQueries:QueriesResults#0", "verdict": "internal", "target": "src/useQueries.ts::QueriesResults", "tier": "exact", "tags": [], "note": ""}
+{"id": "src/infiniteQueryOptions.ts:1:import:@tanstack/query-core:QueryKey#0", "verdict": "external", "origin": "third_party", "ext_path": "@tanstack/query-core.QueryKey", "tags": [], "note": ""}
+{"id": "src/queryOptions.ts:1:import:@tanstack/query-core:OmitKeyof#0", "verdict": "external", "origin": "third_party", "ext_path": "@tanstack/query-core.OmitKeyof", "tags": [], "note": ""}
+{"id": "src/suspense.ts:45:call:Math.max#0", "verdict": "external", "origin": "builtin", "ext_path": "Math.max", "tags": [], "note": ""}
+{"id": "src/suspense.ts:50:call:clamp#0", "verdict": "internal", "target": "src/suspense.ts::ensureSuspenseTimers.clamp", "tier": "exact", "tags": [], "note": ""}
+{"id": "src/suspense.ts:100:call:observer.fetchOptimistic#0", "verdict": "unresolvable", "reason": "untyped_receiver", "tags": [], "note": ""}
+{"id": "src/suspense.ts:100:call:observer.fetchOptimistic(defaultedOptions).catch#0", "verdict": "unresolvable", "reason": "untyped_receiver", "tags": [], "note": ""}
+{"id": "src/suspense.ts:101:call:errorResetBoundary.clearReset#0", "verdict": "internal", "target": "src/QueryErrorResetBoundary.tsx::QueryErrorResetBoundaryValue.clearReset", "tier": "inferred", "tags": [], "note": ""}
+{"id": "src/types.ts:3:import:@tanstack/query-core:Override#0", "verdict": "external", "origin": "third_party", "ext_path": "@tanstack/query-core.Override", "tags": [], "note": ""}
+{"id": "src/useBaseQuery.ts:64:call:useQueryErrorResetBoundary#0", "verdict": "internal", "target": "src/QueryErrorResetBoundary.tsx::useQueryErrorResetBoundary", "tier": "exact", "tags": [], "note": ""}
+{"id": "src/useBaseQuery.ts:95:call:React.useState#0", "verdict": "external", "origin": "third_party", "ext_path": "react.useState", "tags": [], "note": ""}
+{"id": "src/useBaseQuery.ts:97:call:Observer#0", "verdict": "unresolvable", "reason": "callable_value", "tags": [], "note": ""}
+{"id": "src/useBaseQuery.ts:115:call:notifyManager.batchCalls#0", "verdict": "external", "origin": "third_party", "ext_path": "@tanstack/query-core.notifyManager.batchCalls", "tags": [], "note": ""}
+{"id": "src/useBaseQuery.ts:127:call:observer.getCurrentResult#0", "verdict": "unresolvable", "reason": "untyped_receiver", "tags": [], "note": ""}
+{"id": "src/useBaseQuery.ts:131:call:shouldSuspend#0", "verdict": "internal", "target": "src/suspense.ts::shouldSuspend", "tier": "exact", "tags": [], "note": ""}
+{"id": "src/useBaseQuery.ts:132:call:fetchOptimistic#0", "verdict": "internal", "target": "src/suspense.ts::fetchOptimistic", "tier": "exact", "tags": [], "note": ""}
+{"id": "src/useInfiniteQuery.ts:359:call:useBaseQuery#0", "verdict": "internal", "target": "src/useBaseQuery.ts::useBaseQuery", "tier": "exact", "tags": [], "note": ""}
+{"id": "src/useIsFetching.ts:50:call:notifyManager.batchCalls#0", "verdict": "external", "origin": "third_party", "ext_path": "@tanstack/query-core.notifyManager.batchCalls", "tags": [], "note": ""}
+{"id": "src/useIsFetching.ts:50:call:queryCache.subscribe#0", "verdict": "unresolvable", "reason": "untyped_receiver", "tags": [], "note": ""}
+{"id": "src/useMutation.ts:2:import:@tanstack/query-core:MutationObserver#0", "verdict": "external", "origin": "third_party", "ext_path": "@tanstack/query-core.MutationObserver", "tags": [], "note": ""}
+{"id": "src/useMutation.ts:9:import:./QueryClientProvider:useQueryClient#0", "verdict": "internal", "target": "src/QueryClientProvider.tsx::useQueryClient", "tier": "exact", "tags": [], "note": ""}
+{"id": "src/useMutation.ts:206:call:React.useEffect#0", "verdict": "external", "origin": "third_party", "ext_path": "react.useEffect", "tags": [], "note": ""}
+{"id": "src/useMutation.ts:213:call:observer.subscribe#0", "verdict": "unresolvable", "reason": "untyped_receiver", "tags": [], "note": ""}
+{"id": "src/useMutation.ts:217:call:observer.getCurrentResult#0", "verdict": "unresolvable", "reason": "untyped_receiver", "tags": [], "note": ""}
+{"id": "src/useMutationState.ts:98:call:mutations.map#0", "verdict": "unresolvable", "reason": "untyped_receiver", "tags": [], "note": ""}
+{"id": "src/useMutationState.ts:192:call:createSnapshotFactory#0", "verdict": "internal", "target": "src/useMutationState.ts::createSnapshotFactory", "tier": "exact", "tags": [], "note": ""}
+{"id": "src/usePrefetchInfiniteQuery.tsx:70:call:client.getQueryState#0", "verdict": "unresolvable", "reason": "untyped_receiver", "tags": [], "note": ""}
+{"id": "src/usePrefetchQuery.tsx:56:call:client.getQueryState#0", "verdict": "unresolvable", "reason": "untyped_receiver", "tags": [], "note": ""}
+{"id": "src/useQueries.ts:22:import:@tanstack/query-core:ThrowOnError#0", "verdict": "external", "origin": "third_party", "ext_path": "@tanstack/query-core.ThrowOnError", "tags": [], "note": ""}
+{"id": "src/useQueries.ts:386:call:useIsRestoring#0", "verdict": "internal", "target": "src/IsRestoringProvider.ts::useIsRestoring", "tier": "exact", "tags": [], "note": ""}
+{"id": "src/useQueries.ts:428:call:observer.getOptimisticResult#0", "verdict": "unresolvable", "reason": "untyped_receiver", "tags": [], "note": ""}
+{"id": "src/useQueries.ts:433:call:React.useEffect#0", "verdict": "external", "origin": "third_party", "ext_path": "react.useEffect", "tags": [], "note": ""}
+{"id": "src/useQueries.ts:441:call:React.useSyncExternalStore#0", "verdict": "external", "origin": "third_party", "ext_path": "react.useSyncExternalStore", "tags": [], "note": ""}
+{"id": "src/useQueries.ts:458:call:optimisticResult.flatMap#0", "verdict": "unresolvable", "reason": "untyped_receiver", "tags": [], "note": ""}
+{"id": "src/useQueries.ts:461:call:shouldSuspend#0", "verdict": "internal", "target": "src/suspense.ts::shouldSuspend", "tier": "exact", "tags": [], "note": ""}
+{"id": "src/useQueries.ts:492:call:getCombinedResult#0", "verdict": "unresolvable", "reason": "callable_value", "tags": [], "note": ""}
+{"id": "src/useQuery.ts:4:import:@tanstack/query-core:QueryKey#0", "verdict": "external", "origin": "third_party", "ext_path": "@tanstack/query-core.QueryKey", "tags": [], "note": ""}
+{"id": "src/useSuspenseInfiniteQuery.ts:124:call:useBaseQuery#0", "verdict": "internal", "target": "src/useBaseQuery.ts::useBaseQuery", "tier": "exact", "tags": [], "note": ""}
+{"id": "src/useSuspenseQueries.ts:3:import:./suspense:defaultThrowOnError#0", "verdict": "internal", "target": "src/suspense.ts::defaultThrowOnError", "tier": "exact", "tags": [], "note": ""}
+{"id": "src/useSuspenseQueries.ts:5:import:@tanstack/query-core:QueryClient#0", "verdict": "external", "origin": "third_party", "ext_path": "@tanstack/query-core.QueryClient", "tags": [], "note": ""}
+{"id": "src/useSuspenseQuery.ts:2:import:@tanstack/query-core:skipToken#0", "verdict": "external", "origin": "third_party", "ext_path": "@tanstack/query-core.skipToken", "tags": [], "note": ""}
+{"id": "src/useSuspenseQuery.ts:84:call:console.error#0", "verdict": "external", "origin": "builtin", "ext_path": "console.error", "tags": [], "note": ""}

@@ -1,0 +1,47 @@
+{"id": "alembic/autogenerate/api.py:32:import:..runtime.environment:NameFilterType#0", "verdict": "internal", "target": "alembic/runtime/environment.py", "tier": "exact", "note": "module-level alias in environment.py"}
+{"id": "alembic/autogenerate/compare/schema.py:20:call:logging.getLogger#0", "verdict": "external", "origin": "stdlib", "ext_path": "logging.getLogger", "note": "stdlib logging"}
+{"id": "alembic/autogenerate/compare/util.py:70:call:self.inspector.dialect._overrides_default#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "method on external SQLAlchemy dialect"}
+{"id": "alembic/autogenerate/render.py:1004:call:mod.startswith#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "mod is str from __module__ of unknown type"}
+{"id": "alembic/command.py:547:call:ScriptDirectory.from_config#0", "verdict": "internal", "target": "alembic/script/base.py::ScriptDirectory.from_config", "tier": "exact", "note": "classmethod via imported class"}
+{"id": "alembic/command.py:677:call:rev_obj.cmd_format#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "comprehension loop variable"}
+{"id": "alembic/config.py:276:call:isinstance#0", "verdict": "external", "origin": "builtin", "ext_path": "isinstance", "note": "builtin"}
+{"id": "alembic/ddl/impl.py:789:call:self._create_metadata_constraint_sig#0", "verdict": "internal", "target": "alembic/ddl/impl.py::DefaultImpl._create_metadata_constraint_sig", "tier": "inferred", "note": "self call, subclass may override"}
+{"id": "alembic/ddl/mssql.py:287:base:ClauseElement#0", "verdict": "external", "origin": "third_party", "ext_path": "sqlalchemy.sql.elements.ClauseElement", "note": "imported from sqlalchemy"}
+{"id": "alembic/ddl/mssql.py:303:base:Executable#0", "verdict": "external", "origin": "third_party", "ext_path": "sqlalchemy.sql.base.Executable", "note": "imported from sqlalchemy"}
+{"id": "alembic/ddl/mssql.py:480:call:\"exec sp_dropextendedproperty 'MS_Description', 'schema', {}, 'table', {}, 'column', {}\".format#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "method on str literal; builtin str class not covered"}
+{"id": "alembic/ddl/mysql.py:368:call:self._create_metadata_constraint_sig#0", "verdict": "internal", "target": "alembic/ddl/impl.py::DefaultImpl._create_metadata_constraint_sig", "tier": "inferred", "note": "self call; found in base DefaultImpl"}
+{"id": "alembic/ddl/mysql.py:372:call:set(conn_fk_by_sig).intersection#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "method on builtin set instance"}
+{"id": "alembic/ddl/mysql.py:380:call:mdfk.ondelete.lower#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "attribute of untyped loop var mdfk"}
+{"id": "alembic/ddl/postgresql.py:24:import:sqlalchemy.schema:CreateIndex#0", "verdict": "external", "origin": "third_party", "ext_path": "sqlalchemy.schema.CreateIndex", "note": "sqlalchemy import"}
+{"id": "alembic/ddl/sqlite.py:23:import:..util.sqla_compat:compiles#0", "verdict": "external", "origin": "third_party", "ext_path": "sqlalchemy.ext.compiler.compiles", "note": "runtime binding is sqlalchemy compiles; def is TYPE_CHECKING only"}
+{"id": "alembic/op.pyi:5:import:contextlib:contextmanager#0", "verdict": "external", "origin": "stdlib", "ext_path": "contextlib.contextmanager", "note": "stdlib import"}
+{"id": "alembic/operations/batch.py:27:import:..util.sqla_compat:_copy#0", "verdict": "internal", "target": "alembic/util/sqla_compat.py::_copy", "tier": "exact", "note": "module-level function in sqla_compat"}
+{"id": "alembic/operations/batch.py:348:call:OrderedDict#0", "verdict": "external", "origin": "third_party", "ext_path": "sqlalchemy.util.OrderedDict", "note": "imported from sqlalchemy.util"}
+{"id": "alembic/operations/batch.py:593:call:enumerate#0", "verdict": "external", "origin": "builtin", "ext_path": "enumerate", "note": "builtin"}
+{"id": "alembic/operations/batch.py:755:call:ValueError#0", "verdict": "external", "origin": "builtin", "ext_path": "ValueError", "note": "builtin"}
+{"id": "alembic/operations/ops.py:107:call:cls.add_constraint_ops.dispatch(constraint.__visit_name__)#0", "verdict": "unresolvable", "reason": "dynamic_callee", "note": "result of dispatch(...) is called"}
+{"id": "alembic/operations/ops.py:745:call:AddConstraintOp.register_add_constraint#0", "verdict": "internal", "target": "alembic/operations/ops.py::AddConstraintOp.register_add_constraint", "tier": "exact", "note": "classmethod via named class"}
+{"id": "alembic/operations/ops.py:2062:call:cls#0", "verdict": "internal", "target": "alembic/operations/ops.py::AddColumnOp", "tier": "inferred", "note": "cls(...) in classmethod; may be a subclass"}
+{"id": "alembic/runtime/migration.py:20:import:sqlalchemy:select#0", "verdict": "external", "origin": "third_party", "ext_path": "sqlalchemy.select", "note": "sqlalchemy import"}
+{"id": "alembic/script/base.py:267:call:self._catch_revision_errors#0", "verdict": "internal", "target": "alembic/script/base.py::ScriptDirectory._catch_revision_errors", "tier": "inferred", "note": "self method call"}
+{"id": "alembic/script/base.py:583:call:path.exists#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "method on external pathlib.Path instance"}
+{"id": "alembic/script/base.py:831:call:Path#0", "verdict": "external", "origin": "stdlib", "ext_path": "pathlib.Path", "note": "stdlib constructor"}
+{"id": "alembic/script/revision.py:1305:call:self.get_revision#0", "verdict": "internal", "target": "alembic/script/revision.py::RevisionMap.get_revision", "tier": "inferred", "note": "self method call"}
+{"id": "alembic/testing/env.py:284:call:_write_config_file#0", "verdict": "internal", "target": "alembic/testing/env.py::_write_config_file", "tier": "exact", "note": "module-level function"}
+{"id": "alembic/testing/fixtures.py:133:call:drop_all_tables_from_metadata#0", "verdict": "external", "origin": "third_party", "ext_path": "sqlalchemy.testing.util.drop_all_tables_from_metadata", "note": "imported from sqlalchemy.testing.util"}
+{"id": "alembic/testing/fixtures.py:139:base:TestBase#0", "verdict": "internal", "target": "alembic/testing/fixtures.py::TestBase", "tier": "exact", "note": "class defined in same module"}
+{"id": "alembic/testing/requirements.py:10:base:Requirements#0", "verdict": "external", "origin": "third_party", "ext_path": "sqlalchemy.testing.requirements.Requirements", "note": "sqlalchemy import"}
+{"id": "alembic/testing/schemacompare.py:65:call:ClauseList#0", "verdict": "external", "origin": "third_party", "ext_path": "sqlalchemy.sql.elements.ClauseList", "note": "sqlalchemy import"}
+{"id": "alembic/testing/suite/_autogen_fixtures.py:19:import:sqlalchemy:Table#0", "verdict": "external", "origin": "third_party", "ext_path": "sqlalchemy.Table", "note": "sqlalchemy import"}
+{"id": "alembic/testing/suite/_autogen_fixtures.py:146:call:String#0", "verdict": "external", "origin": "third_party", "ext_path": "sqlalchemy.String", "note": "sqlalchemy import"}
+{"id": "alembic/testing/suite/_autogen_fixtures.py:248:call:Column#0", "verdict": "external", "origin": "third_party", "ext_path": "sqlalchemy.Column", "note": "sqlalchemy import"}
+{"id": "alembic/testing/suite/test_autogen_computed.py:64:call:sa.Computed#0", "verdict": "external", "origin": "third_party", "ext_path": "sqlalchemy.Computed", "note": "sa is sqlalchemy"}
+{"id": "alembic/testing/suite/test_autogen_diffs.py:206:call:self._fixture#0", "verdict": "internal", "target": "alembic/testing/suite/_autogen_fixtures.py::AutogenFixtureTest._fixture", "tier": "inferred", "note": "self call; overloaded def in base class"}
+{"id": "alembic/testing/suite/test_autogen_fks.py:50:call:Column#0", "verdict": "external", "origin": "third_party", "ext_path": "sqlalchemy.Column", "note": "sqlalchemy import"}
+{"id": "alembic/testing/suite/test_autogen_fks.py:52:call:Column#0", "verdict": "external", "origin": "third_party", "ext_path": "sqlalchemy.Column", "note": "sqlalchemy import"}
+{"id": "alembic/testing/suite/test_autogen_fks.py:356:call:String#0", "verdict": "external", "origin": "third_party", "ext_path": "sqlalchemy.String", "note": "sqlalchemy import"}
+{"id": "alembic/testing/suite/test_autogen_fks.py:442:call:ForeignKeyConstraint#0", "verdict": "external", "origin": "third_party", "ext_path": "sqlalchemy.ForeignKeyConstraint", "note": "sqlalchemy import"}
+{"id": "alembic/testing/suite/test_autogen_identity.py:109:call:testing.combinations#0", "verdict": "external", "origin": "third_party", "ext_path": "sqlalchemy.testing.config.combinations", "note": "alembic.testing re-exports sqlalchemy.testing.config.combinations"}
+{"id": "alembic/testing/suite/test_environment.py:3:import:...migration:MigrationContext#0", "verdict": "internal", "target": "alembic/runtime/migration.py::MigrationContext", "tier": "exact", "note": "alembic.migration star-imports runtime.migration"}
+{"id": "alembic/util/editor.py:52:call:OSError#0", "verdict": "external", "origin": "builtin", "ext_path": "OSError", "note": "builtin"}
+{"id": "alembic/util/sqla_compat.py:189:call:connection.get_transaction#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "method on external SQLAlchemy Connection"}

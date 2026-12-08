@@ -1,11 +1,16 @@
-import os
-import subprocess
-from pathlib import Path
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.concurrency import run_in_threadpool
+from sqlalchemy.orm import Session
 
-from app.routes.auth import user_sessions
+from app.authz import hook as authz_hook
+from app.deps import current_user, get_db
+from app.services import repo_registry
+from app.indexing import queue
 from app.services.github_app import get_user_installation_repositories
-from app.services.github_app import create_installation_token
+from database.connection import SessionLocal
+from database.models.repository import Repository
+from database.models.user import User
+
 router = APIRouter(
     prefix="/api/repositories",
     tags=["Repositories"]
@@ -13,34 +18,10 @@ router = APIRouter(
 
 
 @router.get("")
-async def get_repositories(request: Request):
-
-    # 1. Get the current application session.
-    session_id = request.cookies.get("patchproof_session")
-    session = user_sessions.get(session_id)
-
-    if not session:
-        raise HTTPException(
-            status_code=401,
-            detail="Please login with GitHub first."
-        )
-
-    # 2. Get authenticated GitHub username.
-    github_user = session.get("github_user")
-
-    if not github_user:
-        raise HTTPException(
-            status_code=401,
-            detail="GitHub user information not found."
-        )
-
-    github_username = github_user["login"]
-
-    # 3. Fetch repositories through the GitHub App installation.
+async def get_repositories(user: User = Depends(current_user)):
+    # Fetch repositories through the GitHub App installation.
     try:
-        repositories = await get_user_installation_repositories(
-            github_username
-        )
+        repositories = await get_user_installation_repositories(user.github_id)
 
     except Exception as error:
         print("Repository fetch error:", repr(error))
@@ -55,47 +36,40 @@ async def get_repositories(request: Request):
         "repositories": repositories
     }
 
-@router.post("/{repository_id}/clone")
+
+def _register(user_id, selected_repo: dict):
+    """Store the repository, link it to the user; returns (repo_id, full_name)."""
+    with SessionLocal() as db:
+        repo = repo_registry.upsert_repository(db, selected_repo)
+        repo_registry.link_user(db, user_id, repo.repo_id)
+        db.commit()
+        return repo.repo_id, repo.full_name
+
+
+@router.post("/{repository_id}/clone", status_code=202)
 async def clone_repository(
     repository_id: int,
-    request: Request
+    user: User = Depends(current_user),
+    full: bool = False,
 ):
-    # 1. Authenticate the application session.
-    session_id = request.cookies.get("patchproof_session")
-    session = user_sessions.get(session_id)
+    """
+    Register the repository and ask the indexing worker to bring it up to date ("Refresh and rescan").
 
-    if not session:
-        raise HTTPException(
-            status_code=401,
-            detail="Please login with GitHub first."
-        )
-
-    github_user = session.get("github_user", {})
-    github_username = github_user.get("login")
-
-    if not github_username:
-        raise HTTPException(
-            status_code=401,
-            detail="GitHub user information is missing."
-        )
-
-    # 2. Retrieve repositories available to this user.
+    The request only records the work: a durable job (incremental by default, `?full=true` for an explicit full rebuild) that a
+    worker process (`python -m app.indexing.worker`) claims. Repeated clicks coalesce into one queued job; a full request
+    supersedes a queued incremental one. Poll GET /{repository_id}/status: `state` is SCANNING while work is queued or running.
+    """
+    # 1. The repository must be accessible through PatchProof for this user.
     try:
-        repositories = await get_user_installation_repositories(
-            github_username
-        )
+        repositories = await get_user_installation_repositories(user.github_id)
     except Exception:
         raise HTTPException(
             status_code=502,
             detail="Could not verify repository access."
         )
 
-    # 3. Verify the selected repository is accessible.
     selected_repo = next(
-        (
-            repo for repo in repositories
-            if repo["id"] == repository_id
-        ),
+        (repo for repo in repositories if repo["id"] == repository_id),
         None
     )
 
@@ -105,130 +79,39 @@ async def clone_repository(
             detail="This repository is not accessible through PatchProof."
         )
 
-    installation_id = selected_repo["installation_id"]
+    # 2. Record the repository and who may see it; 3. enqueue the work (the worker mints its own repository-scoped token).
+    repo_id, full_name = await run_in_threadpool(_register, user.user_id, selected_repo)
+    job_id = await run_in_threadpool(_enqueue, repo_id, "FULL" if full else "INCREMENTAL", user.user_id)
+    message = ("Full rebuild queued." if full else "Refresh queued.") + " A worker will pick it up shortly."
 
-    # 4. Generate a token restricted to this repository.
-    try:
-        token_data = await create_installation_token(
-            installation_id,
-            repository_ids=[repository_id]
-        )
+    status = await run_in_threadpool(_status_for, repo_id)
+    return {"message": message, "repository": full_name, "job_id": str(job_id), "status": status}
 
-        installation_token = token_data["token"]
 
-    except Exception as error:
-        print("Installation token error:", repr(error))
-        raise HTTPException(
-            status_code=502,
-            detail="Could not generate repository access token."
-        )
+def _enqueue(repo_id, kind: str, user_id):
+    with SessionLocal() as db:
+        job_id = queue.enqueue(db, repo_id, kind, priority=50, payload={"source": "refresh", "requested_by": str(user_id)})
+        db.commit()
+        return job_id
 
-    # 5. Prepare a safe local workspace path.
-    workspace_root = Path(
-        os.getenv("WORKSPACE_ROOT", "./workspaces")
-    )
 
-    if not workspace_root.is_absolute():
-        workspace_root = (
-            Path(__file__).resolve().parents[2] / workspace_root
-        )
+def _status_for(repo_id):
+    with SessionLocal() as db:
+        return repo_registry.get_status(db, db.get(Repository, repo_id))
 
-    repo_directory = (
-        workspace_root
-        / str(github_user["id"])
-        / str(repository_id)
-    )
 
-    repo_directory.parent.mkdir(
-        parents=True,
-        exist_ok=True
-    )
+@router.get("/{repository_id}/status")
+def repository_status(
+    repository_id: int,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """Progress and summary for a repository the current user has registered."""
+    authz_hook.refresh_link(db, user.user_id, repository_id)
+    repo = repo_registry.get_by_github_id(db, repository_id)
 
-    # Avoid overwriting an existing clone.
-    if repo_directory.exists():
-        raise HTTPException(
-            status_code=409,
-            detail="Repository is already cloned in this workspace."
-        )
+    # Same answer for "does not exist" and "not yours": do not reveal which.
+    if repo is None or not repo_registry.user_can_access(db, user.user_id, repo.repo_id):
+        raise HTTPException(status_code=404, detail="Repository not found.")
 
-    # 6. Clone securely without putting the token in the URL
-    # or command-line arguments.
-    import base64
-
-    credentials = f"x-access-token:{installation_token}"
-    encoded_credentials = base64.b64encode(
-        credentials.encode("utf-8")
-    ).decode("ascii")
-
-    git_environment = os.environ.copy()
-
-    git_environment["GIT_CONFIG_COUNT"] = "1"
-    git_environment["GIT_CONFIG_KEY_0"] = "http.extraheader"
-    git_environment["GIT_CONFIG_VALUE_0"] = (
-        f"AUTHORIZATION: basic {encoded_credentials}"
-    )
-
-    try:
-        result = subprocess.run(
-            [
-                "git",
-                "clone",
-                "--",
-                selected_repo["html_url"],
-                str(repo_directory)
-            ],
-            env=git_environment,
-            capture_output=True,
-            text=True,
-            timeout=600,
-            check=False
-        )
-
-        if result.returncode != 0:
-            raise RuntimeError(
-                result.stderr[-2000:]
-            )
-
-        # Get the cloned commit SHA.
-        commit_result = subprocess.run(
-            [
-                "git",
-                "-C",
-                str(repo_directory),
-                "rev-parse",
-                "HEAD"
-            ],
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=True
-        )
-
-        commit_sha = commit_result.stdout.strip()
-
-        return {
-            "message": "Repository cloned successfully.",
-            "repository": selected_repo["full_name"],
-            "local_path": str(repo_directory.resolve()),
-            "commit_sha": commit_sha
-        }
-
-    except subprocess.TimeoutExpired:
-        import shutil
-        shutil.rmtree(repo_directory, ignore_errors=True)
-
-        raise HTTPException(
-            status_code=504,
-            detail="Repository cloning timed out."
-        )
-
-    except Exception as error:
-        import shutil
-        shutil.rmtree(repo_directory, ignore_errors=True)
-
-        print("Clone error:", repr(error))
-
-        raise HTTPException(
-            status_code=500,
-            detail="Repository cloning failed. Check backend logs."
-        )
+    return repo_registry.get_status(db, repo)

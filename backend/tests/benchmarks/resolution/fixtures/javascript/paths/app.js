@@ -1,0 +1,24 @@
+import { u } from "./src/utils";  //=> import ./src/utils:u | internal src/utils/index.js::u exact
+import { s } from "./src/utils/str";  //=> import ./src/utils/str:s | internal src/utils/str.js::s exact
+import Button from "./src/comp/Button";  //=> import ./src/comp/Button:default | internal src/comp/Button.jsx::Button exact
+import { d } from "./src/dup";  //=> import ./src/dup:d | ambiguous src/dup.js::d, src/dup.jsx::d
+import data from "./data.json";  //=> import ./data.json:default | unresolvable asset_module
+import "./styles.css";  //=> import ./styles.css | unresolvable asset_module
+import x from "@/aliased";  //=> import @/aliased:default | unresolvable alias_unsupported
+import y from "~/aliased";  //=> import ~/aliased:default | unresolvable alias_unsupported
+import z from "src/utils";  //=> import src/utils:default | unresolvable module_not_found
+import w from "/abs/path";  //=> import /abs/path:default | unresolvable alias_unsupported
+import v from "./missing";  //=> import ./missing:default | unresolvable module_not_found
+import up from "../outside";  //=> import ../outside:default | unresolvable module_not_found
+import { e } from "lodash";  //=> import lodash:e | external third_party lodash.e
+import scoped from "@scope/pkg/sub";  //=> import @scope/pkg/sub:default | external third_party @scope/pkg
+import fs from "fs";  //=> import fs:default | external stdlib fs
+import { u2 } from "./src/utils/index.js";  //=> import ./src/utils/index.js:u2 | internal src/utils/index.js::u2 exact
+import { main } from "./src/lib/main.js";  //=> import ./src/lib/main.js:main | internal src/lib/main.js::main exact
+
+u();  //=> u | internal src/utils/index.js::u exact
+s();  //=> s | internal src/utils/str.js::s exact
+Button();  //=> Button | internal src/comp/Button.jsx::Button exact
+d();  //=> d | ambiguous src/dup.js::d, src/dup.jsx::d
+v();  //=> v | unresolvable import_unresolved
+main();  //=> main | internal src/lib/main.js::main exact

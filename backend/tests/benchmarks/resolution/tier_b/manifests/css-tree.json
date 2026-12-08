@@ -1,0 +1,247 @@
+{
+ "package": "css-tree",
+ "seed": 7,
+ "spec": [
+  45,
+  14,
+  0
+ ],
+ "sites": [
+  {
+   "id": "lib/data.js:26:call:atruleName.substr#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/definition-syntax/parse.js:300:call:scanner.skipWs#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/definition-syntax/parse.js:421:call:token.terms.shift#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/generator/create.js:85:call:handlers.node#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/generator/token-before.js:1:import:../tokenizer/index.js:RightParenthesis#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/lexer/Lexer.js:84:call:matchAsTree#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/lexer/Lexer.js:98:call:buildMatchResult#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/lexer/Lexer.js:109:call:Object.create#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/lexer/Lexer.js:367:call:buildMatchResult#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/lexer/Lexer.js:466:call:syntaxRef#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/lexer/generic.js:168:call:isNaN#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/lexer/generic.js:629:call:tokenType#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/lexer/match-graph.js:128:call:isEnumCapatible#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/lexer/match-graph.js:422:call:groupNode#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/lexer/match.js:39:call:testStr.charCodeAt#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/lexer/match.js:374:call:hasOwnProperty.call#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/lexer/match.js:389:call:addTokenToMatch#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/lexer/search.js:27:call:lexer.syntax.walk#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/lexer/structure.js:116:call:Error#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/lexer/trace.js:20:call:result.unshift#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/parser/create.js:64:call:this[name]#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/parser/create.js:240:call:this.next#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/parser/create.js:345:call:locationMap.getLocationRange#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/parser/create.js:389:call:parser.getLocation#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/parser/index.js:4:call:createParser#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/parser/sequence.js:1:import:../tokenizer/index.js:Comment#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/syntax/atrule/import.js:76:call:this.skipSC#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/syntax/node/AnPlusB.js:153:call:this.next#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/syntax/node/AnPlusB.js:267:call:this.getLocation#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/syntax/node/AttributeSelector.js:1:import:../../tokenizer/index.js:Delim#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/syntax/node/AttributeSelector.js:70:call:this.next#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/syntax/node/Block.js:64:call:this.Atrule.bind#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/syntax/node/Comment.js:1:import:../../tokenizer/index.js:Comment#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/syntax/node/Condition.js:1:import:../../tokenizer/index.js:EOF#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/syntax/node/Condition.js:115:call:this.token#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/syntax/node/Declaration.js:70:call:this.parseWithFallback#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/syntax/node/Declaration.js:90:call:this.skipSC#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/syntax/node/Declaration.js:160:call:this.consume#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/syntax/node/Layer.js:12:call:this.consume#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/syntax/node/LayerList.js:35:call:this.token#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/syntax/node/MediaQuery.js:1:import:../../tokenizer/index.js:Ident#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/syntax/node/Number.js:12:call:this.consume#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/syntax/node/Raw.js:7:call:this.getTokenStart#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/syntax/node/Raw.js:27:call:getOffsetExcludeWS.call#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/syntax/node/String.js:12:call:this.getLocation#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/syntax/node/TypeSelector.js:9:call:this.error#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/syntax/node/UnicodeRange.js:127:call:eatQuestionMarkSequence.call#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/syntax/node/index-generate.js:17:import:./FeatureFunction.js:generate#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/syntax/node/index-generate.js:33:import:./Percentage.js:generate#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/syntax/node/index-parse-selector.js:5:import:./Identifier.js:parse#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/syntax/node/index-parse.js:10:import:./Combinator.js:parse#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/syntax/node/index.js:4:import:./AttributeSelector.js:*#0",
+   "split": "dev"
+  },
+  {
+   "id": "lib/syntax/node/index.js:5:import:./Block.js:*#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/syntax/node/index.js:22:import:./Identifier.js:*#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/syntax/pseudo/lang.js:11:call:children.push#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/syntax/scope/default.js:1:import:../../tokenizer/index.js:Delim#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/tokenizer/OffsetToLocation.js:12:call:adoptBuffer#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/tokenizer/utils.js:126:call:isName#0",
+   "split": "test"
+  },
+  {
+   "id": "lib/utils/string.js:34:call:str.charCodeAt#0",
+   "split": "test"
+  }
+ ]
+}

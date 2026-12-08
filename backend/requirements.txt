@@ -1,7 +1,34 @@
-fastapi
-uvicorn
-sqlalchemy
-python-dotenv
-httpx
-cryptography
-PyJWT
+# Direct dependencies, pinned to the versions the full test suite (1,322 backend tests) passed with on 2026-12-05,
+# Python 3.13.0. No version was changed to pin it: these are the versions that were already installed.
+# Transitive dependencies are pinned in requirements.lock.txt. Reproduce the environment with:
+#     pip install -r requirements.txt -c requirements.lock.txt
+# Upgrading a tree-sitter grammar changes extracted facts (see docs/19_Test_Baseline.md): re-run the whole suite,
+# including the benchmark gates, and bump the extractor versions in app/services/parser/versions.py if output changes.
+
+fastapi==0.162.2
+uvicorn==0.54.0
+sqlalchemy==2.1.8
+alembic==1.20.1
+python-dotenv==1.2.1
+httpx==0.28.1
+cryptography==50.0.2
+PyJWT==2.15.1
+pydantic==2.14.3       # imported directly (route schemas); was only a transitive dependency of fastapi
+
+# PostgreSQL drivers.
+# psycopg 3 ("postgresql+psycopg://" URLs): used by the integration tests and the documented local setup.
+# psycopg2 ("postgresql://" URLs): the driver the original requirements named; kept so existing .env files still work.
+psycopg[binary]==3.3.9
+psycopg2-binary==2.9.13
+
+# Parsers
+tree-sitter==0.26.1
+tree-sitter-java==0.23.5
+tree-sitter-javascript==0.25.0
+tree-sitter-typescript==0.23.2
+tree-sitter-html==0.23.2     # MIT
+tree-sitter-css==0.25.0      # MIT
+sqlglot==30.37.0             # MIT: SQL parsing (standard, MySQL, PostgreSQL dialects); pglast was rejected, it is GPL-3.0
+
+# Tests
+pytest==9.2.0

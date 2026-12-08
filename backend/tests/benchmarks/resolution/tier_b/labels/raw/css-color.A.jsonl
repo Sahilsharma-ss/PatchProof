@@ -1,0 +1,55 @@
+{"id": "src/index.ts:9:import:./js/css-gradient:resolveGradient#0", "verdict": "internal", "target": "src/js/css-gradient.ts::resolveGradient", "tier": "exact", "note": "resolved by scoping/imports"}
+{"id": "src/index.ts:10:import:./js/css-var:cssVar#0", "verdict": "internal", "target": "src/js/css-var.ts::cssVar", "tier": "exact", "note": "resolved by scoping/imports"}
+{"id": "src/js/cache.ts:80:call:genCache.get#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "instance of external GenerationalCache"}
+{"id": "src/js/cache.ts:100:call:JSON.stringify#0", "verdict": "external", "origin": "builtin", "ext_path": "JSON.stringify", "note": "global/imported external"}
+{"id": "src/js/color.ts:9:import:./cache:getCache#0", "verdict": "internal", "target": "src/js/cache.ts::getCache", "tier": "exact", "note": "resolved by scoping/imports"}
+{"id": "src/js/color.ts:200:call:RegExp#0", "verdict": "external", "origin": "builtin", "ext_path": "RegExp", "note": "global/imported external"}
+{"id": "src/js/color.ts:1255:call:value.toLowerCase().trim#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "method of external/string/array value"}
+{"id": "src/js/color.ts:1318:call:value.trim#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "method of external/string/array value"}
+{"id": "src/js/color.ts:1423:call:parseAlpha#0", "verdict": "internal", "target": "src/js/color.ts::parseAlpha", "tier": "exact", "note": "resolved by scoping/imports"}
+{"id": "src/js/color.ts:1757:call:Math.sin#0", "verdict": "external", "origin": "builtin", "ext_path": "Math.sin", "note": "global/imported external"}
+{"id": "src/js/color.ts:2194:call:parseLch#0", "verdict": "internal", "target": "src/js/color.ts::parseLch", "tier": "exact", "note": "resolved by scoping/imports"}
+{"id": "src/js/color.ts:2362:call:Math.max#0", "verdict": "external", "origin": "builtin", "ext_path": "Math.max", "note": "global/imported external"}
+{"id": "src/js/color.ts:2654:call:parseColorValue#0", "verdict": "internal", "target": "src/js/color.ts::parseColorValue", "tier": "exact", "note": "resolved by scoping/imports"}
+{"id": "src/js/convert.ts:12:import:./color:convertColorToHwb#0", "verdict": "internal", "target": "src/js/color.ts::convertColorToHwb", "tier": "exact", "note": "resolved by scoping/imports"}
+{"id": "src/js/convert.ts:55:call:NullObject#0", "verdict": "internal", "target": "src/js/cache.ts::NullObject", "tier": "exact", "note": "constructor call of imported class"}
+{"id": "src/js/convert.ts:128:call:getCache#0", "verdict": "internal", "target": "src/js/cache.ts::getCache", "tier": "exact", "note": "resolved by scoping/imports"}
+{"id": "src/js/convert.ts:182:call:setCache#0", "verdict": "internal", "target": "src/js/cache.ts::setCache", "tier": "exact", "note": "resolved by scoping/imports"}
+{"id": "src/js/css-calc.ts:20:import:./constant:VAL_SPEC#0", "verdict": "internal", "target": "src/js/constant.ts", "tier": "exact", "note": "module-level variable"}
+{"id": "src/js/css-calc.ts:51:call:RegExp#0", "verdict": "external", "origin": "builtin", "ext_path": "RegExp", "note": "global/imported external"}
+{"id": "src/js/css-calc.ts:330:call:calc#0", "verdict": "external", "origin": "third_party", "ext_path": "@csstools/css-calc.calc", "note": "imported from @csstools/css-calc"}
+{"id": "src/js/css-calc.ts:446:call:calc#0", "verdict": "external", "origin": "third_party", "ext_path": "@csstools/css-calc.calc", "note": "imported from @csstools/css-calc"}
+{"id": "src/js/css-calc.ts:542:call:Error#0", "verdict": "external", "origin": "builtin", "ext_path": "Error", "note": "global/imported external"}
+{"id": "src/js/css-calc.ts:689:call:resolvedValue.endsWith#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "method of external/string/array value"}
+{"id": "src/js/css-calc.ts:758:call:tokenize({ css: value }) .map#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "result of external tokenize"}
+{"id": "src/js/css-calc.ts:805:call:flatItems.push#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "method of external/string/array value"}
+{"id": "src/js/css-calc.ts:979:call:values.join#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "method of external/string/array value"}
+{"id": "src/js/css-gradient.ts:39:call:[ `(?:${CTR}|${AXIS_X})\\\\s+(?:${CTR}|${AXIS_Y})`, `(?:${CTR}|${AXIS_Y})\\\\s+(?:${CTR}|${AXIS_X})`, `(?:${CTR}|${AXIS_X}|${DIM_LEN_PCT})\\\\s+(?:${CTR}|${AXIS_Y}|${DIM_LEN_PCT})`, `(?:${CTR}|${BLOCK})\\\\s+\u2026#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "array literal join"}
+{"id": "src/js/css-gradient.ts:65:call:[ `(?:${DIM_ANGLE}|${TO_SIDE_CORNER})(?:\\\\s+${IN_COLOR_SPACE})?`, `${IN_COLOR_SPACE}(?:\\\\s+(?:${DIM_ANGLE}|${TO_SIDE_CORNER}))?` ].join#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "array literal join"}
+{"id": "src/js/css-gradient.ts:149:call:value.match#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "method of external/string/array value"}
+{"id": "src/js/css-gradient.ts:299:call:validateColorStopList#0", "verdict": "internal", "target": "src/js/css-gradient.ts::validateColorStopList", "tier": "exact", "note": "resolved by scoping/imports"}
+{"id": "src/js/css-var.ts:19:import:./constant:FN_VAR#0", "verdict": "internal", "target": "src/js/constant.ts", "tier": "exact", "note": "module-level variable"}
+{"id": "src/js/css-var.ts:19:import:./constant:SYN_FN_CALC#0", "verdict": "internal", "target": "src/js/constant.ts", "tier": "exact", "note": "module-level variable"}
+{"id": "src/js/css-var.ts:66:call:items.push#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "method of external/string/array value"}
+{"id": "src/js/css-var.ts:86:call:isColor#0", "verdict": "internal", "target": "src/js/util.ts::isColor", "tier": "exact", "note": "resolved by scoping/imports"}
+{"id": "src/js/css-var.ts:231:call:resolveVar#0", "verdict": "internal", "target": "src/js/css-var.ts::resolveVar", "tier": "exact", "note": "resolved by scoping/imports"}
+{"id": "src/js/relative-color.ts:11:import:./cache:NullObject#0", "verdict": "internal", "target": "src/js/cache.ts::NullObject", "tier": "exact", "note": "resolved by scoping/imports"}
+{"id": "src/js/relative-color.ts:22:import:./util:splitValue#0", "verdict": "internal", "target": "src/js/util.ts::splitValue", "tier": "exact", "note": "resolved by scoping/imports"}
+{"id": "src/js/relative-color.ts:146:call:TypeError#0", "verdict": "external", "origin": "builtin", "ext_path": "TypeError", "note": "global/imported external"}
+{"id": "src/js/relative-color.ts:288:call:channel.push#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "method of external/string/array value"}
+{"id": "src/js/relative-color.ts:305:call:isStringOrNumber#0", "verdict": "internal", "target": "src/js/common.ts::isStringOrNumber", "tier": "exact", "note": "resolved by scoping/imports"}
+{"id": "src/js/relative-color.ts:329:call:isString#0", "verdict": "internal", "target": "src/js/common.ts::isString", "tier": "exact", "note": "resolved by scoping/imports"}
+{"id": "src/js/relative-color.ts:368:call:value.includes#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "method of external/string/array value"}
+{"id": "src/js/relative-color.ts:516:call:REG_FN_REL.test#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "RegExp instance"}
+{"id": "src/js/relative-color.ts:540:call:setCache#0", "verdict": "internal", "target": "src/js/cache.ts::setCache", "tier": "exact", "note": "resolved by scoping/imports"}
+{"id": "src/js/relative-color.ts:621:call:Number.isNaN#0", "verdict": "external", "origin": "builtin", "ext_path": "Number.isNaN", "note": "global/imported external"}
+{"id": "src/js/resolve.ts:12:import:./color:convertRgbToHex#0", "verdict": "internal", "target": "src/js/color.ts::convertRgbToHex", "tier": "exact", "note": "resolved by scoping/imports"}
+{"id": "src/js/resolve.ts:73:call:getCache#0", "verdict": "internal", "target": "src/js/cache.ts::getCache", "tier": "exact", "note": "resolved by scoping/imports"}
+{"id": "src/js/resolve.ts:122:call:setCache#0", "verdict": "internal", "target": "src/js/cache.ts::setCache", "tier": "exact", "note": "resolved by scoping/imports"}
+{"id": "src/js/resolve.ts:197:call:resolveColorValue#0", "verdict": "internal", "target": "src/js/color.ts::resolveColorValue", "tier": "exact", "note": "resolved by scoping/imports"}
+{"id": "src/js/resolve.ts:214:call:value.startsWith#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "method of external/string/array value"}
+{"id": "src/js/resolve.ts:257:call:value.startsWith#0", "verdict": "unresolvable", "reason": "untyped_receiver", "note": "method of external/string/array value"}
+{"id": "src/js/util.ts:160:call:getCache#0", "verdict": "internal", "target": "src/js/cache.ts::getCache", "tier": "exact", "note": "resolved by scoping/imports"}
+{"id": "src/js/util.ts:378:call:Math.min#0", "verdict": "external", "origin": "builtin", "ext_path": "Math.min", "note": "global/imported external"}
+{"id": "src/js/util.ts:412:call:isString#0", "verdict": "internal", "target": "src/js/common.ts::isString", "tier": "exact", "note": "resolved by scoping/imports"}
+{"id": "src/js/util.ts:421:call:isAbsoluteSizeOrLength#0", "verdict": "internal", "target": "src/js/util.ts::isAbsoluteSizeOrLength", "tier": "exact", "note": "resolved by scoping/imports"}

@@ -1,5 +1,146 @@
-/* PatchProof — reset index.css to defer to styles.css */
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-body { margin: 0; }
-#root { width: 100%; min-height: 100vh; }
+@import "tailwindcss";
 
+/* Theme is a class on <html>: dark (default) or none (light). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ------------------------------------------------------------------ tokens */
+/* Light */
+:root {
+  --c-bg: #fafafa;
+  --c-surface: #ffffff;
+  --c-surface-2: #f4f5f7;
+  --c-line: #e4e6ea;
+  --c-line-strong: #cfd3d9;
+  --c-fg: #14171c;
+  --c-muted: #5b6470;
+  --c-subtle: #8a93a0;
+  --c-brand: #3b5bdb;
+  --c-brand-fg: #ffffff;
+
+  --c-success: #15803d;  --c-success-soft: #e7f6ec;
+  --c-danger:  #b91c1c;  --c-danger-soft:  #fdecec;
+  --c-warning: #a16207;  --c-warning-soft: #fdf3dc;
+  --c-info:    #1d4ed8;  --c-info-soft:    #e6f0fd;
+  --c-neutral: #5b6470;  --c-neutral-soft: #eef0f3;
+  --c-ai:      #7e22ce;  --c-ai-soft:      #f1e9fd;
+
+  color-scheme: light;
+}
+
+/* Dark */
+.dark {
+  --c-bg: #0b0d10;
+  --c-surface: #12151a;
+  --c-surface-2: #181c22;
+  --c-line: #262b33;
+  --c-line-strong: #363d48;
+  --c-fg: #e6e8eb;
+  --c-muted: #9aa3ad;
+  --c-subtle: #6b7480;
+  --c-brand: #6d8cff;
+  --c-brand-fg: #0b0d10;
+
+  --c-success: #4ade80;  --c-success-soft: #0f2a1d;
+  --c-danger:  #f87171;  --c-danger-soft:  #2d1416;
+  --c-warning: #fbbf24;  --c-warning-soft: #2e2410;
+  --c-info:    #60a5fa;  --c-info-soft:    #0f2238;
+  --c-neutral: #9aa3ad;  --c-neutral-soft: #1b1f25;
+  --c-ai:      #c084fc;  --c-ai-soft:      #241a3a;
+
+  color-scheme: dark;
+}
+
+/* Tailwind utilities (bg-surface, text-muted, border-line, text-success, ...) */
+@theme inline {
+  --color-bg: var(--c-bg);
+  --color-surface: var(--c-surface);
+  --color-surface-2: var(--c-surface-2);
+  --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
+  --color-fg: var(--c-fg);
+  --color-muted: var(--c-muted);
+  --color-subtle: var(--c-subtle);
+  --color-brand: var(--c-brand);
+  --color-brand-fg: var(--c-brand-fg);
+  --color-success: var(--c-success);
+  --color-success-soft: var(--c-success-soft);
+  --color-danger: var(--c-danger);
+  --color-danger-soft: var(--c-danger-soft);
+  --color-warning: var(--c-warning);
+  --color-warning-soft: var(--c-warning-soft);
+  --color-info: var(--c-info);
+  --color-info-soft: var(--c-info-soft);
+  --color-neutral: var(--c-neutral);
+  --color-neutral-soft: var(--c-neutral-soft);
+  --color-ai: var(--c-ai);
+  --color-ai-soft: var(--c-ai-soft);
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* -------------------------------------------------------------------- base */
+html {
+  background: var(--c-bg);
+  color: var(--c-fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  min-height: 100vh;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+:focus-visible {
+  outline: 2px solid var(--c-brand);
+  outline-offset: 2px;
+}
+
+button:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--c-brand) 30%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes pp-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, var(--c-surface-2) 25%, var(--c-line) 37%, var(--c-surface-2) 63%);
+  background-size: 200% 100%;
+  animation: pp-shimmer 1.6s ease-in-out infinite;
+}
+
+.page-enter {
+  animation: pp-fade 0.18s ease-out;
+}
+
+@keyframes pp-fade {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------------------------------------------------------- source viewer (highlight.js classes) */
+.src-line:target, .src-line.is-symbol { background: var(--c-info-soft); }
+.hljs-keyword, .hljs-built_in, .hljs-literal { color: var(--c-ai); }
+.hljs-string, .hljs-regexp, .hljs-template-string { color: var(--c-success); }
+.hljs-comment, .hljs-doctag { color: var(--c-subtle); font-style: italic; }
+.hljs-number, .hljs-symbol { color: var(--c-warning); }
+.hljs-title, .hljs-title.function_, .hljs-title.class_ { color: var(--c-info); }
+.hljs-meta, .hljs-attr, .hljs-params { color: var(--c-muted); }

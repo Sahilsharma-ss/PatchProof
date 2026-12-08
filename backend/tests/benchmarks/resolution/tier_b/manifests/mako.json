@@ -1,0 +1,147 @@
+{
+ "package": "mako",
+ "seed": 7,
+ "spec": [
+  25,
+  6,
+  3
+ ],
+ "sites": [
+  {
+   "id": "mako/_ast_util.py:422:call:enumerate#0",
+   "split": "test"
+  },
+  {
+   "id": "mako/_ast_util.py:585:call:self.write#0",
+   "split": "test"
+  },
+  {
+   "id": "mako/cmd.py:48:call:parser.add_argument#0",
+   "split": "test"
+  },
+  {
+   "id": "mako/cmd.py:86:call:varsplit#0",
+   "split": "test"
+  },
+  {
+   "id": "mako/codegen.py:17:import:mako:parsetree#0",
+   "split": "dev"
+  },
+  {
+   "id": "mako/codegen.py:336:call:self.write_cache_decorator#0",
+   "split": "dev"
+  },
+  {
+   "id": "mako/codegen.py:390:call:exceptions.CompileException#0",
+   "split": "test"
+  },
+  {
+   "id": "mako/codegen.py:1001:call:self.identifier_stack.pop#0",
+   "split": "dev"
+  },
+  {
+   "id": "mako/codegen.py:1207:call:node.undeclared_identifiers#0",
+   "split": "test"
+  },
+  {
+   "id": "mako/exceptions.py:65:base:TemplateLookupException#0",
+   "split": "test"
+  },
+  {
+   "id": "mako/exceptions.py:186:call:mtm.get_module_source_metadata#0",
+   "split": "test"
+  },
+  {
+   "id": "mako/exceptions.py:303:import:mako.template#0",
+   "split": "test"
+  },
+  {
+   "id": "mako/ext/pygmentplugin.py:7:import:pygments:highlight#0",
+   "split": "test"
+  },
+  {
+   "id": "mako/ext/pygmentplugin.py:25:import:pygments.token:String#0",
+   "split": "test"
+  },
+  {
+   "id": "mako/ext/pygmentplugin.py:136:call:HtmlFormatter#0",
+   "split": "dev"
+  },
+  {
+   "id": "mako/filters.py:47:call:decode#0",
+   "split": "test"
+  },
+  {
+   "id": "mako/lexer.py:216:call:text.decode#0",
+   "split": "dev"
+  },
+  {
+   "id": "mako/lexer.py:263:call:self.match_text#0",
+   "split": "dev"
+  },
+  {
+   "id": "mako/lookup.py:193:call:cache_args.setdefault#0",
+   "split": "dev"
+  },
+  {
+   "id": "mako/lookup.py:195:call:cache_args.setdefault#0",
+   "split": "dev"
+  },
+  {
+   "id": "mako/parsetree.py:127:call:super#0",
+   "split": "dev"
+  },
+  {
+   "id": "mako/parsetree.py:240:call:exceptions.CompileException#0",
+   "split": "test"
+  },
+  {
+   "id": "mako/parsetree.py:296:call:self._parse_attributes#0",
+   "split": "dev"
+  },
+  {
+   "id": "mako/parsetree.py:327:call:ast.PythonCode#0",
+   "split": "dev"
+  },
+  {
+   "id": "mako/parsetree.py:539:call:ast.ArgumentList#0",
+   "split": "test"
+  },
+  {
+   "id": "mako/pyparser.py:12:import:mako:_ast_util#0",
+   "split": "test"
+  },
+  {
+   "id": "mako/pyparser.py:71:base:_ast_util.NodeVisitor#0",
+   "split": "test"
+  },
+  {
+   "id": "mako/runtime.py:15:import:mako:exceptions#0",
+   "split": "test"
+  },
+  {
+   "id": "mako/runtime.py:750:call:fn(y)#0",
+   "split": "dev"
+  },
+  {
+   "id": "mako/runtime.py:929:call:callable_#0",
+   "split": "test"
+  },
+  {
+   "id": "mako/template.py:564:base:Template#0",
+   "split": "test"
+  },
+  {
+   "id": "mako/template.py:853:call:os.write#0",
+   "split": "test"
+  },
+  {
+   "id": "mako/testing/exclusions.py:31:call:pytest.mark.skipif#0",
+   "split": "dev"
+  },
+  {
+   "id": "mako/testing/helpers.py:50:call:pathlib.Path#0",
+   "split": "dev"
+  }
+ ]
+}
