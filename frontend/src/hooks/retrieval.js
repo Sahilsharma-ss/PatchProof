@@ -124,6 +124,13 @@ export const useEntity = (symbolId, enabled = true) =>
 export const useEntityRelations = (symbolId, enabled = true) =>
   useRetrieval("entity-relations", [symbolId], (id, s) => api.getEntityRelations(id, symbolId, s), { enabled: !!symbolId && enabled });
 
+// ---------------------------------------------------------------------------------- dependency graph
+export const useGraph = (params, enabled = true) =>
+  useRetrieval("graph", [params], (id, s) => api.getGraph(id, params, s), { enabled, placeholderData: keepPreviousData });
+/** Flat symbol list of one file (the graph's file panel lists its functions and classes). */
+export const useFileOutline = (path, enabled = true) =>
+  useRetrieval("file-outline", [path], (id, s) => api.getFileSymbols(id, path, { tree: false }, s), { enabled: !!path && enabled });
+
 // ------------------------------------------------------------------------------------ cache control
 /** Forget everything cached for this repository (used when a rescan starts or finishes). */
 export function useInvalidateRepository() {

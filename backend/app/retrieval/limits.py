@@ -35,6 +35,12 @@ CANDIDATES_SHOWN = 10
 CAVEATS_SHOWN = 10
 FILE_IMPORTS_MAX = 5_000           # imports read per file when grouping its dependencies
 
+# Dependency graph (GET /graph)
+GRAPH_DEFAULT_NODES = 150
+GRAPH_MAX_NODES = 300              # nodes drawn per response; more is reported as truncated, never silently cut
+GRAPH_MAX_DEPTH = 3
+GRAPH_EDGE_ROWS_MAX = 50_000       # aggregated edge rows read per kind
+
 # Entities (HTML, CSS, SQL, cross-language)
 ENTITY_ATTRIBUTES_MAX_BYTES = 16_384
 ENTITY_RELATIONS_MAX = 100

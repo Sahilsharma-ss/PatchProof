@@ -26,6 +26,8 @@ import { ProtectedRoute } from "./routes/ProtectedRoute";
 // The explorer pulls in the syntax highlighter, so it loads on demand.
 const KnowledgeBase = lazy(() => import("./pages/knowledge/KnowledgeBase"));
 const Symbols = lazy(() => import("./pages/knowledge/Symbols"));
+// React Flow and the layout engine load only when the graph is opened.
+const DependencyGraph = lazy(() => import("./pages/knowledge/DependencyGraph"));
 const lazyPage = (el) => <Suspense fallback={<p className="text-sm text-muted" aria-busy="true">Loading…</p>}>{el}</Suspense>;
 
 const planned = (key) => <PlannedPage config={PLANNED[key]} />;
@@ -68,7 +70,7 @@ export default function App() {
             <Route path="findings" element={planned("findings")} />
             <Route path="knowledge-base" element={lazyPage(<KnowledgeBase />)} />
             <Route path="symbols" element={lazyPage(<Symbols />)} />
-            <Route path="dependencies" element={planned("dependencies")} />
+            <Route path="dependencies" element={lazyPage(<DependencyGraph />)} />
             <Route path="versions" element={<ProjectVersions />} />
             <Route path="settings" element={<ProjectSettings />} />
           </Route>

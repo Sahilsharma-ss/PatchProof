@@ -27,7 +27,7 @@ export const projectNav = (base) => [
     items: [
       { label: "Knowledge Base", to: `${base}/knowledge-base`, icon: Database, live: true },
       { label: "Symbols", to: `${base}/symbols`, icon: Sigma, live: true },
-      { label: "Dependency Graph", to: `${base}/dependencies`, icon: Network, live: false },
+      { label: "Dependency Graph", to: `${base}/dependencies`, icon: Network, live: true },
       { label: "Repository Scans", to: `${base}/scans`, icon: ScanLine, live: true },
       { label: "Versions", to: `${base}/versions`, icon: History, live: true },
     ],

@@ -17,6 +17,7 @@ from app.retrieval.schemas import (CalleesResult, CallersResult, FileDependencie
                                    ParseProblem, RawCall, RawImport, RepositorySummary, ScanDetail, ScanSummary,
                                    SnapshotInfo, SourceSlice, SymbolBrief, SymbolDetail, SymbolMatches, SymbolOutline, SymbolSource)
 from app.retrieval.schemas import EntityDetail, EntityRef, EntityRefEvidence, EntityRelations
+from app.retrieval.graph_schemas import GraphResult
 from database.models.user import User
 
 router = APIRouter(prefix="/api/repositories/{repository_id}", tags=["Retrieval"])
@@ -183,6 +184,14 @@ def file_dependencies(path: str = Query(...), limit: Optional[int] = Query(None)
 def file_dependents(path: str = Query(...), limit: Optional[int] = Query(None), offset: Optional[int] = Query(None),
                     svc: RetrievalService = Depends(get_retrieval)):
     return svc.get_file_dependents(path, limit=limit, offset=offset)
+
+
+@router.get("/graph", response_model=Envelope[GraphResult])
+def dependency_graph(level: str = Query("file"), focus: Optional[str] = Query(None), depth: Optional[int] = Query(None),
+                     direction: Optional[str] = Query(None), kinds: Optional[str] = Query(None),
+                     max_nodes: Optional[int] = Query(None), svc: RetrievalService = Depends(get_retrieval)):
+    """level=folder|file|symbol; focus = folder path, file path or symbol id; kinds = comma list of import,call,inherit,reference."""
+    return svc.get_graph(level, focus=focus, depth=depth, direction=direction, kinds=kinds, max_nodes=max_nodes)
 
 
 @router.get("/references/calls/{call_id}/evidence", response_model=Envelope[ReferenceEvidence])
