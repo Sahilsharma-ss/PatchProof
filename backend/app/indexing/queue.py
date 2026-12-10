@@ -11,6 +11,7 @@ Durable index job queue on PostgreSQL (docs/23, section 3.1).
 """
 from __future__ import annotations
 
+import logging
 import uuid
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -19,6 +20,8 @@ from typing import Iterable
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
 
 KINDS = ("INCREMENTAL", "FULL", "PR_OVERLAY", "RECONCILE_REPO", "RECONCILE_INSTALLATION", "IMPACT")
 DEFAULT_LEASE_SECONDS = 60.0
@@ -151,8 +154,11 @@ def reap_expired(db: Session, *, backoff_base: float = BACKOFF_BASE_SECONDS) -> 
     rows = db.execute(text("""SELECT job_id FROM index_jobs WHERE status = 'RUNNING' AND lease_expires_at < clock_timestamp()
                               FOR UPDATE SKIP LOCKED""")).all()
     for (job_id,) in rows:
-        j = db.execute(text("SELECT repo_id, lane, kind, attempts, max_attempts FROM index_jobs WHERE job_id = :j"),
+        j = db.execute(text("SELECT repo_id, lane, kind, attempts, max_attempts, started_at FROM index_jobs WHERE job_id = :j"),
                        {"j": job_id}).one()
+        if fail_abandoned_scans(db, j.repo_id, j.lane, j.started_at) is None:
+            logger.warning("job %s: an abandoned scan is still locked by a live session; reaping it later", job_id)
+            continue
         if j.attempts >= j.max_attempts:
             db.execute(text("""UPDATE index_jobs SET status='FAILED', finished_at=clock_timestamp(), lease_owner=NULL,
                                lease_expires_at=NULL, last_error='lease expired and attempts exhausted' WHERE job_id=:j"""),
@@ -173,6 +179,40 @@ def reap_expired(db: Session, *, backoff_base: float = BACKOFF_BASE_SECONDS) -> 
         n += 1
     db.commit()
     return n
+
+
+ABANDONED_SCAN_MESSAGE = "abandoned: the worker was lost (job lease expired); the scan was never published"
+
+
+_LANE_SCANS = """
+    SELECT sc.scan_id FROM scans sc
+    JOIN snapshots sn ON sn.repo_id = sc.repo_id AND sn.snapshot_id = sc.snapshot_id
+    WHERE sc.repo_id = :r AND sc.status = 'RUNNING' AND sc.started_at >= :since
+      AND CASE WHEN :lane = 'MAIN' THEN sn.kind IN ('MAIN', 'REBUILD')
+               ELSE sn.kind = 'PR' AND :lane = 'PR:' || sn.pr_number END"""
+
+
+def fail_abandoned_scans(db: Session, repo_id, lane: str, since) -> int | None:
+    """Mark FAILED the RUNNING scans a lost worker left on its lane's layers since it claimed the job (does not commit).
+
+    A RUNNING scan holds the one-running-scan-per-snapshot slot, so leaving it would block every later scan of that layer.
+    The lost worker cannot publish (its fence is stale), so nothing it wrote is visible. Lane MAIN owns the MAIN and REBUILD
+    (shadow) snapshots; lane PR:<n> owns that pull request's overlays. Returns the number failed, or None when one of those
+    scans is still locked by a live session (a half-dead worker): the caller must then leave the job for a later reap
+    instead of requeueing it past a scan nobody would clean up. The server's idle-in-transaction timeout ends such a session.
+    """
+    if since is None:
+        return 0
+    p = {"r": repo_id, "lane": lane, "since": since}
+    candidates = {r[0] for r in db.execute(text(_LANE_SCANS), p)}
+    if not candidates:
+        return 0
+    locked = [r[0] for r in db.execute(text(_LANE_SCANS + " FOR UPDATE OF sc SKIP LOCKED"), p)]
+    if candidates - set(locked):
+        return None
+    db.execute(text("""UPDATE scans SET status = 'FAILED', completed_at = clock_timestamp(), error_message = :msg
+                       WHERE scan_id = ANY(:ids)"""), {"ids": locked, "msg": ABANDONED_SCAN_MESSAGE})
+    return len(locked)
 
 
 class LeaseLost(RuntimeError):
