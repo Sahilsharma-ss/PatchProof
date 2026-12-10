@@ -68,6 +68,7 @@ class RepositoryInfo(_Model):
     default_branch: Optional[str] = None
     visibility: Optional[str] = None
     last_fetched_at: Optional[datetime] = None
+    index_health: Optional[str] = None    # OK | DEGRADED | REBUILDING (DEGRADED: the last index run failed or could not resolve)
 
 
 class Counts(_Model):
@@ -109,7 +110,8 @@ class ScanSummary(_Model):
     files_unchanged: int
     files_deleted: int
     files_failed: int
-    error_message: Optional[str] = None
+    error_message: Optional[str] = None   # safe for display: no SQL or parameters (details are in the backend log)
+    resolution_failed: bool = False       # facts were stored but reference resolution failed; references stay pending
 
 
 class ParseProblem(_Model):

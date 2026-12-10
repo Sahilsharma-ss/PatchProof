@@ -38,6 +38,9 @@ export default function ProjectOverview() {
   const [external, unresolved, pending, ambiguous] = ["EXTERNAL", "UNRESOLVED", "PENDING", "AMBIGUOUS"].map(both);
   const refCount = counts ? counts.calls_total + counts.imports_total : null;
   const loading = summaryQuery.isPending;
+  const health = summaryQuery.data?.data.repository?.index_health;
+  const kbScan = summaryQuery.data?.data.last_scan;
+  const resolutionFailed = !!kbScan?.resolution_failed;
 
   const { busy: refreshing, error: refreshError, run: refreshRepository } = useRescan(project.id, reload);
 
@@ -79,6 +82,18 @@ export default function ProjectOverview() {
       {refreshError && <ErrorState title="Could not refresh" message={refreshError} onRetry={refreshRepository} />}
       {state === "FAILED" && (
         <ErrorState title="The last scan failed" message={scan?.error || "No details were reported."} onRetry={refreshRepository} />
+      )}
+      {!active && resolutionFailed && (
+        <Notice tone="warning" title="Reference resolution failed in the last scan">
+          The files and symbols were stored, but references could not be resolved, so they show as pending.
+          The next refresh retries resolution automatically, even if nothing changed.{" "}
+          <Link className="text-brand hover:underline" to={`scans/${kbScan.scan_id}`}>Scan details</Link>
+        </Notice>
+      )}
+      {!active && !resolutionFailed && health === "DEGRADED" && (
+        <Notice tone="warning" title="Indexing is degraded">
+          The last indexing run did not finish. The data shown is from the last successful scan.
+        </Notice>
       )}
       {active && (
         <Notice tone="info" title={state === "SCANNING" ? "Scanning repository" : "Preparing repository"}>

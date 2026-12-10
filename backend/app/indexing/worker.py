@@ -23,6 +23,7 @@ from sqlalchemy import select, update
 
 from app.indexing import queue
 from app.indexing.queue import Claim, LeaseLost
+from app.public_errors import new_ref, public_error
 from app.services.parser.availability import ExtractorUnavailable
 from database.models import Repository
 
@@ -80,10 +81,11 @@ def run_once(worker_id: str, handlers: dict[str, Handler] | None = None, *, leas
         outcome, error = "LOST", None
     except ExtractorUnavailable as exc:                       # an environment fault: retrying cannot help until it is repaired
         logger.error("job %s (%s) refused: %s", claim.job_id, claim.kind, exc)
-        outcome, error = "FATAL", f"{type(exc).__name__}: {exc}"
+        outcome, error = "FATAL", f"{type(exc).__name__}: {exc}"     # our own message (what to install), no SQL
     except Exception as exc:                                  # noqa: BLE001 - recorded, retried with backoff
-        logger.exception("job %s (%s) failed", claim.job_id, claim.kind)
-        outcome, error = "RETRY", f"{type(exc).__name__}: {exc}"
+        ref = new_ref()
+        logger.exception("job %s (%s) failed (log ref %s)", claim.job_id, claim.kind, ref)
+        outcome, error = "RETRY", public_error(exc, ref)
     finally:
         stop.set()
         beat.join(timeout=5)

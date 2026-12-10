@@ -27,7 +27,7 @@ def repository_info(db: Session, access: RepoAccess) -> RepositoryInfo:
     return RepositoryInfo(
         github_repo_id=repo.github_repo_id, full_name=repo.full_name, name=repo.repo_name,
         description=repo.description, default_branch=repo.default_branch,
-        visibility=repo.visibility, last_fetched_at=repo.last_fetched_at,
+        visibility=repo.visibility, last_fetched_at=repo.last_fetched_at, index_health=repo.index_health,
     )
 
 

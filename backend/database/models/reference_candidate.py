@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import (CheckConstraint, DateTime, ForeignKeyConstraint, Index, Integer, String, text)
+from sqlalchemy import (CheckConstraint, DateTime, ForeignKeyConstraint, Index, Integer, Text, text)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -53,6 +53,6 @@ class ReferenceCandidate(Base):
     candidate_symbol_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     candidate_file_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     rank: Mapped[int] = mapped_column(Integer, nullable=False)
-    reason: Mapped[str | None] = mapped_column(String(40))
+    reason: Mapped[str | None] = mapped_column(Text)     # evidence (paths, lookup routes, names): unbounded, see migration 0014
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=text("now()"), nullable=False)

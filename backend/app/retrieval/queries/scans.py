@@ -11,6 +11,8 @@ from database.enums import SCAN_STATUSES
 from database.models.file import File
 from database.models.snapshot import Scan, Snapshot
 
+from app.public_errors import scrub
+
 from ..access import RepoAccess
 from ..errors import InvalidArgument, NotFound
 from ..pagination import make_page
@@ -38,7 +40,8 @@ def scan_summary(scan: Scan, snapshot_kind: str, pr_number: Optional[int]) -> Sc
         started_at=scan.started_at, completed_at=scan.completed_at, duration_seconds=duration,
         files_added=scan.files_added, files_updated=scan.files_updated,
         files_unchanged=scan.files_unchanged, files_deleted=scan.files_deleted,
-        files_failed=scan.files_failed, error_message=scan.error_message,
+        files_failed=scan.files_failed, error_message=scrub(scan.error_message),
+        resolution_failed=bool(scan.resolution_stats and scan.resolution_stats.get("error")),
     )
 
 

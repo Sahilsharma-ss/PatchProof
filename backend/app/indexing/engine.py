@@ -29,7 +29,9 @@ from app.indexing import overlay as overlay_mod
 from app.indexing import queue
 from app.indexing.plan import Plan, build_plan, db_entries
 from app.indexing.canonical import tree_digest
-from app.resolution.service import ChangeSet, coverage_counts, refresh_statistics, resolve_incremental
+from app.public_errors import new_ref, public_error
+from app.resolution.service import (ChangeSet, coverage_counts, previous_resolution_failed, refresh_statistics,
+                                    resolve_incremental)
 from app.services.parse_stage import BULK_CHANGE_FILES, ScanAlreadyRunning, _summary, ensure_main_snapshot, record_failed_scan
 from app.services.parser.availability import ExtractorUnavailable
 from app.services.parser.isolation import ExtractionBudget, resolve_budget
@@ -72,6 +74,8 @@ class IndexOutcome:
     seconds: dict = field(default_factory=dict)
     extraction: dict = field(default_factory=dict)
     persist: PersistStats | None = None
+    resolution_failed: bool = False            # facts published, references left as they were (see _apply)
+    resolution_retried: bool = False           # the previous scan's resolver failure was retried with a full re-resolution
 
 
 def _lock_snapshot(db: Session, snapshot_id, expected_generation: int) -> None:
@@ -250,13 +254,15 @@ def _run(repo_id, out: IndexOutcome, *, snapshot_id, plan: Plan, workspace: Path
                 raise
     except Exception as exc:
         with session_factory() as db:
+            ref = new_ref()
+            logger.error("scan %s failed (log ref %s)", scan_id, ref, exc_info=exc)
             db.execute(update(Scan).where(Scan.scan_id == scan_id).values(
-                status="FAILED", completed_at=func.clock_timestamp(), error_message=f"{type(exc).__name__}: {exc}"[:4000]))
+                status="FAILED", completed_at=func.clock_timestamp(), error_message=public_error(exc, ref)))
             if not was_ready and publish is None:
                 db.execute(update(Snapshot).where(Snapshot.snapshot_id == snapshot_id).values(status="FAILED"))
             db.commit()
         raise
-    _set_health(session_factory, repo_id, "OK")
+    _set_health(session_factory, repo_id, "DEGRADED" if out.resolution_failed else "OK")
     if publish is None:
         _requeue_overlays(session_factory, repo_id)
     if prepared is not None:
@@ -294,19 +300,25 @@ def _apply(db: Session, repo_id, snapshot_id, plan: Plan, result, claim, scan_id
 
     resolution_error, resolution_json = None, None
     tr = time.perf_counter()
-    if stats.changed or stats.removed or stats.deleted:
+    # A previous resolver failure rolled its writes back but published the facts: references (and the dependents an
+    # incremental change should have re-resolved) can be stale. Retry with a full re-resolution, even with no file change.
+    retry = previous_resolution_failed(db, repo_id, snapshot_id)
+    out.resolution_retried = retry
+    if stats.changed or stats.removed or stats.deleted or retry:
         try:
             with db.begin_nested():
                 resolution_json = resolve_incremental(
-                    db, repo_id, snapshot_id,
+                    db, repo_id, snapshot_id, full=retry,
                     changes=ChangeSet({fid for fid, _ in stats.changed}, bool(stats.added or stats.deleted),
                                       interface_changed_file_ids=set(stats.interface_changed),
                                       changed_names=set(stats.changed_names))).as_json()
         except Exception as exc:                                              # noqa: BLE001
-            logger.exception("Reference resolution failed for snapshot %s", snapshot_id)
-            resolution_error = f"{type(exc).__name__}: {exc}"[:500]
+            ref = new_ref()
+            logger.exception("Reference resolution failed for snapshot %s (log ref %s)", snapshot_id, ref)
+            resolution_error = public_error(exc, ref)
     else:
         resolution_json = {}
+    out.resolution_failed = resolution_error is not None
     out.seconds["resolve"] = time.perf_counter() - tr
 
     # Verification: the database tree must be exactly the tree on disk, or nothing is published.

@@ -36,6 +36,7 @@ export default function ProjectScanDetail() {
                   <Row label="Duration">{durationBetween(s.started_at, s.completed_at) || "—"}</Row>
                   <Row label="Files added / updated / unchanged / deleted">{s.files_added} / {s.files_updated} / {s.files_unchanged} / {s.files_deleted}</Row>
                   <Row label="Files that failed to parse">{s.files_failed}</Row>
+                  {s.resolution_failed && <Row label="Reference resolution"><span className="text-danger">Failed: references were left pending and are retried on the next scan</span></Row>}
                 </Rows>
                 {s.error_message && <div className="mt-4"><Notice tone="warning" title="Errors reported by this scan"><span className="break-words font-mono text-xs">{s.error_message}</span></Notice></div>}
               </Card>

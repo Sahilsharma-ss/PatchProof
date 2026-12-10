@@ -31,6 +31,33 @@ describe("repository overview", () => {
     expect(screen.getByRole("button", { name: /Review Pull Request/ })).toBeDisabled();
   });
 
+  it("says plainly when reference resolution failed, and links to the scan", async () => {
+    const failed = { body: envelope({ repository: { github_repo_id: 1, full_name: "acme/demo", name: "demo", index_health: "DEGRADED" },
+      snapshot_state: "READY", counts: counts(), last_scan: scan("scan-9", { status: "COMPLETED_WITH_ERRORS", resolution_failed: true }) }) };
+    fakeBackend({ ...projectRoutes(), [`GET ${base}/summary`]: () => failed });
+    renderProjectPage(<ProjectOverview />);
+    expect(await screen.findByText("Reference resolution failed in the last scan")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Scan details" })).toHaveAttribute("href", "/projects/1/scans/scan-9");
+    expect(screen.queryByText("Indexing is degraded")).not.toBeInTheDocument();
+  });
+
+  it("shows degraded health without blaming resolution when resolution did not fail", async () => {
+    const degraded = { body: envelope({ repository: { github_repo_id: 1, full_name: "acme/demo", name: "demo", index_health: "DEGRADED" },
+      snapshot_state: "READY", counts: counts(), last_scan: scan("scan-9") }) };
+    fakeBackend({ ...projectRoutes(), [`GET ${base}/summary`]: () => degraded });
+    renderProjectPage(<ProjectOverview />);
+    expect(await screen.findByText("Indexing is degraded")).toBeInTheDocument();
+    expect(screen.queryByText("Reference resolution failed in the last scan")).not.toBeInTheDocument();
+  });
+
+  it("shows no warning for a healthy repository", async () => {
+    fakeBackend({ ...projectRoutes(), [`GET ${base}/summary`]: () => summary() });
+    renderProjectPage(<ProjectOverview />);
+    await screen.findByText("Extracted references");
+    expect(screen.queryByText("Reference resolution failed in the last scan")).not.toBeInTheDocument();
+    expect(screen.queryByText("Indexing is degraded")).not.toBeInTheDocument();
+  });
+
   it("never invents numbers when statistics fail to load", async () => {
     fakeBackend({ ...projectRoutes(), [`GET ${base}/summary`]: () => ({ status: 500, body: { detail: "db down" } }) });
     renderProjectPage(<ProjectOverview />);
@@ -93,6 +120,15 @@ describe("scan history", () => {
     expect(screen.getByText("src/p.py")).toBeInTheDocument();
     expect(screen.getByText("Errors reported by this scan")).toBeInTheDocument();
     expect(screen.queryByText(/files added in this scan/i)).not.toBeInTheDocument();
+  });
+
+  it("marks a scan whose reference resolution failed", async () => {
+    fakeBackend(routes({ [`GET ${base}/scans/scan-0`]: () => ({ body: envelope({ scan: scan("scan-0", { resolution_failed: true,
+      error_message: "reference resolution failed: StringDataRightTruncation: value too long (log ref ab12cd34)" }), problems_scope: "CURRENT_SNAPSHOT",
+      current_problem_counts: {}, current_problem_files: [], current_problem_files_truncated: false }) }) }));
+    renderProjectPage(<ProjectScanDetail />, { route: "/projects/1/scans/scan-0", path: "scans/:scanId" });
+    expect(await screen.findByText(/Failed: references were left pending/)).toBeInTheDocument();
+    expect(screen.getByText(/log ref ab12cd34/)).toBeInTheDocument();
   });
 
   it("shows the empty state", async () => {

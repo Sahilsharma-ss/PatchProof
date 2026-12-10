@@ -110,6 +110,18 @@ def coverage_counts(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID) -> 
     return out
 
 
+def previous_resolution_failed(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID) -> bool:
+    """
+    Whether the latest finished scan of this snapshot recorded a resolver failure. Such a scan committed its facts but
+    rolled resolution back to a savepoint, so references (and, after an incremental change, their dependents) may hold
+    stale or PENDING state: the next scan must re-resolve the snapshot even when no file changed.
+    """
+    return bool(db.scalar(text("""
+        SELECT (resolution_stats ? 'error') FROM scans
+        WHERE repo_id = :r AND snapshot_id = :s AND status IN ('COMPLETED', 'COMPLETED_WITH_ERRORS')
+        ORDER BY completed_at DESC NULLS LAST, started_at DESC LIMIT 1"""), {"r": repo_id, "s": snapshot_id}))
+
+
 def _layer_sql(db: Session, repo_id: uuid.UUID, snapshot_id: uuid.UUID) -> str:
     """SQL condition on files alias `f` for "belongs to this layer" (a PR layer reads through effective_files)."""
     kind = db.scalar(text("SELECT kind FROM snapshots WHERE repo_id = :r AND snapshot_id = :s"), {"r": repo_id, "s": snapshot_id})

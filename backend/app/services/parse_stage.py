@@ -15,13 +15,16 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.resolution.service import ChangeSet, coverage_counts, refresh_statistics, resolve_incremental
+from app.public_errors import new_ref, public_error
+from app.resolution.service import (ChangeSet, coverage_counts, previous_resolution_failed, refresh_statistics,
+                                    resolve_incremental)
 from app.services.parser.isolation import CRASH_PREFIX, TIMEOUT_PREFIX, ExtractionBudget, resolve_budget
 from app.services.parser.availability import guard_extractors
 from app.services.parser.parser_manager import ParseResult, ParserManager
 from app.services.repository_persistence import PersistStats, persist_parse_result
 from database.connection import SessionLocal
 from database.models.file import File
+from database.models.repository import Repository
 from database.models.snapshot import Scan, Snapshot
 
 logger = logging.getLogger(__name__)
@@ -143,15 +146,18 @@ def run_parse_stage(db: Session, *, repo_id, snapshot_id, workspace_path,
         # Reference resolution runs inside the scan transaction, so the published snapshot never holds facts without
         # their resolution state. A resolver failure must not fail the scan (design doc 08, D3): its writes are rolled
         # back to a savepoint, the facts stay, the references stay PENDING and the next scan picks them up.
+        # After a previous resolver failure the whole snapshot is re-resolved (its dependents may be stale too).
         resolution_error, resolution_json = None, None
+        retry = previous_resolution_failed(db, repo_id, snapshot_id)
         try:
             with db.begin_nested():
                 resolution_json = resolve_incremental(
-                    db, repo_id, snapshot_id,
+                    db, repo_id, snapshot_id, full=retry,
                     changes=ChangeSet({fid for fid, _ in stats.changed}, bool(stats.added or stats.deleted))).as_json()
         except Exception as exc:                                   # noqa: BLE001 - deliberately broad, see above
-            logger.exception("Reference resolution failed for snapshot %s", snapshot_id)
-            resolution_error = f"{type(exc).__name__}: {exc}"[:500]
+            ref = new_ref()
+            logger.exception("Reference resolution failed for snapshot %s (log ref %s)", snapshot_id, ref)
+            resolution_error = public_error(exc, ref)
         counts = coverage_counts(db, repo_id, snapshot_id)
         calls = counts.get("calls", {})
         resolution_json = dict(resolution_json or {}, snapshot=counts,
@@ -175,6 +181,8 @@ def run_parse_stage(db: Session, *, repo_id, snapshot_id, workspace_path,
         db.execute(update(Snapshot).where(Snapshot.snapshot_id == snapshot_id).values(
             status="READY", commit_sha=commit_sha, ready_at=func.now(),
             **({"branch_name": branch_name} if branch_name else {})))
+        db.execute(update(Repository).where(Repository.repo_id == repo_id).values(
+            index_health="DEGRADED" if resolution_error else "OK"))
         db.commit()
         logger.info("Scan %s: %s files by language %s, +%d ~%d =%d -%d, %d failed",
                     scan_id, len(result.files), result.count_by_language(),
@@ -183,9 +191,10 @@ def run_parse_stage(db: Session, *, repo_id, snapshot_id, workspace_path,
         return stats
     except Exception as exc:
         db.rollback()   # snapshot returns to its previous, consistent state
+        ref = new_ref()
+        logger.error("scan %s failed (log ref %s)", scan_id, ref, exc_info=exc)
         db.execute(update(Scan).where(Scan.scan_id == scan_id).values(
-            status="FAILED", completed_at=func.clock_timestamp(),
-            error_message=f"{type(exc).__name__}: {exc}"[:4000]))
+            status="FAILED", completed_at=func.clock_timestamp(), error_message=public_error(exc, ref)))
         if not was_ready:
             db.execute(update(Snapshot).where(Snapshot.snapshot_id == snapshot_id)
                        .values(status="FAILED"))

@@ -96,10 +96,12 @@ def test_a_resolver_failure_does_not_fail_the_scan_and_the_next_scan_heals_it(db
     assert count_status(repo, FunctionCall, "PENDING") == 3 and count_status(repo, Import, "PENDING") == 2
 
     monkeypatch.undo()
-    repo.ingest_again()                                         # no file changed: the PENDING rows alone make files dirty
+    repo.ingest_again()                                         # no file changed: the recorded failure alone triggers the retry
     scan, failed = last_scans(repo, 2)
     assert scan.status == "COMPLETED" and scan.files_unchanged == 3
-    assert scan.resolution_stats["resolvers"]["python"]["dirty_files"] == 2
+    # after a recorded resolver failure the whole snapshot is re-resolved (dependents of a failed incremental change may be
+    # stale, not just PENDING), so all 3 files are dirty, not only the 2 holding PENDING rows
+    assert scan.resolution_stats["resolvers"]["python"]["dirty_files"] == 3
     assert count_status(repo, FunctionCall, "PENDING") == 0 and count_status(repo, Import, "PENDING") == 0
 
 
