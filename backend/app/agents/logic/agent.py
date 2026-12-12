@@ -11,7 +11,9 @@ The Logic Agent: a tool-using loop over one pinned pull request.
            model is told to submit what it can support now, so the review ends with a result instead of being cut.
 
 The model decides which tools to call and when it has enough; the loop only enforces limits and rules. Findings are always
-SUSPECTED. Partial results (accepted findings, the investigation trace) are kept on every way out, including a budget stop
+SUSPECTED. The loop is shared: another agent (the Security Agent) subclasses LogicAgent and overrides only what differs, its
+system prompt, first message, submit_review schema and submission check (`system_prompt`, `_first_message`, `_tool_specs`,
+`_review`, `finding_noun`); the Logic Agent's own values are the defaults, so its behaviour is unchanged. Partial results (accepted findings, the investigation trace) are kept on every way out, including a budget stop
 (BudgetExhausted.partial) and a moved pull request (StaleSnapshot.partial), which the orchestrator records.
 """
 from __future__ import annotations
@@ -69,6 +71,19 @@ def _low(guard) -> Optional[str]:
 class LogicAgent:
     name = "LOGIC"
     prompt_version = prompts.PROMPT_VERSION
+    system_prompt = prompts.SYSTEM_PROMPT
+    finding_noun = "logic issue"
+
+    # ------------------------------------------------------------------ what a subclass may override
+
+    def _tool_specs(self, box: ToolBox) -> list:
+        return box.specs
+
+    def _first_message(self, ctx: AgentRunContext, box: ToolBox) -> str:
+        return prompts.first_message(ctx.initial_context.text, box.nonce)
+
+    def _review(self, args, seen):
+        return review_submission(args, seen)
 
     def __init__(self, *, max_turns: int = MAX_TURNS, max_context_tokens: int = MAX_CONTEXT_TOKENS):
         self.max_turns, self.max_context_tokens = max_turns, max_context_tokens
@@ -91,7 +106,7 @@ class LogicAgent:
 
     def _outcome(self, status: RunStatus, st: _State, box: ToolBox, reason=None, error=None) -> AgentOutcome:
         n = len(st.findings or [])
-        summary = (f"{n} suspected logic issue{'s' if n != 1 else ''}" if st.summary is not None else "No review was submitted")
+        summary = (f"{n} suspected {self.finding_noun}{'s' if n != 1 else ''}" if st.summary is not None else "No review was submitted")
         return AgentOutcome(status, reason=reason, summary=summary, result=self._result(st, box), error=error)
 
     # ------------------------------------------------------------------ loop
@@ -100,8 +115,8 @@ class LogicAgent:
         box = ToolBox(pinned=ctx.pinned, count_tool_calls=ctx.llm.count_tool_calls)
         box.seed_from_context(ctx.initial_context)
         st = _State(findings=[], rejected=[])
-        session = ctx.llm.start_session(system=prompts.SYSTEM_PROMPT, tools=box.specs)
-        message = prompts.first_message(ctx.initial_context.text, box.nonce)
+        session = ctx.llm.start_session(system=self.system_prompt, tools=self._tool_specs(box))
+        message = self._first_message(ctx, box)
         note: Optional[str] = None
         recorded = 0
 
@@ -201,7 +216,7 @@ class LogicAgent:
         for c in extra:
             results[c.id] = ToolResult(c.id, "IGNORED: only one submit_review per turn is read.", is_error=True)
         st.submissions += 1
-        summary, accepted, rejected, problems = review_submission(first.arguments, box.seen)
+        summary, accepted, rejected, problems = self._review(first.arguments, box.seen)
         if problems:
             results[first.id] = ToolResult(first.id, "SUBMISSION REFUSED: " + "; ".join(problems) + ". Fix it and call "
                                                      "submit_review again.", is_error=True)
