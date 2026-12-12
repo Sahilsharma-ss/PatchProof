@@ -6,7 +6,9 @@ Logic Agent evaluation (docs/30 §L4-B) on the corpus in evals/logic/cases, buil
     python -m scripts.eval_logic_agent --cases bug03 --repeats 1 --allow-paid --max-total-usd 2
                                                             # real API calls: one case once, both systems (the plan's first step)
 
-Systems: `logic` (the Logic Agent with its tools) and `baseline` (same model, unified diff only, one call). Findings of both are
+Systems: `logic` (the Logic Agent with its tools), `baseline` (same model, unified diff only, one call) and `security` (the
+Security Agent; use it with --corpus security, the cases in evals/security/cases). The dry run also prints the Security
+Agent's gate decision for every case (skip = no model call), so the gate can be checked on both corpora for free. Findings of both are
 validated at the pins (L3) before scoring. --allow-paid needs --max-total-usd: the run stops before the next run once the
 recorded cost reaches it (each run is also bounded by the configured run limits). Results go to --out (default
 ~/patchproof-evals), never into the git work tree.
@@ -22,7 +24,8 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
-SYSTEMS = ("logic", "baseline")
+SYSTEMS = ("logic", "baseline")                    # the default systems (the Logic Agent evaluation)
+ALL_SYSTEMS = SYSTEMS + ("security",)
 
 
 def measure(case, engine) -> dict:
@@ -37,26 +40,35 @@ def measure(case, engine) -> dict:
     from evals.logic.world import case_world
 
     with case_world(case, engine) as (access, pr, sf, _):
-        ctx = build_initial_context(PinnedPr.pin(access, pr, session_factory=sf))
+        pinned = PinnedPr.pin(access, pr, session_factory=sf)
+        ctx = build_initial_context(pinned)
+        from app.agents.security.gate import decide
+        gate = decide(ctx, pinned)
     diff = unified_diff(case)
     return {"case": case.id, "kind": case.kind, "prefix": static_prefix_tokens(prompts.SYSTEM_PROMPT, TOOLS),
             "first_message": estimate_tokens(prompts.first_message(ctx.text, "0" * 16)),
             "baseline_prompt": static_prefix_tokens(baseline.SYSTEM, [baseline.SUBMIT]) + estimate_tokens(diff) + 40,
-            "context": ctx.stats()}
+            "context": ctx.stats(), "security_gate": "skip" if gate.skip else "run", "security_gate_reason": gate.reason}
 
 
 def _agent(system: str, case):
     from app.agents.logic import LogicAgent
     from evals.logic.baseline import DiffOnlyAgent
     from evals.logic.corpus import diff_blocks, unified_diff
+    if system == "security":
+        from app.agents.security import SecurityAgent
+        return SecurityAgent()
     return LogicAgent() if system == "logic" else DiffOnlyAgent(unified_diff(case), diff_blocks(case))
 
 
 QUOTA = "QUOTA_EXHAUSTED"
 
 
-def _prompt_version() -> str:
+def _prompt_version(systems=SYSTEMS) -> str:
     from app.agents.logic import prompts
+    if "security" in systems:
+        from app.agents.security import prompts as sp
+        return ", ".join(v for v in (prompts.PROMPT_VERSION if set(systems) - {"security"} else None, sp.PROMPT_VERSION) if v)
     return prompts.PROMPT_VERSION
 
 
@@ -124,7 +136,9 @@ def _write(d: Path, name: str, data: dict) -> Path:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--cases", nargs="*", help="case ids or prefixes (default: all)")
-    ap.add_argument("--systems", nargs="*", default=list(SYSTEMS), choices=SYSTEMS)
+    ap.add_argument("--systems", nargs="*", default=list(SYSTEMS), choices=ALL_SYSTEMS)
+    ap.add_argument("--corpus", choices=("logic", "security"), default="logic",
+                    help="evals/logic/cases (default) or evals/security/cases")
     ap.add_argument("--repeats", type=int, default=3)
     ap.add_argument("--allow-paid", action="store_true", help="make real API calls (billed, or free-tier with GEMINI_BILLING=free)")
     ap.add_argument("--max-total-usd", type=Decimal, help="required with --allow-paid: stop once this much is spent")
@@ -141,7 +155,8 @@ def main(argv=None) -> int:
     from evals.logic.cost import estimate, uncached
     from evals.logic.world import local_engine
 
-    cases = load_cases(args.cases)
+    from pathlib import Path
+    cases = load_cases(args.cases, root=Path(__file__).resolve().parents[1] / "evals" / args.corpus / "cases")
     if not cases:
         ap.error("no case matches")
     engine, out_dir = local_engine(), _out_dir(args.out)
@@ -162,11 +177,11 @@ def main(argv=None) -> int:
         print(f"provider {settings.provider}, model {model}: ${est_price.input}/${est_price.output} per MTok in/out, "
               f"cache read ${est_price.cache_read}, write ${est_price.cache_write}"
               + ("" if explicit_cache else " (no cache hits assumed)") + (" [GEMINI_BILLING=free: not billed]" if free else ""))
-        print(f"{'case':42} {'prefix':>7} {'context':>8} {'diff call':>9}  symbols rendered/total")
+        print(f"{'case':42} {'prefix':>7} {'context':>8} {'diff call':>9}  symbols  security gate")
         for m in measured:
             c = m["context"]
             print(f"{m['case']:42} {m['prefix']:7} {m['first_message']:8} {m['baseline_prompt']:9}  "
-                  f"{c['symbols_rendered_with_source']}/{c['symbols_total']}")
+                  f"{c['symbols_rendered_with_source']}/{c['symbols_total']:<5}  {m['security_gate']:4} ({m['security_gate_reason']})")
         for name, s in est["scenarios"].items():
             print(f"{name:9} {s['assumptions']}: one case once ${s['one_case_once_usd']}, "
                   f"full ({len(cases)} cases x {args.repeats} x 2 systems) ${s['total_usd']}")
@@ -202,7 +217,7 @@ def main(argv=None) -> int:
                        f"LLM_MAX_RETRIES retries did not outlast); later cases were not run")
         scored = [s for s in scores if s.status != QUOTA]
         report = {"provider": settings.provider, "model": model, "spent_usd": str(spent[0]),
-                  "prompt_version": _prompt_version(), "complete": stopped is None and c is cases[-1], "stopped": stopped,
+                  "prompt_version": _prompt_version(args.systems), "corpus": args.corpus, "complete": stopped is None and c is cases[-1], "stopped": stopped,
                   "cases_run": sorted({s.case for s in scored}), "cases_not_run": [x.id for x in cases if x.id not in {s.case for s in scored}],
                   "excluded_runs": [asdict(s) for s in scores if s.status == QUOTA],
                   "runs": [asdict(s) for s in scored], "summary": aggregate(scored)}

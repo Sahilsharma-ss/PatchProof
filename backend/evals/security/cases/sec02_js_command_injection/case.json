@@ -1,0 +1,15 @@
+{
+  "id": "sec02_js_command_injection",
+  "kind": "bug",
+  "language": "javascript",
+  "summary": "ping switched from execFile with an argument list to exec of a shell string.",
+  "deleted": [],
+  "labels": [
+    {
+      "path": "server/ping.js",
+      "line": "  exec(`ping -c 1 ${host}`, (err, out) => res.send(out));",
+      "category": "injection",
+      "relation": "introduced"
+    }
+  ]
+}

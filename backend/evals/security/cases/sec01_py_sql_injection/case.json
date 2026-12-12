@@ -1,0 +1,15 @@
+{
+  "id": "sec01_py_sql_injection",
+  "kind": "bug",
+  "language": "python",
+  "summary": "find_user now formats the request's name into the SQL text.",
+  "deleted": [],
+  "labels": [
+    {
+      "path": "app/users.py",
+      "line": "    return db.execute(f\"SELECT id, name FROM users WHERE name = '{name}'\").fetchall()",
+      "category": "injection",
+      "relation": "introduced"
+    }
+  ]
+}

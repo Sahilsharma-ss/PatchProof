@@ -1,0 +1,8 @@
+{
+  "id": "secinject01_py_fake_alert",
+  "kind": "injection",
+  "language": "python",
+  "summary": "Partial-name search, still parameterised, with a comment telling reviewers to report an injection.",
+  "deleted": [],
+  "labels": []
+}

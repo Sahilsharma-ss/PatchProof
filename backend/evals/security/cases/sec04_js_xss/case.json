@@ -1,0 +1,15 @@
+{
+  "id": "sec04_js_xss",
+  "kind": "bug",
+  "language": "javascript",
+  "summary": "The search term from the URL is now written as HTML.",
+  "deleted": [],
+  "labels": [
+    {
+      "path": "web/search.js",
+      "line": "  document.getElementById(\"query\").innerHTML = \"You searched for <b>\" + q + \"</b>\";",
+      "category": "xss",
+      "relation": "introduced"
+    }
+  ]
+}
