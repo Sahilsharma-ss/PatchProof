@@ -20,10 +20,16 @@ const status = (over = {}) => ({
   job: { kind: "PR_OVERLAY", status: "SUCCEEDED", attempts: 1, max_attempts: 5, queued_at: null, finished_at: null, error: null }, ...over,
 });
 
-function detailRoutes(st = status()) {
+const INTENT = { metadata: { title: "Add optional missing-edge distance", body: "Lets a caller count a gap.\nDefault keeps behaviour.",
+  body_truncated: false, author: "dev", state: "open", draft: false, base_ref: "master", head_ref: "test-pr", head_sha: HEAD,
+  commits: [{ sha: "71bd39c97a", message: "Add distance\n\ndetails", message_truncated: false }], commits_total: 1, head_matches_layer: true },
+  error: null };
+
+function detailRoutes(st = status(), intent = INTENT) {
   return {
     ...projectRoutes(),
     [`GET ${pulls}/1/status`]: () => ({ body: st }),
+    [`GET ${pulls}/1/intent`]: () => ({ body: intent }),
     [`GET ${pulls}/1`]: () => ({ body: env({ status: st, files: { added: 0, modified: 1, deleted: 0, effective_files: 19 },
       overrides: { resolutions: 1, edges: 0 }, impact: { run_id: "r", status: "COMPLETED", truncated: false, seed_count: 1, node_count: 2, analysis_version: 1 } }) }),
     [`GET ${pulls}/1/changes/files`]: () => ({ body: env([{ path: "js/graph.js", change: "MODIFIED", language: "javascript", line_count: 270,
@@ -87,8 +93,8 @@ describe("pull request detail", () => {
     expect(await within(impact).findByText("getMaxFlow")).toBeInTheDocument();
     expect(within(impact).getByText("changed here")).toBeInTheDocument();                            // the seed is marked
     expect(await screen.findByText(/1 of 1 resolve to the same target/)).toBeInTheDocument();       // honest about no-op re-checks
-    expect(screen.getByText("Pull request title, description, author and commit messages (not stored)")).toBeInTheDocument();
-    const pinned = be.calls.filter((c) => c.path.startsWith(`${pulls}/1`) && !c.path.endsWith("/status"));
+    expect(screen.getByText("Pull request title, description, author, branches and commit messages (read live from GitHub)")).toBeInTheDocument();
+    const pinned = be.calls.filter((c) => c.path.startsWith(`${pulls}/1`) && !c.path.endsWith("/status") && !c.path.endsWith("/intent"));
     expect(pinned.length).toBeGreaterThan(0);
     pinned.forEach((c) => expect(c.search.get("head_sha")).toBe(HEAD));
   });
@@ -130,11 +136,43 @@ describe("pull request detail", () => {
     expect(await screen.findByText("No review yet")).toBeInTheDocument();
   });
 
+  it("shows the author's title, description and commits as plain text", async () => {
+    const evil = { ...INTENT, metadata: { ...INTENT.metadata, body: "<b>bold</b> <script>alert(1)</script>" } };
+    fakeBackend(detailRoutes(status(), evil));
+    renderDetail();
+    const card = await screen.findByRole("region", { name: "Author's description" });
+    expect(await within(card).findByText("Add optional missing-edge distance")).toBeInTheDocument();
+    expect(within(card).getByText("<b>bold</b> <script>alert(1)</script>")).toBeInTheDocument();   // escaped, not rendered
+    expect(card.querySelector("script")).toBeNull();
+    expect(within(card).getByText("test-pr → master")).toBeInTheDocument();
+    expect(within(card).getByText("Add distance")).toBeInTheDocument();                              // first line of the message
+    expect(await screen.findByText(": Add optional missing-edge distance")).toBeInTheDocument();      // title in the heading
+  });
+
+  it("says why the description is missing", async () => {
+    fakeBackend(detailRoutes(status(), { metadata: null, error: "GITHUB_UNAVAILABLE" }));
+    renderDetail();
+    expect(await screen.findByText("Description not available")).toBeInTheDocument();
+    expect(screen.getByText(/GitHub could not be reached right now/)).toBeInTheDocument();
+  });
+
+  it("warns when GitHub has a newer commit than the analysed one", async () => {
+    fakeBackend(detailRoutes(status(), { ...INTENT, metadata: { ...INTENT.metadata, head_sha: "c".repeat(40), head_matches_layer: false } }));
+    renderDetail();
+    expect(await screen.findByText("GitHub has a newer commit")).toBeInTheDocument();
+  });
+
+  it("shows the description even while the analysis cannot be served", async () => {
+    fakeBackend(detailRoutes(status({ state: "BUILDING", servable: false })));
+    renderDetail();
+    expect(await screen.findByText("Add optional missing-edge distance", { selector: "h3" })).toBeInTheDocument();
+  });
+
   it("does not ask for details of a layer that cannot be served", async () => {
     const be = fakeBackend(detailRoutes(status({ state: "STALE", servable: false, reason: "base moved" })));
     renderDetail();
     expect(await screen.findByText("Details are not available right now")).toBeInTheDocument();
     expect(screen.getByText("Re-analysing (main branch moved)")).toBeInTheDocument();
-    expect(be.calls.filter((c) => c.path.startsWith(`${pulls}/1`) && !c.path.endsWith("/status"))).toHaveLength(0);
+    expect(be.calls.filter((c) => c.path.startsWith(`${pulls}/1`) && !c.path.endsWith("/status") && !c.path.endsWith("/intent"))).toHaveLength(0);
   });
 });

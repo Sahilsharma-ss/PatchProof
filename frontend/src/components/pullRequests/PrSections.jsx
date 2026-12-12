@@ -315,9 +315,75 @@ export function OverridesTable({ rows }) {
   );
 }
 
+// ------------------------------------------------------------------------------------------------ the author's intent
+
+const INTENT_WHY = {
+  NO_INSTALLATION: "This repository has no GitHub App installation, so PatchProof cannot read it from GitHub.",
+  GITHUB_NOT_FOUND: "GitHub does not know this pull request (it may have been deleted).",
+  GITHUB_UNAVAILABLE: "GitHub could not be reached right now. The review agent then judges the change from the code alone.",
+};
+
+/**
+ * What the author says the pull request does, as GitHub has it now. It is the author's own text: shown as plain text (React
+ * escapes it; nothing is rendered as HTML or Markdown) and labelled as a claim, the same way the review agent is told to read it.
+ */
+export function AuthorIntent({ query }) {
+  return (
+    <QueryState query={query} rows={3}>
+      {(res) => {
+        const m = res.metadata;
+        if (!m) {
+          return <Notice tone="neutral" title="Description not available">{INTENT_WHY[res.error] || `Not available (${res.error || "unknown"}).`}</Notice>;
+        }
+        const more = m.commits_total > m.commits.length ? m.commits_total - m.commits.length : 0;
+        return (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+              <span>by <span className="text-fg">{m.author || "unknown"}</span></span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono text-xs">{m.head_ref || "?"} → {m.base_ref || "?"}</span>
+              {m.draft && <StatusBadge tone="neutral">Draft</StatusBadge>}
+              {m.state === "closed" && <StatusBadge tone="neutral">Closed</StatusBadge>}
+            </div>
+            {m.head_matches_layer === false && (
+              <Notice tone="warning" title="GitHub has a newer commit">
+                The pull request on GitHub is at {shortSha(m.head_sha)}, newer than the analysed commit. This description may describe
+                code that is not analysed yet; the analysis is updated when the new commit is processed.
+              </Notice>
+            )}
+            <div>
+              <h3 className="mb-1 text-sm font-medium">{m.title || "(no title)"}</h3>
+              {m.body
+                ? <p className="whitespace-pre-wrap break-words text-sm">{m.body}</p>
+                : <p className="text-sm text-subtle">The author wrote no description.</p>}
+              {m.body_truncated && <p className="mt-1 text-xs text-subtle">Cut to a size limit; the full text is on GitHub.</p>}
+            </div>
+            {m.commits.length > 0 && (
+              <div>
+                <h3 className="mb-1 text-sm font-medium">Commits ({m.commits_total})</h3>
+                <ul className="space-y-1 text-sm">
+                  {m.commits.map((c) => (
+                    <li key={c.sha} className="flex gap-2">
+                      <span className="font-mono text-xs text-muted">{c.sha.slice(0, 7)}</span>
+                      <span className="break-words">{c.message.split("\n")[0]}</span>
+                    </li>
+                  ))}
+                </ul>
+                {more > 0 && <p className="mt-1 text-xs text-subtle">{more} more commit(s) on GitHub.</p>}
+              </div>
+            )}
+            <p className="text-xs text-subtle">Written by the pull request author. PatchProof checks the code against it; it is not taken as fact.</p>
+          </div>
+        );
+      }}
+    </QueryState>
+  );
+}
+
 // ------------------------------------------------------------------------------------------------ what an agent gets
 
 const AVAILABLE = [
+  "Pull request title, description, author, branches and commit messages (read live from GitHub)",
   "Changed files, with language and parsing quality",
   "Changed declarations and the kind of change (added, removed, signature, body)",
   "Signature, parameters, return type, docstring and complexity of each changed declaration",
@@ -327,7 +393,6 @@ const AVAILABLE = [
   "Impact analysis: code that may be affected, how far away, and through what",
 ];
 const NOT_AVAILABLE = [
-  "Pull request title, description, author and commit messages (not stored)",
   "Which existing tests cover a changed declaration (no test-to-code mapping yet)",
   "Test results on the base and the head (no sandbox yet)",
   "Findings of other review agents (only the Logic Agent runs today; its findings are listed under AI reviews)",

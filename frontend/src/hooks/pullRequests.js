@@ -31,6 +31,19 @@ export function usePullRequestStatus(prNumber) {
   });
 }
 
+/**
+ * What the author says the PR does (title, description, commits), read live from GitHub by the backend. Keyed on the layer's
+ * head so a new commit refetches it; otherwise cached for a minute (each request is a GitHub call).
+ */
+export function usePullRequestIntent(prNumber, headSha) {
+  const { repoId } = useScope();
+  return useQuery({
+    queryKey: ["pr", repoId, prNumber, headSha ?? null, "intent"],
+    queryFn: ({ signal }) => api.getPullRequestIntent(repoId, prNumber, signal),
+    staleTime: 60_000,
+  });
+}
+
 /** A query against the CURRENT layer at `headSha`; disabled until the status says the layer can be served. */
 function usePinned(prNumber, headSha, name, args, fn, enabled = true) {
   const { repoId } = useScope();
