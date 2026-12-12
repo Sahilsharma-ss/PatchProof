@@ -1,0 +1,134 @@
+import { ArrowLeft, Bot, ExternalLink, FileCode2, GitPullRequest, Network, Repeat, Sigma } from "lucide-react";
+import { useParams } from "react-router-dom";
+
+import { LinkButton } from "../../components/common/Button";
+import { Card, Row, Rows } from "../../components/common/Card";
+import { Notice } from "../../components/common/feedback";
+import { MetricCard } from "../../components/common/MetricCard";
+import { useProject } from "../../components/layout/ProjectLayout";
+import {
+  AgentContextChecklist, ChangedFilesTable, ChangedSymbolsTable, ImpactTable, LayerBadge, OverridesTable,
+} from "../../components/pullRequests/PrSections";
+import { QueryState } from "../../components/retrieval/QueryState";
+import {
+  useChangedFiles, useChangedSymbols, useImpact, useOverrides, usePullRequestStatus, usePullRequestSummary,
+} from "../../hooks/pullRequests";
+import { fullDate, shortSha, timeAgo } from "../../utils/format";
+
+const NOT_SERVABLE = {
+  STALE: "The main branch moved since this pull request was analysed. A new analysis is queued; it is shown again once it is done.",
+  BUILDING: "The analysis is running.",
+  NOT_BUILT: "The analysis is queued and waits for a worker.",
+  FAILED: "The last analysis failed. It is retried automatically up to its attempt limit.",
+};
+
+export default function PullRequestDetail() {
+  const { prNumber } = useParams();
+  const n = Number(prNumber);
+  const { project } = useProject();
+  const status = usePullRequestStatus(n);
+
+  return (
+    <div className="space-y-6">
+      <LinkButton to=".." relative="path" variant="secondary" size="sm"><ArrowLeft size={14} aria-hidden="true" /> All pull requests</LinkButton>
+      <QueryState query={status} rows={4}>
+        {(st) => <PullRequestBody n={n} st={st} fullName={project.repo?.full_name} />}
+      </QueryState>
+    </div>
+  );
+}
+
+function PullRequestBody({ n, st, fullName }) {
+  const head = st.servable ? st.head_sha : null;          // every section below is pinned to this head
+  const summary = usePullRequestSummary(n, head, st.servable);
+  const files = useChangedFiles(n, head, st.servable);
+  const symbols = useChangedSymbols(n, head, st.servable);
+  const impact = useImpact(n, head, st.servable);
+  const overrides = useOverrides(n, head, st.servable);
+  const job = st.job;
+
+  return (
+    <>
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="flex items-center gap-3 text-2xl font-semibold tracking-tight">Pull request #{n} <LayerBadge state={st.state} /></h1>
+          <p className="mt-1 text-sm text-muted">
+            What PatchProof knows about this change. This is the information a review agent will be able to read.
+          </p>
+        </div>
+        {fullName && (
+          <LinkButton href={`https://github.com/${fullName}/pull/${n}`} variant="secondary" size="sm">
+            Open on GitHub <ExternalLink size={14} aria-hidden="true" />
+          </LinkButton>
+        )}
+      </header>
+
+      <Card id="pr-analysis" title="Analysis" icon={GitPullRequest}>
+        <Rows>
+          <Row label="Head commit (pull request)"><span className="font-mono text-xs" title={st.head_sha || ""}>{shortSha(st.head_sha) || "—"}</span></Row>
+          <Row label="Base commit (main branch)"><span className="font-mono text-xs" title={st.base_commit_sha || ""}>{shortSha(st.base_commit_sha) || "—"}</span></Row>
+          <Row label="Analysed">{st.built_at ? <span title={fullDate(st.built_at)}>{timeAgo(st.built_at)}</span> : "Not yet"}</Row>
+          <Row label="Last job">{job ? `${job.kind} ${job.status.toLowerCase()} (attempt ${job.attempts} of ${job.max_attempts})` : "—"}</Row>
+          {st.sync_pending && <Row label="Update">A newer analysis is queued</Row>}
+        </Rows>
+        {job?.error && <div className="mt-4"><Notice tone="warning" title="Error reported by the last job"><span className="font-mono text-xs">{job.error}</span></Notice></div>}
+      </Card>
+
+      {!st.servable ? (
+        <Notice tone="info" title="Details are not available right now">{NOT_SERVABLE[st.state] || st.reason || "The analysis cannot be shown."}</Notice>
+      ) : (
+        <>
+          <section aria-label="Counts" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            <MetricCard label="Files changed" loading={summary.isPending}
+              value={summary.data ? summary.data.data.files.added + summary.data.data.files.modified + summary.data.data.files.deleted : undefined} />
+            <MetricCard label="Declarations changed" loading={symbols.isPending} value={symbols.data?.data.length} />
+            <MetricCard label="Callers and code possibly affected" loading={impact.isPending} value={impact.data ? impact.data.data?.run.node_count ?? 0 : undefined} />
+            <MetricCard label="References re-checked" loading={summary.isPending} value={summary.data?.data.overrides.resolutions} />
+            <MetricCard label="Files in the analysed view" loading={summary.isPending} value={summary.data?.data.files.effective_files} />
+          </section>
+
+          <Card id="pr-files" title="Changed files" icon={FileCode2}>
+            <QueryState query={files} isEmpty={(e) => !e.data.length} empty={{ title: "No changed files" }}>
+              {(e) => <ChangedFilesTable files={e.data} />}
+            </QueryState>
+          </Card>
+
+          <Card id="pr-symbols" title="Changed declarations" icon={Sigma}>
+            <p className="mb-3 text-xs text-muted">Open a row to see its signature, callers and callees, and its code before and after.</p>
+            <QueryState query={symbols} isEmpty={(e) => !e.data.length} empty={{ title: "No declaration changed" }}>
+              {(e) => <ChangedSymbolsTable n={n} head={head} baseSha={st.base_commit_sha} symbols={e.data} />}
+            </QueryState>
+          </Card>
+
+          <Card id="pr-impact" title="Possibly affected code" icon={Network}>
+            <p className="mb-3 text-xs text-muted">
+              Code that can be affected by this change through calls and imports. It is a list of places to check, not of confirmed problems.
+            </p>
+            <QueryState query={impact} isEmpty={(e) => !e.data || !e.data.nodes.length}
+              empty={{ title: "No impact analysis", children: "No impact analysis exists for this pull request." }}>
+              {(e) => (
+                <>
+                  {e.data.run.status !== "COMPLETED" && (
+                    <div className="mb-3"><Notice tone="warning" title={`Impact analysis ${e.data.run.status.toLowerCase()}`}>Affected code is not fully known.</Notice></div>
+                  )}
+                  {e.data.run.truncated && <div className="mb-3"><Notice tone="warning" title="Cut by a limit">The analysis stopped before reaching every affected place.</Notice></div>}
+                  <ImpactTable nodes={e.data.nodes} />
+                </>
+              )}
+            </QueryState>
+          </Card>
+
+          <Card id="pr-overrides" title="References re-checked because of this pull request" icon={Repeat}>
+            <QueryState query={overrides} isEmpty={(e) => !e.data.length} empty={{ title: "None" }}>
+              {(e) => <OverridesTable rows={e.data} />}
+            </QueryState>
+          </Card>
+        </>
+      )}
+
+      <Card id="pr-agent" title="What a review agent can read" icon={Bot}>
+        <AgentContextChecklist />
+      </Card>
+    </>
+  );
+}
