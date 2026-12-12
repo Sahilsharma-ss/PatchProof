@@ -1,0 +1,273 @@
+{
+ "provider": "gemini",
+ "model": "gemini-4-hydrogen",
+ "spent_usd": "0",
+ "runs": [
+  {
+   "case": "bug03_py_stale_caller",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 17091,
+   "input_tokens": 14288,
+   "output_tokens": 2803,
+   "llm_calls": 4,
+   "llm_latency_ms": 59141,
+   "cost_usd": 0.0,
+   "wall_ms": 60107,
+   "turns": 4,
+   "tool_calls": 6,
+   "findings": [
+    {
+     "path": "billing/invoice.py",
+     "start_line": 6,
+     "end_line": 6,
+     "category": "contract_mismatch",
+     "title": "Stale caller `invoice_total` treats `(value, error)` tuple from `parse_price` as a float"
+    }
+   ]
+  },
+  {
+   "case": "bug03_py_stale_caller",
+   "kind": "bug",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 1,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 1876,
+   "input_tokens": 1124,
+   "output_tokens": 752,
+   "llm_calls": 1,
+   "llm_latency_ms": 24278,
+   "cost_usd": 0.0,
+   "wall_ms": 24647,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": []
+  }
+ ],
+ "summary": {
+  "systems": {
+   "baseline": {
+    "pooled": {
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 1876,
+     "cost_usd": 0.0
+    },
+    "spread_over_repeats": {
+     "precision": {
+      "mean": null,
+      "sd": null,
+      "n": 0
+     },
+     "recall": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "f1": {
+      "mean": null,
+      "sd": null,
+      "n": 0
+     },
+     "fp_per_clean_pr": {
+      "mean": null,
+      "sd": null,
+      "n": 0
+     },
+     "incomplete_rate": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "cost_usd": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 1
+     }
+    },
+    "per_run": {
+     "tokens": {
+      "mean": 1876.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "input_tokens": {
+      "mean": 1124.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "output_tokens": {
+      "mean": 752.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "cost_usd": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "wall_ms": {
+      "mean": 24647.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "llm_latency_ms": {
+      "mean": 24278.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "llm_calls": {
+      "mean": 1.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "turns": {
+      "mean": 1.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "tool_calls": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 1
+     }
+    }
+   },
+   "logic": {
+    "pooled": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 17091,
+     "cost_usd": 0.0
+    },
+    "spread_over_repeats": {
+     "precision": {
+      "mean": 1.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "recall": {
+      "mean": 1.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "f1": {
+      "mean": 1.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "fp_per_clean_pr": {
+      "mean": null,
+      "sd": null,
+      "n": 0
+     },
+     "incomplete_rate": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "cost_usd": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 1
+     }
+    },
+    "per_run": {
+     "tokens": {
+      "mean": 17091.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "input_tokens": {
+      "mean": 14288.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "output_tokens": {
+      "mean": 2803.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "cost_usd": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "wall_ms": {
+      "mean": 60107.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "llm_latency_ms": {
+      "mean": 59141.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "llm_calls": {
+      "mean": 4.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "turns": {
+      "mean": 4.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "tool_calls": {
+      "mean": 6.0,
+      "sd": 0.0,
+      "n": 1
+     }
+    }
+   }
+  },
+  "cases": {
+   "bug03_py_stale_caller": {
+    "baseline": {
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 1876,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 17091,
+     "cost_usd": 0.0
+    }
+   }
+  }
+ }
+}

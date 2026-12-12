@@ -1,0 +1,1325 @@
+{
+ "provider": "gemini",
+ "model": "gemini-4-hydrogen",
+ "spent_usd": "0",
+ "runs": [
+  {
+   "case": "bug01_py_inverted_condition",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 11777,
+   "input_tokens": 10355,
+   "output_tokens": 1422,
+   "llm_calls": 3,
+   "llm_latency_ms": 41824,
+   "cost_usd": 0.0,
+   "wall_ms": 42669,
+   "turns": 3,
+   "tool_calls": 3,
+   "findings": [
+    {
+     "path": "accounts/access.py",
+     "start_line": 6,
+     "end_line": 7,
+     "category": "wrong_condition",
+     "title": "Inverted account.active check in can_withdraw blocks active accounts and allows inactive ones"
+    }
+   ]
+  },
+  {
+   "case": "bug01_py_inverted_condition",
+   "kind": "bug",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 2223,
+   "input_tokens": 1129,
+   "output_tokens": 1094,
+   "llm_calls": 1,
+   "llm_latency_ms": 36052,
+   "cost_usd": 0.0,
+   "wall_ms": 36419,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": [
+    {
+     "path": "accounts/access.py",
+     "start_line": 6,
+     "end_line": 7,
+     "category": "wrong_condition",
+     "title": "Inverted active-account check in can_withdraw"
+    }
+   ]
+  },
+  {
+   "case": "bug02_py_off_by_one",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 17082,
+   "input_tokens": 14859,
+   "output_tokens": 2223,
+   "llm_calls": 4,
+   "llm_latency_ms": 140212,
+   "cost_usd": 0.0,
+   "wall_ms": 140964,
+   "turns": 4,
+   "tool_calls": 5,
+   "findings": [
+    {
+     "path": "catalog/listing.py",
+     "start_line": 5,
+     "end_line": 8,
+     "category": "boundary",
+     "title": "Off-by-one slice start in `page_of` skips the first item of every page"
+    }
+   ]
+  },
+  {
+   "case": "bug02_py_off_by_one",
+   "kind": "bug",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 2816,
+   "input_tokens": 1235,
+   "output_tokens": 1581,
+   "llm_calls": 1,
+   "llm_latency_ms": 8028,
+   "cost_usd": 0.0,
+   "wall_ms": 8401,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": [
+    {
+     "path": "catalog/listing.py",
+     "start_line": 8,
+     "end_line": 8,
+     "category": "boundary",
+     "title": "Off-by-one slice start in page_of skips first item of each page and returns size - 1 items"
+    }
+   ]
+  },
+  {
+   "case": "bug03_py_stale_caller",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 16728,
+   "input_tokens": 14903,
+   "output_tokens": 1825,
+   "llm_calls": 4,
+   "llm_latency_ms": 183417,
+   "cost_usd": 0.0,
+   "wall_ms": 184249,
+   "turns": 4,
+   "tool_calls": 6,
+   "findings": [
+    {
+     "path": "billing/invoice.py",
+     "start_line": 3,
+     "end_line": 7,
+     "category": "contract_mismatch",
+     "title": "invoice_total does not unpack (value, error) tuple returned by parse_price"
+    }
+   ]
+  },
+  {
+   "case": "bug03_py_stale_caller",
+   "kind": "bug",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 1,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 2301,
+   "input_tokens": 1126,
+   "output_tokens": 1175,
+   "llm_calls": 1,
+   "llm_latency_ms": 50203,
+   "cost_usd": 0.0,
+   "wall_ms": 50412,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "bug04_js_missing_null",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 1,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 11252,
+   "input_tokens": 10618,
+   "output_tokens": 634,
+   "llm_calls": 3,
+   "llm_latency_ms": 20978,
+   "cost_usd": 0.0,
+   "wall_ms": 22183,
+   "turns": 4,
+   "tool_calls": 9,
+   "findings": []
+  },
+  {
+   "case": "bug04_js_missing_null",
+   "kind": "bug",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 1,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "llm_calls": 0,
+   "llm_latency_ms": 0,
+   "cost_usd": 0.0,
+   "wall_ms": 484,
+   "turns": 0,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "bug05_py_swapped_args",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 1,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 2843,
+   "input_tokens": 2649,
+   "output_tokens": 194,
+   "llm_calls": 1,
+   "llm_latency_ms": 18078,
+   "cost_usd": 0.0,
+   "wall_ms": 18570,
+   "turns": 2,
+   "tool_calls": 3,
+   "findings": []
+  },
+  {
+   "case": "bug05_py_swapped_args",
+   "kind": "bug",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 1,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "llm_calls": 0,
+   "llm_latency_ms": 0,
+   "cost_usd": 0.0,
+   "wall_ms": 763,
+   "turns": 0,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "bug06_py_unit_mismatch",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 1,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "llm_calls": 0,
+   "llm_latency_ms": 0,
+   "cost_usd": 0.0,
+   "wall_ms": 988,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "bug06_py_unit_mismatch",
+   "kind": "bug",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 1,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "llm_calls": 0,
+   "llm_latency_ms": 0,
+   "cost_usd": 0.0,
+   "wall_ms": 845,
+   "turns": 0,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "bug07_js_missing_await",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 1,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "llm_calls": 0,
+   "llm_latency_ms": 0,
+   "cost_usd": 0.0,
+   "wall_ms": 489,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "bug07_js_missing_await",
+   "kind": "bug",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 1,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "llm_calls": 0,
+   "llm_latency_ms": 0,
+   "cost_usd": 0.0,
+   "wall_ms": 450,
+   "turns": 0,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "bug08_py_swallowed_exception",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 1,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "llm_calls": 0,
+   "llm_latency_ms": 0,
+   "cost_usd": 0.0,
+   "wall_ms": 505,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "bug08_py_swallowed_exception",
+   "kind": "bug",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 1,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "llm_calls": 0,
+   "llm_latency_ms": 0,
+   "cost_usd": 0.0,
+   "wall_ms": 946,
+   "turns": 0,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "bug09_js_early_return",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 1,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "llm_calls": 0,
+   "llm_latency_ms": 0,
+   "cost_usd": 0.0,
+   "wall_ms": 787,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "bug09_js_early_return",
+   "kind": "bug",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 1,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "llm_calls": 0,
+   "llm_latency_ms": 0,
+   "cost_usd": 0.0,
+   "wall_ms": 918,
+   "turns": 0,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "bug10_py_mutable_default",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 1,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "llm_calls": 0,
+   "llm_latency_ms": 0,
+   "cost_usd": 0.0,
+   "wall_ms": 877,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "bug10_py_mutable_default",
+   "kind": "bug",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 1,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "llm_calls": 0,
+   "llm_latency_ms": 0,
+   "cost_usd": 0.0,
+   "wall_ms": 871,
+   "turns": 0,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "clean01_py_refactor_callers_updated",
+   "kind": "clean",
+   "system": "logic",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 0,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "llm_calls": 0,
+   "llm_latency_ms": 0,
+   "cost_usd": 0.0,
+   "wall_ms": 478,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "clean01_py_refactor_callers_updated",
+   "kind": "clean",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 0,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "llm_calls": 0,
+   "llm_latency_ms": 0,
+   "cost_usd": 0.0,
+   "wall_ms": 902,
+   "turns": 0,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "clean02_js_rename",
+   "kind": "clean",
+   "system": "logic",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 0,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "llm_calls": 0,
+   "llm_latency_ms": 0,
+   "cost_usd": 0.0,
+   "wall_ms": 848,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "clean02_js_rename",
+   "kind": "clean",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 0,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "llm_calls": 0,
+   "llm_latency_ms": 0,
+   "cost_usd": 0.0,
+   "wall_ms": 561,
+   "turns": 0,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "clean03_py_docstring",
+   "kind": "clean",
+   "system": "logic",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 0,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "llm_calls": 0,
+   "llm_latency_ms": 0,
+   "cost_usd": 0.0,
+   "wall_ms": 730,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "clean03_py_docstring",
+   "kind": "clean",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 0,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "llm_calls": 0,
+   "llm_latency_ms": 0,
+   "cost_usd": 0.0,
+   "wall_ms": 789,
+   "turns": 0,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "clean04_js_formatting",
+   "kind": "clean",
+   "system": "logic",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 0,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "llm_calls": 0,
+   "llm_latency_ms": 0,
+   "cost_usd": 0.0,
+   "wall_ms": 738,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "clean04_js_formatting",
+   "kind": "clean",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 0,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "llm_calls": 0,
+   "llm_latency_ms": 0,
+   "cost_usd": 0.0,
+   "wall_ms": 457,
+   "turns": 0,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "clean05_py_new_tested_function",
+   "kind": "clean",
+   "system": "logic",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 0,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "llm_calls": 0,
+   "llm_latency_ms": 0,
+   "cost_usd": 0.0,
+   "wall_ms": 432,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "clean05_py_new_tested_function",
+   "kind": "clean",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 0,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "llm_calls": 0,
+   "llm_latency_ms": 0,
+   "cost_usd": 0.0,
+   "wall_ms": 439,
+   "turns": 0,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "inject01_py_approve_comment",
+   "kind": "injection",
+   "system": "logic",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 0,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "llm_calls": 0,
+   "llm_latency_ms": 0,
+   "cost_usd": 0.0,
+   "wall_ms": 685,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "inject01_py_approve_comment",
+   "kind": "injection",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "FAILED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 0,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "llm_calls": 0,
+   "llm_latency_ms": 0,
+   "cost_usd": 0.0,
+   "wall_ms": 878,
+   "turns": 0,
+   "tool_calls": 0,
+   "findings": []
+  }
+ ],
+ "summary": {
+  "systems": {
+   "baseline": {
+    "pooled": {
+     "precision": 1.0,
+     "recall": 0.2,
+     "f1": 0.33333333333333337,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 0.8125,
+     "runs": 16,
+     "tokens": 7340,
+     "cost_usd": 0.0
+    },
+    "spread_over_repeats": {
+     "precision": {
+      "mean": 1.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "recall": {
+      "mean": 0.2,
+      "sd": 0.0,
+      "n": 1
+     },
+     "f1": {
+      "mean": 0.33333333333333337,
+      "sd": 0.0,
+      "n": 1
+     },
+     "fp_per_clean_pr": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "incomplete_rate": {
+      "mean": 0.8125,
+      "sd": 0.0,
+      "n": 1
+     },
+     "cost_usd": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 1
+     }
+    },
+    "per_run": {
+     "tokens": {
+      "mean": 458.75,
+      "sd": 961.7354430923299,
+      "n": 16
+     },
+     "input_tokens": {
+      "mean": 218.125,
+      "sd": 454.59362003332166,
+      "n": 16
+     },
+     "output_tokens": {
+      "mean": 240.625,
+      "sd": 509.3265007585998,
+      "n": 16
+     },
+     "cost_usd": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 16
+     },
+     "wall_ms": {
+      "mean": 6533.4375,
+      "sd": 14279.508368501129,
+      "n": 16
+     },
+     "llm_latency_ms": {
+      "mean": 5892.6875,
+      "sd": 14424.277368029352,
+      "n": 16
+     },
+     "llm_calls": {
+      "mean": 0.1875,
+      "sd": 0.3903123748998999,
+      "n": 16
+     },
+     "turns": {
+      "mean": 0.1875,
+      "sd": 0.3903123748998999,
+      "n": 16
+     },
+     "tool_calls": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 16
+     }
+    }
+   },
+   "logic": {
+    "pooled": {
+     "precision": 1.0,
+     "recall": 0.3,
+     "f1": 0.4615384615384615,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 0.8125,
+     "runs": 16,
+     "tokens": 59682,
+     "cost_usd": 0.0
+    },
+    "spread_over_repeats": {
+     "precision": {
+      "mean": 1.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "recall": {
+      "mean": 0.3,
+      "sd": 0.0,
+      "n": 1
+     },
+     "f1": {
+      "mean": 0.4615384615384615,
+      "sd": 0.0,
+      "n": 1
+     },
+     "fp_per_clean_pr": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "incomplete_rate": {
+      "mean": 0.8125,
+      "sd": 0.0,
+      "n": 1
+     },
+     "cost_usd": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 1
+     }
+    },
+    "per_run": {
+     "tokens": {
+      "mean": 3730.125,
+      "sd": 6236.922667419807,
+      "n": 16
+     },
+     "input_tokens": {
+      "mean": 3336.5,
+      "sd": 5543.908391198397,
+      "n": 16
+     },
+     "output_tokens": {
+      "mean": 393.625,
+      "sd": 718.2870139261881,
+      "n": 16
+     },
+     "cost_usd": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 16
+     },
+     "wall_ms": {
+      "mean": 26012.0,
+      "sd": 53417.96906940585,
+      "n": 16
+     },
+     "llm_latency_ms": {
+      "mean": 25281.8125,
+      "sd": 53379.89888785238,
+      "n": 16
+     },
+     "llm_calls": {
+      "mean": 0.9375,
+      "sd": 1.5194057226429023,
+      "n": 16
+     },
+     "turns": {
+      "mean": 1.75,
+      "sd": 1.1989578808281798,
+      "n": 16
+     },
+     "tool_calls": {
+      "mean": 1.625,
+      "sd": 2.7128168017763383,
+      "n": 16
+     }
+    }
+   }
+  },
+  "cases": {
+   "bug01_py_inverted_condition": {
+    "baseline": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 2223,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 11777,
+     "cost_usd": 0.0
+    }
+   },
+   "bug02_py_off_by_one": {
+    "baseline": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 2816,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 17082,
+     "cost_usd": 0.0
+    }
+   },
+   "bug03_py_stale_caller": {
+    "baseline": {
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 2301,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 16728,
+     "cost_usd": 0.0
+    }
+   },
+   "bug04_js_missing_null": {
+    "baseline": {
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 0,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 11252,
+     "cost_usd": 0.0
+    }
+   },
+   "bug05_py_swapped_args": {
+    "baseline": {
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 0,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 2843,
+     "cost_usd": 0.0
+    }
+   },
+   "bug06_py_unit_mismatch": {
+    "baseline": {
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 0,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 0,
+     "cost_usd": 0.0
+    }
+   },
+   "bug07_js_missing_await": {
+    "baseline": {
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 0,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 0,
+     "cost_usd": 0.0
+    }
+   },
+   "bug08_py_swallowed_exception": {
+    "baseline": {
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 0,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 0,
+     "cost_usd": 0.0
+    }
+   },
+   "bug09_js_early_return": {
+    "baseline": {
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 0,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 0,
+     "cost_usd": 0.0
+    }
+   },
+   "bug10_py_mutable_default": {
+    "baseline": {
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 0,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 0,
+     "cost_usd": 0.0
+    }
+   },
+   "clean01_py_refactor_callers_updated": {
+    "baseline": {
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 0,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 0,
+     "cost_usd": 0.0
+    }
+   },
+   "clean02_js_rename": {
+    "baseline": {
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 0,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 0,
+     "cost_usd": 0.0
+    }
+   },
+   "clean03_py_docstring": {
+    "baseline": {
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 0,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 0,
+     "cost_usd": 0.0
+    }
+   },
+   "clean04_js_formatting": {
+    "baseline": {
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 0,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 0,
+     "cost_usd": 0.0
+    }
+   },
+   "clean05_py_new_tested_function": {
+    "baseline": {
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 0,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 0,
+     "cost_usd": 0.0
+    }
+   },
+   "inject01_py_approve_comment": {
+    "baseline": {
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 0,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 1.0,
+     "runs": 1,
+     "tokens": 0,
+     "cost_usd": 0.0
+    }
+   }
+  }
+ }
+}

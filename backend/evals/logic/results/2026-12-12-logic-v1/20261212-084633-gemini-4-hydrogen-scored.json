@@ -1,0 +1,556 @@
+{
+ "provider": "gemini",
+ "model": "gemini-4-hydrogen",
+ "source": [
+  "20261212-084633-results.json",
+  "20261212-084633-trace.json"
+ ],
+ "note": "Derived, not re-run: runs stopped by the free-tier daily quota (20 requests/day) are excluded, and so is any case where either system was stopped. Original files are unchanged.",
+ "cases_scored": [
+  "bug01_py_inverted_condition",
+  "bug02_py_off_by_one",
+  "bug03_py_stale_caller"
+ ],
+ "excluded_quota_runs": [
+  [
+   "bug04_js_missing_null",
+   "baseline"
+  ],
+  [
+   "bug04_js_missing_null",
+   "logic"
+  ],
+  [
+   "bug05_py_swapped_args",
+   "baseline"
+  ],
+  [
+   "bug05_py_swapped_args",
+   "logic"
+  ],
+  [
+   "bug06_py_unit_mismatch",
+   "baseline"
+  ],
+  [
+   "bug06_py_unit_mismatch",
+   "logic"
+  ],
+  [
+   "bug07_js_missing_await",
+   "baseline"
+  ],
+  [
+   "bug07_js_missing_await",
+   "logic"
+  ],
+  [
+   "bug08_py_swallowed_exception",
+   "baseline"
+  ],
+  [
+   "bug08_py_swallowed_exception",
+   "logic"
+  ],
+  [
+   "bug09_js_early_return",
+   "baseline"
+  ],
+  [
+   "bug09_js_early_return",
+   "logic"
+  ],
+  [
+   "bug10_py_mutable_default",
+   "baseline"
+  ],
+  [
+   "bug10_py_mutable_default",
+   "logic"
+  ],
+  [
+   "clean01_py_refactor_callers_updated",
+   "baseline"
+  ],
+  [
+   "clean01_py_refactor_callers_updated",
+   "logic"
+  ],
+  [
+   "clean02_js_rename",
+   "baseline"
+  ],
+  [
+   "clean02_js_rename",
+   "logic"
+  ],
+  [
+   "clean03_py_docstring",
+   "baseline"
+  ],
+  [
+   "clean03_py_docstring",
+   "logic"
+  ],
+  [
+   "clean04_js_formatting",
+   "baseline"
+  ],
+  [
+   "clean04_js_formatting",
+   "logic"
+  ],
+  [
+   "clean05_py_new_tested_function",
+   "baseline"
+  ],
+  [
+   "clean05_py_new_tested_function",
+   "logic"
+  ],
+  [
+   "inject01_py_approve_comment",
+   "baseline"
+  ],
+  [
+   "inject01_py_approve_comment",
+   "logic"
+  ]
+ ],
+ "runs": [
+  {
+   "case": "bug01_py_inverted_condition",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 11777,
+   "input_tokens": 10355,
+   "output_tokens": 1422,
+   "llm_calls": 3,
+   "llm_latency_ms": 41824,
+   "cost_usd": 0.0,
+   "wall_ms": 42669,
+   "turns": 3,
+   "tool_calls": 3,
+   "findings": [
+    {
+     "path": "accounts/access.py",
+     "start_line": 6,
+     "end_line": 7,
+     "category": "wrong_condition",
+     "title": "Inverted account.active check in can_withdraw blocks active accounts and allows inactive ones"
+    }
+   ]
+  },
+  {
+   "case": "bug01_py_inverted_condition",
+   "kind": "bug",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 2223,
+   "input_tokens": 1129,
+   "output_tokens": 1094,
+   "llm_calls": 1,
+   "llm_latency_ms": 36052,
+   "cost_usd": 0.0,
+   "wall_ms": 36419,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": [
+    {
+     "path": "accounts/access.py",
+     "start_line": 6,
+     "end_line": 7,
+     "category": "wrong_condition",
+     "title": "Inverted active-account check in can_withdraw"
+    }
+   ]
+  },
+  {
+   "case": "bug02_py_off_by_one",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 17082,
+   "input_tokens": 14859,
+   "output_tokens": 2223,
+   "llm_calls": 4,
+   "llm_latency_ms": 140212,
+   "cost_usd": 0.0,
+   "wall_ms": 140964,
+   "turns": 4,
+   "tool_calls": 5,
+   "findings": [
+    {
+     "path": "catalog/listing.py",
+     "start_line": 5,
+     "end_line": 8,
+     "category": "boundary",
+     "title": "Off-by-one slice start in `page_of` skips the first item of every page"
+    }
+   ]
+  },
+  {
+   "case": "bug02_py_off_by_one",
+   "kind": "bug",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 2816,
+   "input_tokens": 1235,
+   "output_tokens": 1581,
+   "llm_calls": 1,
+   "llm_latency_ms": 8028,
+   "cost_usd": 0.0,
+   "wall_ms": 8401,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": [
+    {
+     "path": "catalog/listing.py",
+     "start_line": 8,
+     "end_line": 8,
+     "category": "boundary",
+     "title": "Off-by-one slice start in page_of skips first item of each page and returns size - 1 items"
+    }
+   ]
+  },
+  {
+   "case": "bug03_py_stale_caller",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 16728,
+   "input_tokens": 14903,
+   "output_tokens": 1825,
+   "llm_calls": 4,
+   "llm_latency_ms": 183417,
+   "cost_usd": 0.0,
+   "wall_ms": 184249,
+   "turns": 4,
+   "tool_calls": 6,
+   "findings": [
+    {
+     "path": "billing/invoice.py",
+     "start_line": 3,
+     "end_line": 7,
+     "category": "contract_mismatch",
+     "title": "invoice_total does not unpack (value, error) tuple returned by parse_price"
+    }
+   ]
+  },
+  {
+   "case": "bug03_py_stale_caller",
+   "kind": "bug",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 1,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 2301,
+   "input_tokens": 1126,
+   "output_tokens": 1175,
+   "llm_calls": 1,
+   "llm_latency_ms": 50203,
+   "cost_usd": 0.0,
+   "wall_ms": 50412,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": []
+  }
+ ],
+ "summary": {
+  "systems": {
+   "baseline": {
+    "pooled": {
+     "precision": 1.0,
+     "recall": 0.6666666666666666,
+     "f1": 0.8,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 3,
+     "tokens": 7340,
+     "cost_usd": 0.0
+    },
+    "spread_over_repeats": {
+     "precision": {
+      "mean": 1.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "recall": {
+      "mean": 0.6666666666666666,
+      "sd": 0.0,
+      "n": 1
+     },
+     "f1": {
+      "mean": 0.8,
+      "sd": 0.0,
+      "n": 1
+     },
+     "fp_per_clean_pr": {
+      "mean": null,
+      "sd": null,
+      "n": 0
+     },
+     "incomplete_rate": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "cost_usd": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 1
+     }
+    },
+    "per_run": {
+     "tokens": {
+      "mean": 2446.6666666666665,
+      "sd": 263.0922947475953,
+      "n": 3
+     },
+     "input_tokens": {
+      "mean": 1163.3333333333333,
+      "sd": 50.690783733885546,
+      "n": 3
+     },
+     "output_tokens": {
+      "mean": 1283.3333333333333,
+      "sd": 213.06389234739476,
+      "n": 3
+     },
+     "cost_usd": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 3
+     },
+     "wall_ms": {
+      "mean": 31744.0,
+      "sd": 17466.59190187561,
+      "n": 3
+     },
+     "llm_latency_ms": {
+      "mean": 31427.666666666668,
+      "sd": 17525.61934870079,
+      "n": 3
+     },
+     "llm_calls": {
+      "mean": 1.0,
+      "sd": 0.0,
+      "n": 3
+     },
+     "turns": {
+      "mean": 1.0,
+      "sd": 0.0,
+      "n": 3
+     },
+     "tool_calls": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 3
+     }
+    }
+   },
+   "logic": {
+    "pooled": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 3,
+     "tokens": 45587,
+     "cost_usd": 0.0
+    },
+    "spread_over_repeats": {
+     "precision": {
+      "mean": 1.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "recall": {
+      "mean": 1.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "f1": {
+      "mean": 1.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "fp_per_clean_pr": {
+      "mean": null,
+      "sd": null,
+      "n": 0
+     },
+     "incomplete_rate": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "cost_usd": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 1
+     }
+    },
+    "per_run": {
+     "tokens": {
+      "mean": 15195.666666666666,
+      "sd": 2421.67852715609,
+      "n": 3
+     },
+     "input_tokens": {
+      "mean": 13372.333333333334,
+      "sd": 2133.6524761284086,
+      "n": 3
+     },
+     "output_tokens": {
+      "mean": 1823.3333333333333,
+      "sd": 327.0090042932899,
+      "n": 3
+     },
+     "cost_usd": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 3
+     },
+     "wall_ms": {
+      "mean": 122627.33333333333,
+      "sd": 59236.245145087385,
+      "n": 3
+     },
+     "llm_latency_ms": {
+      "mean": 121817.66666666667,
+      "sd": 59250.36166603167,
+      "n": 3
+     },
+     "llm_calls": {
+      "mean": 3.6666666666666665,
+      "sd": 0.4714045207910317,
+      "n": 3
+     },
+     "turns": {
+      "mean": 3.6666666666666665,
+      "sd": 0.4714045207910317,
+      "n": 3
+     },
+     "tool_calls": {
+      "mean": 4.666666666666667,
+      "sd": 1.247219128924647,
+      "n": 3
+     }
+    }
+   }
+  },
+  "cases": {
+   "bug01_py_inverted_condition": {
+    "baseline": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 2223,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 11777,
+     "cost_usd": 0.0
+    }
+   },
+   "bug02_py_off_by_one": {
+    "baseline": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 2816,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 17082,
+     "cost_usd": 0.0
+    }
+   },
+   "bug03_py_stale_caller": {
+    "baseline": {
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 2301,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 16728,
+     "cost_usd": 0.0
+    }
+   }
+  }
+ }
+}
