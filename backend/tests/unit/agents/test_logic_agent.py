@@ -521,12 +521,30 @@ class TestTraceDrivenTools(LogicCase):
     def test_caller_source_in_the_context_is_evidence_without_a_fetch(self):
         ctx = context_with_callers_and_files()
         self.assertIn("### Caller total in checkout.py (calls apply_discount)", ctx.text)
-        self.assertIn("## Files in the pull request's view (3)", ctx.text)
+        self.assertIn("## Files in the pull request's view (all 3: the complete list)", ctx.text)
         self.assertEqual(ctx.callers_shown, [0])
         out = self.run_agent([scripted_turn(tool_calls=[submit([finding()])])], context=ctx)
         self.assertEqual(out.status, RunStatus.COMPLETED)
         self.assertEqual((len(out.result["findings"]), out.result["investigation"]["turns"]), (1, 1))
         self.assertEqual(self.pinned.reads, 0)                                  # one model call, no tool call
+
+    def test_relisting_a_complete_file_list_is_answered_briefly_but_filtering_still_runs(self):
+        calls = [("list_files", {"path_prefix": None, "query": None}),
+                 ("list_files", {"path_prefix": None, "query": "check"})]
+        self.run_agent([scripted_turn(tool_calls=calls), scripted_turn(tool_calls=[submit([])])],
+                       context=context_with_callers_and_files())
+        full, filtered = [r.content for r in self.provider.requests[1].message]
+        self.assertTrue(full.startswith("ALREADY_SHOWN: the review context lists all 3 files"))
+        self.assertIn("- checkout.py (5 lines)", filtered)
+
+    def test_an_incomplete_file_list_in_the_context_still_lists_everything(self):
+        ctx = context_with_callers_and_files()
+        ctx.files_more = True
+        ctx.text = render_context(ctx)
+        self.assertIn("(first 3 of 2; list_files for the rest)", ctx.text)
+        self.run_agent([scripted_turn(tool_calls=[("list_files", {"path_prefix": None, "query": None})]),
+                        scripted_turn(tool_calls=[submit([])])], context=ctx)
+        self.assertIn("3 files:", self.provider.requests[1].message[0].content)
 
     def test_a_caller_the_budget_leaves_out_is_named_and_not_evidence(self):
         ctx = initial_context()

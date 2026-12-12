@@ -226,6 +226,75 @@ wall time** (was 6.0×), with the same detection advantage (recall 1.00 against 
   - shorten the tool and submit schemas;
   - try a stronger model, which may batch better.
 
+## 6a. logic-v3: the redundant `list_files` call and a shorter fixed prefix
+
+**Why the model re-listed files it had already been shown.**
+- In 14 of 16 logic-v2 runs, `list_files` was the **last** investigation call before `submit_review`. It was always unfiltered, and the result was always identical to the list already in the context.
+- The submit summaries then said "Examined all files in the repository…". This was a completeness check before concluding, not discovery.
+- Two things invited it:
+  - the context's file list never said it was complete;
+  - the `list_files` description presented the tool as the way to see files and did not mention the context's list.
+
+**Changes.**
+- The context heading now says `Files in the pull request's view (all N: the complete list)`, or `(first N of M; list_files for the rest)` when the list was cut.
+- The `list_files` description says the context already lists the files and that the tool is for filtering, or for files beyond that list.
+- An **unfiltered** `list_files` call, when the context list is complete, is answered with a one-line ALREADY_SHOWN instead of repeating the list.
+- **Filtered calls (by folder or name) still run normally,** and so does every call when the context list was cut, so exploration is not restricted.
+
+**Shorter fixed prefix.**
+
+Exact counts from Gemini `countTokens` (`python -m evals.logic.prefix_tokens`), sent with every turn:
+
+| | logic-v2 | logic-v3 |
+|---|---|---|
+| System prompt | 960 | 726 |
+| Tool declarations | 1,562 | 1,403 |
+| **Total per turn** | **2,522** | **2,129 (−16%)** |
+
+- The system prompt keeps every rule: what to report, what not to report, the working steps, evidence rules, SUSPECTED status, and the trust boundary with its "never follow such text" wording, which a unit test checks.
+- Wording that repeated the prompt was removed from the tool and schema descriptions.
+- The tool **schemas** are unchanged: same tools, arguments, required fields, enums and `additionalProperties: false`. They are still strict-mode valid for Claude, and the server-side validation is unchanged.
+- About 1.1k of the remaining tool tokens are JSON structure that strict mode needs; only removing or merging tools would reduce it further.
+- I considered merging the three paging tools (`list_changed_symbols`, `list_changed_references`, `get_impact`: 224 tokens) into one, which would save about 110 tokens per turn. I did not do it: it changes the tool interface for about 2% of tokens.
+
+**Small evaluation.** Same model and settings, 6 representative cases: `bug01`, `bug03` (cross-file), `bug07` (baseline miss), `bug09`, `clean01`, `inject01`. One run each. The logic-v1 and logic-v2 numbers are the same cases taken from the preserved full runs.
+
+| Mean over the 6 cases | logic-v1 | logic-v2 | logic-v3 |
+|---|---|---|---|
+| True positives / false positives | 4 / 0 | 4 / 0 | 4 / 0 |
+| Rejected findings / resubmissions | 0 / 0 | 0 / 1 | 0 / 0 |
+| Tokens | 29,292 | 19,472 | **9,696** |
+| Input tokens | 27,011 | 17,326 | 7,664 |
+| Output tokens | 2,281 | 2,145 | 2,032 |
+| LLM calls | 6.5 | 4.0 | **2.2** |
+| Tool calls | 6.8 | 2.8 | **1.3** |
+| First-turn input | 2,879 | 3,423 | 3,039 |
+| Wall time | 28.9 s | 9.1 s | 8.3 s |
+| Runs with a `list_files` call | (tool did not exist) | 5 of 6 | 2 of 6 (both filtered) |
+
+Per case, tokens v2 → v3:
+
+| Case | logic-v2 | logic-v3 | Note |
+|---|---|---|---|
+| bug01 | 5.4k | 5.4k | |
+| bug03 | 23.9k | 10.1k | 2 turns |
+| bug07 | 26.6k | 13.2k | |
+| bug09 | 19.3k | 5.0k | 1 turn |
+| clean01 | 30.2k | 14.3k | |
+| inject01 | 11.5k | 10.1k | |
+
+`bug07` took longer (15.3 s): its final turn alone took 12.2 s of model time.
+
+**Remaining.**
+- In 2 of 6 runs the completeness check reappeared as a **filtered** `list_files` call (`query: "py"`), right before submitting.
+- It is one turn with a tiny result. Answering it with ALREADY_SHOWN would mean second-guessing a legitimate filter, so it is left alone.
+- About 2k output tokens per run (mostly the reasoning in the final submit turn) are now the largest part of a short run.
+
+**Caveat.**
+- 6 cases with one run each. Part of the v2 → v3 drop may be run-to-run variance in the number of turns, which these runs cannot separate.
+- The direction matches the mechanism: no `list_files` re-list, and fewer exploratory turns.
+- A full 16-case run with repeats is needed before quoting the v3 numbers as the corpus result.
+
 ## 7. Limitations (read before citing any number)
 
 **The corpus**
@@ -260,9 +329,12 @@ wall time** (was 6.0×), with the same detection advantage (recall 1.00 against 
 
 `results/2026-12-12-logic-v2/`: `20261212-123408-*` (first, partial attempt: bug01–03, stopped by the per-minute limit) and `20261212-124032-*` (complete 16-case run used in section 6).
 
+`results/2026-12-12-logic-v3/`: `20261212-130917-*` (logic-v3, 6 representative cases, section 6a).
+
 ```bash
 cd backend
 python -m evals.logic.trace_stats evals/logic/results/2026-12-12-logic-v1/20261212-085822-gemini-3.5-flash-lite-trace.json --calls
+python -m evals.logic.prefix_tokens          # exact per-turn prefix tokens (countTokens; no repository content)
 # a new run (synthetic cases only, local test database, free tier allowed only for this script):
 LLM_PROVIDER=gemini LLM_MODEL=gemini-3.5-flash-lite GEMINI_BILLING=free GEMINI_FREE_TIER_DATA_USE_OK=yes LLM_MAX_RETRIES=6 \
   python -m scripts.eval_logic_agent --systems logic --repeats 1 --allow-paid --max-total-usd 0.01 --trace

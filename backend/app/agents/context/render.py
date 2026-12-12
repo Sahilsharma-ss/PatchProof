@@ -125,8 +125,8 @@ def _tree(ctx: InitialContext, changed_paths: set) -> Optional[str]:
     if not ctx.files:
         return None
     total = ctx.summary.files.effective_files
-    lines = [f"## Files in the pull request's view ({len(ctx.files)}{f' of {total}' if ctx.files_more else ''}; "
-             "use list_files for more)" if ctx.files_more else f"## Files in the pull request's view ({len(ctx.files)})"]
+    lines = [f"## Files in the pull request's view (first {len(ctx.files)} of {total}; list_files for the rest)" if ctx.files_more
+             else f"## Files in the pull request's view (all {len(ctx.files)}: the complete list)"]
     lines.extend(file_line(f, changed_paths) for f in ctx.files)
     return "\n".join(lines)
 

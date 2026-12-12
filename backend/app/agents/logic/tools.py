@@ -58,43 +58,38 @@ def _obj(props: dict, required: list[str]) -> dict:
 
 TOOLS: list[ToolSpec] = [
     ToolSpec("get_symbol_source",
-             "Source of one symbol. version 'pr' takes a symbol id of the pull request view (pr= in the context, or any id a "
-             "pr tool returned); version 'base' takes a base id (base= in the context). context_lines (0-30, null = 0) adds "
-             "lines around it.",
+             "Source of one symbol. version 'pr' takes a pull request id (pr= in the context, or from a tool), 'base' a base "
+             "id (base=). context_lines: 0-30 lines around it (null = 0).",
              _obj({"symbol_id": {"type": "string"}, "version": _VERSION, "context_lines": _NULLABLE_INT},
                   ["symbol_id", "version", "context_lines"])),
     ToolSpec("get_file_source",
-             f"Source of any file, changed or not. start_line/end_line null = the whole file (up to {MAX_SOURCE_LINES} lines "
-             "per call). version 'pr' (the pull request head), 'base' (before it) or 'both' (both versions in one call). "
-             "Lines the review context already showed are not repeated. Paths: see the file list in the context or list_files.",
+             f"Lines of any file. start_line/end_line null = whole file (max {MAX_SOURCE_LINES} lines per call). version: "
+             "'pr', 'base' or 'both'. Lines the context showed are not repeated.",
              _obj({"path": {"type": "string"}, "start_line": _NULLABLE_INT, "end_line": _NULLABLE_INT,
                    "version": _VERSIONS}, ["path", "start_line", "end_line", "version"])),
     ToolSpec("search_symbols",
-             "Find functions, classes, methods and variables by NAME (exact, prefix, substring or fuzzy match; no wildcards, "
-             "not a text search) in the pull request's view of the whole repository, changed and unchanged files. Returns "
-             "ids for get_symbol_source / get_relationships. path_prefix narrows to a folder or file; null searches everywhere.",
+             "Find symbols (functions, classes, methods, variables) by name: exact, prefix, substring or fuzzy; no "
+             "wildcards or text search. Whole repository as of the pull request. path_prefix: folder or file, null = all.",
              _obj({"query": {"type": "string"}, "path_prefix": _NULLABLE_STR}, ["query", "path_prefix"])),
     ToolSpec("list_files",
-             "Files in the pull request's view of the repository (paths, line counts, test and changed markers), from the "
-             "repository index. path_prefix: a folder (null = everywhere); query: part of a path such as a file name "
-             "(null = all). Use this to find a file instead of guessing its path.",
+             "Files of the pull request's view. The context lists them (completely unless it says otherwise): use this "
+             "to filter (path_prefix: folder, query: part of a path; null = none) or for files beyond its list.",
              _obj({"path_prefix": _NULLABLE_STR, "query": _NULLABLE_STR}, ["path_prefix", "query"])),
-    ToolSpec("list_file_symbols", "Outline of one file: its symbols with ids and line ranges.",
+    ToolSpec("list_file_symbols", "Outline of a file: symbols with ids and line ranges.",
              _obj({"path": {"type": "string"}, "version": _VERSION}, ["path", "version"])),
     ToolSpec("get_relationships",
-             "Callers and callees of a symbol under the pull request (resolved calls only; edits by the PR applied), "
-             "including callers in unchanged files.",
+             "Resolved callers (also in unchanged files) and callees of a symbol, as of the pull request.",
              _obj({"symbol_id": {"type": "string"}}, ["symbol_id"])),
-    ToolSpec("list_changed_symbols", "Changed declarations of the pull request, by page (offset 0, 50, ...; null = 0). "
-             "The review context already lists them unless it says some were not included.",
+    ToolSpec("list_changed_symbols", "Changed declarations, by page of 50 (offset null = 0); the context lists them "
+             "unless it says some were left out.",
              _obj({"offset": _NULLABLE_INT}, ["offset"])),
     ToolSpec("list_changed_references",
-             "References in unchanged code whose resolution the pull request changes (a call now reaches another target, "
-             "or none), by page (null = 0).", _obj({"offset": _NULLABLE_INT}, ["offset"])),
+             "References in unchanged code that now resolve differently (other target or none), by page (offset null = 0).",
+             _obj({"offset": _NULLABLE_INT}, ["offset"])),
     ToolSpec("get_impact",
-             "Symbols possibly affected by the change (impact analysis), nearest first, by page (null = 0). state may be "
-             "IMPACTED, UNCERTAIN or null for all.", _obj({"state": _NULLABLE_STR, "offset": _NULLABLE_INT}, ["state", "offset"])),
-    ToolSpec("submit_review", "Record your review. Call exactly once, at the end. findings may be empty.", SUBMIT_SCHEMA),
+             "Impact analysis: symbols possibly affected, nearest first, by page (offset null = 0). state: IMPACTED, "
+             "UNCERTAIN or null.", _obj({"state": _NULLABLE_STR, "offset": _NULLABLE_INT}, ["state", "offset"])),
+    ToolSpec("submit_review", "Record your review, once, at the end. findings may be empty.", SUBMIT_SCHEMA),
 ]
 TOOL_NAMES = {t.name for t in TOOLS}
 INVESTIGATION_TOOLS = TOOL_NAMES - {"submit_review"}
@@ -225,6 +220,7 @@ class ToolBox:
     unavailable: dict = field(default_factory=dict)    # "path" -> reason, for material gaps
     _context_seen: SeenSources = field(default_factory=SeenSources)   # what the initial context alone showed
     _changed_paths: set = field(default_factory=set)
+    _context_files: Optional[int] = None               # files the context listed, when that list was complete
     _done: dict = field(default_factory=dict)          # dedupe key -> turn it ran in
     _seq: int = 0
 
@@ -255,6 +251,9 @@ class ToolBox:
                 if err:
                     self.unavailable[f"{ver}:{s.path}"] = err
         changed_paths = self._changed_paths = {f.path for f in ctx.bundle.changed_files}
+        files = getattr(ctx, "files", None) or []
+        if files and not getattr(ctx, "files_more", True) and "## Files in the pull request's view" in (ctx.text or ""):
+            self._context_files = len(files)
         callers = getattr(ctx, "callers", None) or []
         for k in getattr(ctx, "callers_shown", None) or []:
             c = callers[k]
@@ -322,6 +321,10 @@ class ToolBox:
                         "names or text); use list_files to see files.")
             return f"{len(rows)} symbols matching {a['query']!r} in the pull request view:\n" + "\n".join(out)
         if name == "list_files":
+            if a["path_prefix"] is None and a["query"] is None and self._context_files is not None:
+                # L4 (logic-v2): 14 of 16 runs re-listed every file right before submitting, a "did I see everything" check
+                return (f"ALREADY_SHOWN: the review context lists all {self._context_files} files of the pull request's "
+                        "view; that list is complete. Filter with path_prefix or query to narrow it.")
             env = pr.list_files(path_prefix=a["path_prefix"], q=a["query"], limit=MAX_FILES)
             out = [file_line(f, self._changed_paths) for f in env.data]
             more = "; more exist, narrow with path_prefix or query" if env.page and env.page.has_more else ""

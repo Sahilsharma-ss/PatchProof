@@ -28,7 +28,7 @@ _EVIDENCE = {
         "path": {"type": "string"},
         "start_line": {"type": "integer"},
         "end_line": {"type": "integer"},
-        "quote": {"type": "string", "description": "The cited lines, copied verbatim from a source block you were shown."},
+        "quote": {"type": "string", "description": "Those lines, verbatim from source you were shown."},
     },
     "required": ["version", "path", "start_line", "end_line", "quote"],
     "additionalProperties": False,
@@ -37,10 +37,9 @@ _EVIDENCE = {
 SUBMIT_SCHEMA = {
     "type": "object",
     "properties": {
-        "summary": {"type": "string", "description": "What you examined, what you concluded, and any material gaps."},
+        "summary": {"type": "string", "description": "What you examined and concluded; material gaps."},
         "findings": {
             "type": "array",
-            "description": "Logic bugs introduced or exposed by this pull request, each supported by evidence. May be empty.",
             "items": {
                 "type": "object",
                 "properties": {
@@ -49,12 +48,12 @@ SUBMIT_SCHEMA = {
                     "severity": {"type": "string", "enum": list(SEVERITIES)},
                     "confidence": {"type": "string", "enum": list(CONFIDENCES)},
                     "pr_relation": {"type": "string", "enum": list(PR_RELATIONS)},
-                    "symbol": {"type": "string", "description": "Qualified name of the symbol where the bug is."},
+                    "symbol": {"type": "string", "description": "Qualified name of the symbol with the bug."},
                     "path": {"type": "string"},
-                    "start_line": {"type": "integer"},
+                    "start_line": {"type": "integer", "description": "The finding's own line range (with end_line)."},
                     "end_line": {"type": "integer"},
-                    "explanation": {"type": "string", "description": "How the pull request introduced or exposed the bug."},
-                    "trigger": {"type": "string", "description": "A concrete input or sequence that makes it go wrong."},
+                    "explanation": {"type": "string"},
+                    "trigger": {"type": "string", "description": "A concrete failing input or sequence."},
                     "evidence": {"type": "array", "items": _EVIDENCE},
                 },
                 "required": ["title", "category", "severity", "confidence", "pr_relation", "symbol", "path", "start_line",
