@@ -260,6 +260,11 @@ class ToolBox:
             self.seen.add("pr", c.path, c.start_line, c.text)
             if c.path not in changed_paths:            # an unchanged file reads the same in base
                 self.seen.add("base", c.path, c.start_line, c.text)
+        for k in getattr(ctx, "call_sites_shown", None) or []:   # only the calling lines of a caller too long to show
+            c = callers[k]
+            self.seen.add("pr", c.path, c.call_site_start, c.call_site_text)
+            if c.path not in changed_paths:
+                self.seen.add("base", c.path, c.call_site_start, c.call_site_text)
         self._context_seen = self.seen.copy()
         self._scan(ctx.text, "review context")
 
