@@ -18,6 +18,8 @@ import ProjectScans from "./pages/projects/ProjectScans";
 import ProjectSettings from "./pages/projects/ProjectSettings";
 import ProjectVersions from "./pages/projects/ProjectVersions";
 import ProjectScanDetail from "./pages/projects/ProjectScanDetail";
+import PullRequestDetail from "./pages/pullRequests/PullRequestDetail";
+import PullRequests from "./pages/pullRequests/PullRequests";
 import About from "./pages/public/About";
 import Docs from "./pages/public/Docs";
 import Landing from "./pages/public/Landing";
@@ -61,8 +63,8 @@ export default function App() {
 
           <Route path="projects/:projectId" element={<ProjectLayout />}>
             <Route index element={<ProjectOverview />} />
-            <Route path="pull-requests" element={planned("pullRequests")} />
-            <Route path="pull-requests/:prNumber" element={planned("pullRequest")} />
+            <Route path="pull-requests" element={<PullRequests />} />
+            <Route path="pull-requests/:prNumber" element={<PullRequestDetail />} />
             <Route path="scans" element={<ProjectScans />} />
             <Route path="scans/:scanId" element={<ProjectScanDetail />} />
             <Route path="reviews" element={planned("reviews")} />

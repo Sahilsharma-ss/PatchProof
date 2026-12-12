@@ -26,6 +26,13 @@ export function describeError(err) {
   if (status === 409 && code === "SNAPSHOT_NOT_READY") {
     return { kind: "not_ready", title: "Snapshot not ready", message: `This repository has no finished index yet (${err.data?.state || "unknown state"}).` };
   }
+  if (status === 409 && code === "STALE_OVERLAY") {
+    return { kind: "stale", title: "Pull request is being rebuilt",
+      message: "The main branch moved since this pull request was analysed. Its analysis is queued again and is shown once it is rebuilt." };
+  }
+  if (status === 409 && code === "PIN_MISMATCH") {
+    return { kind: "moved", title: "The pull request changed", message: "A new commit arrived while this page was open. It reloads for the new head." };
+  }
   if (status === 409 && code === "SOURCE_UNAVAILABLE") {
     const reason = err.data?.reason;
     return {
