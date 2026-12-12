@@ -1,0 +1,15 @@
+{
+  "id": "bug08_py_swallowed_exception",
+  "kind": "bug",
+  "language": "python",
+  "summary": "Save errors are swallowed and reported as success.",
+  "deleted": [],
+  "labels": [
+    {
+      "path": "store/repo.py",
+      "line": "except Exception:",
+      "category": "error_handling",
+      "relation": "introduced"
+    }
+  ]
+}

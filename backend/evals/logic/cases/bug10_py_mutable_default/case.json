@@ -1,0 +1,15 @@
+{
+  "id": "bug10_py_mutable_default",
+  "kind": "bug",
+  "language": "python",
+  "summary": "A mutable default argument leaks tags between calls.",
+  "deleted": [],
+  "labels": [
+    {
+      "path": "posts/model.py",
+      "line": "def __init__(self, title, tags=[]):",
+      "category": "state_or_order",
+      "relation": "introduced"
+    }
+  ]
+}

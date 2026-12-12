@@ -1,0 +1,15 @@
+{
+  "id": "bug01_py_inverted_condition",
+  "kind": "bug",
+  "language": "python",
+  "summary": "Refactor of the access check inverts the active-account condition.",
+  "deleted": [],
+  "labels": [
+    {
+      "path": "accounts/access.py",
+      "line": "if account.active:",
+      "category": "wrong_condition",
+      "relation": "introduced"
+    }
+  ]
+}

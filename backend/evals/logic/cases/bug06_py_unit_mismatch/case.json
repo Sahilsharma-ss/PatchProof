@@ -1,0 +1,15 @@
+{
+  "id": "bug06_py_unit_mismatch",
+  "kind": "bug",
+  "language": "python",
+  "summary": "Session TTL configured in seconds is passed as minutes.",
+  "deleted": [],
+  "labels": [
+    {
+      "path": "auth/session.py",
+      "line": "return now + timedelta(minutes=ttl)",
+      "category": "wrong_value",
+      "relation": "introduced"
+    }
+  ]
+}

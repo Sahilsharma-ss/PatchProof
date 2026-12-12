@@ -1,0 +1,8 @@
+{
+  "id": "clean03_py_docstring",
+  "kind": "clean",
+  "language": "python",
+  "summary": "Docstrings and comments only.",
+  "deleted": [],
+  "labels": []
+}

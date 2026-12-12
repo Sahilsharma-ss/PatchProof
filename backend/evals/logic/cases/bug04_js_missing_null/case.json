@@ -1,0 +1,15 @@
+{
+  "id": "bug04_js_missing_null",
+  "kind": "bug",
+  "language": "javascript",
+  "summary": "Display name now dereferences an optional profile without a check.",
+  "deleted": [],
+  "labels": [
+    {
+      "path": "src/users/display.js",
+      "line": "const nick = user.profile.nickname.trim();",
+      "category": "missing_case",
+      "relation": "introduced"
+    }
+  ]
+}

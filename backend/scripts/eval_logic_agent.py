@@ -1,0 +1,174 @@
+"""
+Logic Agent evaluation (docs/30 §L4-B) on the corpus in evals/logic/cases, built on the LOCAL test database.
+
+    python -m scripts.eval_logic_agent                      # dry run (default): build every case, measure prompts, print the
+                                                            #   cost estimate. No LLM call.
+    python -m scripts.eval_logic_agent --cases bug03 --repeats 1 --allow-paid --max-total-usd 2
+                                                            # real API calls: one case once, both systems (the plan's first step)
+
+Systems: `logic` (the Logic Agent with its tools) and `baseline` (same model, unified diff only, one call). Findings of both are
+validated at the pins (L3) before scoring. --allow-paid needs --max-total-usd: the run stops before the next run once the
+recorded cost reaches it (each run is also bounded by the configured run limits). Results go to --out (default
+~/patchproof-evals), never into the git work tree.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from dataclasses import asdict
+from datetime import datetime, timezone
+from decimal import Decimal
+from pathlib import Path
+
+SYSTEMS = ("logic", "baseline")
+
+
+def measure(case, engine) -> dict:
+    """Prompt sizes of both systems for one case (PatchProof's estimator), and what the initial context contained."""
+    from app.agents.context.builder import build_initial_context
+    from app.agents.context.pinned import PinnedPr
+    from app.agents.llm.base import estimate_tokens, static_prefix_tokens
+    from app.agents.logic import prompts
+    from app.agents.logic.tools import TOOLS
+    from evals.logic import baseline
+    from evals.logic.corpus import unified_diff
+    from evals.logic.world import case_world
+
+    with case_world(case, engine) as (access, pr, sf, _):
+        ctx = build_initial_context(PinnedPr.pin(access, pr, session_factory=sf))
+    diff = unified_diff(case)
+    return {"case": case.id, "kind": case.kind, "prefix": static_prefix_tokens(prompts.SYSTEM_PROMPT, TOOLS),
+            "first_message": estimate_tokens(prompts.first_message(ctx.text, "0" * 16)),
+            "baseline_prompt": static_prefix_tokens(baseline.SYSTEM, [baseline.SUBMIT]) + estimate_tokens(diff) + 40,
+            "context": ctx.stats()}
+
+
+def _agent(system: str, case):
+    from app.agents.logic import LogicAgent
+    from evals.logic.baseline import DiffOnlyAgent
+    from evals.logic.corpus import diff_blocks, unified_diff
+    return LogicAgent() if system == "logic" else DiffOnlyAgent(unified_diff(case), diff_blocks(case))
+
+
+def run_case(case, engine, provider_factory, *, systems=SYSTEMS, repeats=1, limits=None, budget_left=None):
+    """Build the case once, run every system `repeats` times through the orchestrator (persisted on the test database, so
+    limits are enforced as in production), score each run. budget_left: callable -> Decimal or None; stops when <= 0."""
+    from app.agents.orchestration import ReviewOrchestrator
+    from app.agents.usage.store import ReviewStore
+    from evals.logic.scoring import score_run
+    from evals.logic.world import case_world
+
+    scores = []
+    with case_world(case, engine) as (access, pr, sf, _):
+        for k in range(1, repeats + 1):
+            for system in systems:
+                if budget_left is not None and budget_left() <= 0:
+                    return scores
+                started = time.monotonic()
+                orch = ReviewOrchestrator(provider=provider_factory(), store=ReviewStore(sf), session_factory=sf,
+                                          **({"limits": limits} if limits else {}))
+                result = orch.run(access, pr, [_agent(system, case)], trigger="TEST")
+                out = next(iter(result.outcomes.values()), None)
+                res = (out.result or {}) if out else {}
+                u = result.usage
+                scores.append(score_run(
+                    case, system, k, out.status.value if out else result.status.value, res.get("validated_findings") or [],
+                    tokens=u.input_tokens + u.output_tokens, cost_usd=None if u.cost_unknown_calls else float(u.cost_usd),
+                    wall_ms=int((time.monotonic() - started) * 1000), turns=(res.get("investigation") or {}).get("turns", 0),
+                    tool_calls=u.tool_calls))
+    return scores
+
+
+def _out_dir(arg: str | None) -> Path:
+    from app.agents.llm.recording import refuse_inside
+    d = Path(arg).expanduser() if arg else Path.home() / "patchproof-evals"
+    problem = refuse_inside(d / "x.json", [Path(__file__).resolve().parents[2]])
+    if problem:
+        raise SystemExit(problem)
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _write(d: Path, name: str, data: dict) -> Path:
+    p = d / f"{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}-{name}.json"
+    p.write_text(json.dumps(data, indent=1, default=str))
+    return p
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--cases", nargs="*", help="case ids or prefixes (default: all)")
+    ap.add_argument("--systems", nargs="*", default=list(SYSTEMS), choices=SYSTEMS)
+    ap.add_argument("--repeats", type=int, default=3)
+    ap.add_argument("--allow-paid", action="store_true", help="make real API calls (billed, or free-tier with GEMINI_BILLING=free)")
+    ap.add_argument("--max-total-usd", type=Decimal, help="required with --allow-paid: stop once this much is spent")
+    ap.add_argument("--out", help="results directory, outside git (default ~/patchproof-evals)")
+    args = ap.parse_args(argv)
+    if args.allow_paid and not args.max_total_usd:
+        ap.error("--allow-paid needs --max-total-usd")
+
+    from app.agents.llm.config import LLMSettings
+    from app.agents.llm.pricing import DEFAULT_PRICES, PriceBook
+    from app.agents.usage.limits import load_limits
+    from evals.logic.corpus import load_cases
+    from evals.logic.cost import estimate, uncached
+    from evals.logic.world import local_engine
+
+    cases = load_cases(args.cases)
+    if not cases:
+        ap.error("no case matches")
+    engine, out_dir = local_engine(), _out_dir(args.out)
+    settings = LLMSettings.from_env()
+    model = settings.model
+    price = PriceBook().price(model)
+    if price is None:
+        raise SystemExit(f"no price is configured for {model}; refusing to estimate (PATCHPROOF_LLM_PRICING_JSON)")
+    explicit_cache = settings.provider == "claude"          # Claude: cache_control sent; others: implicit caching, no promise
+    list_price = DEFAULT_PRICES.get(model)
+    free = list_price is not None and price.input == 0 and list_price.input > 0
+    cap = load_limits().run.cost_usd
+
+    if not args.allow_paid:
+        measured = [measure(c, engine) for c in cases]
+        est_price = price if explicit_cache else uncached(price)
+        est = estimate(measured, est_price, repeats=args.repeats, run_cap_usd=cap)
+        print(f"provider {settings.provider}, model {model}: ${est_price.input}/${est_price.output} per MTok in/out, "
+              f"cache read ${est_price.cache_read}, write ${est_price.cache_write}"
+              + ("" if explicit_cache else " (no cache hits assumed)") + (" [GEMINI_BILLING=free: not billed]" if free else ""))
+        print(f"{'case':42} {'prefix':>7} {'context':>8} {'diff call':>9}  symbols rendered/total")
+        for m in measured:
+            c = m["context"]
+            print(f"{m['case']:42} {m['prefix']:7} {m['first_message']:8} {m['baseline_prompt']:9}  "
+                  f"{c['symbols_rendered_with_source']}/{c['symbols_total']}")
+        for name, s in est["scenarios"].items():
+            print(f"{name:9} {s['assumptions']}: one case once ${s['one_case_once_usd']}, "
+                  f"full ({len(cases)} cases x {args.repeats} x 2 systems) ${s['total_usd']}")
+        print(f"hard ceiling (every run stopped at the ${cap} run limit): ${est['ceiling_usd']}")
+        if free:
+            billed = estimate(measured, list_price if explicit_cache else uncached(list_price), repeats=args.repeats, run_cap_usd=cap)
+            print("if billed at the list price: " + ", ".join(f"{n} ${s['total_usd']}" for n, s in billed["scenarios"].items()))
+            est["if_billed"] = billed
+        print("written:", _write(out_dir, "estimate", {"provider": settings.provider, "model": model, "measured": measured,
+                                                        "estimate": est}))
+        return 0
+
+    from app.agents.llm.factory import create_provider
+    from evals.logic.scoring import aggregate
+    spent = [Decimal(0)]
+    scores = []
+    for c in cases:
+        got = run_case(c, engine, create_provider, systems=args.systems, repeats=args.repeats,
+                       budget_left=lambda: args.max_total_usd - spent[0])
+        scores += got
+        spent[0] += sum(Decimal(str(s.cost_usd or 0)) for s in got)
+        print(f"{c.id}: {len(got)} runs, spent so far ${spent[0]:.4f}")
+    report = {"provider": settings.provider, "model": model, "spent_usd": str(spent[0]), "runs": [asdict(s) for s in scores], "summary": aggregate(scores)}
+    print(json.dumps(report["summary"]["systems"], indent=1, default=str))
+    print("written:", _write(out_dir, "results", report))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

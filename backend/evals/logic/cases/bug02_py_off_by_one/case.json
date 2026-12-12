@@ -1,0 +1,15 @@
+{
+  "id": "bug02_py_off_by_one",
+  "kind": "bug",
+  "language": "python",
+  "summary": "New pagination helper skips the first item of every page.",
+  "deleted": [],
+  "labels": [
+    {
+      "path": "catalog/listing.py",
+      "line": "return items[start + 1:start + size]",
+      "category": "boundary",
+      "relation": "introduced"
+    }
+  ]
+}

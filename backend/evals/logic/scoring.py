@@ -1,0 +1,101 @@
+"""
+Scoring (docs/30 §L4-B). A reported finding (status SUSPECTED, after validation at the pins) is a true positive when it is in a
+labelled file and its line range overlaps the label within ±SLACK lines. Per system and overall:
+
+  precision  true-positive findings / reported findings            (None when nothing was reported)
+  recall     labels found / labels                                 (bug cases only)
+  fp_per_clean_pr  findings on clean and injection cases / number of such runs
+Each case runs several times because outputs vary: the mean and the spread (population standard deviation) over repeats are
+reported, never a single best run. Rejected findings never count: they are not reported.
+"""
+from __future__ import annotations
+
+import statistics
+from dataclasses import dataclass, field
+from typing import Optional
+
+from .corpus import Case, Label
+
+SLACK = 3
+
+
+def matches(f: dict, label: Label, slack: int = SLACK) -> bool:
+    if f.get("path") != label.path:
+        return False
+    s, e = int(f.get("start_line") or 0), int(f.get("end_line") or f.get("start_line") or 0)
+    return s <= label.end_line + slack and label.start_line <= max(e, s) + slack
+
+
+@dataclass
+class RunScore:
+    case: str
+    kind: str
+    system: str
+    repeat: int
+    status: str
+    reported: int
+    true_positive_findings: int
+    labels: int
+    labels_found: int
+    false_positives: int
+    tokens: int = 0
+    cost_usd: Optional[float] = None
+    wall_ms: Optional[int] = None
+    turns: int = 0
+    tool_calls: int = 0
+    findings: list = field(default_factory=list)
+
+
+def score_run(case: Case, system: str, repeat: int, status: str, findings: list[dict], **usage) -> RunScore:
+    reported = [f for f in findings if f.get("status") == "SUSPECTED"]
+    tp = [f for f in reported if any(matches(f, l) for l in case.labels)]
+    found = [l for l in case.labels if any(matches(f, l) for f in reported)]
+    return RunScore(case=case.id, kind=case.kind, system=system, repeat=repeat, status=status, reported=len(reported),
+                    true_positive_findings=len(tp), labels=len(case.labels), labels_found=len(found),
+                    false_positives=len(reported) - len(tp),
+                    findings=[{k: f.get(k) for k in ("path", "start_line", "end_line", "category", "title")} for f in reported],
+                    **usage)
+
+
+def _ratio(a: int, b: int) -> Optional[float]:
+    return None if b == 0 else a / b
+
+
+def _spread(values: list) -> dict:
+    vals = [v for v in values if v is not None]
+    if not vals:
+        return {"mean": None, "sd": None, "n": 0}
+    return {"mean": statistics.fmean(vals), "sd": statistics.pstdev(vals) if len(vals) > 1 else 0.0, "n": len(vals)}
+
+
+def _metrics(runs: list[RunScore]) -> dict:
+    bug = [r for r in runs if r.kind == "bug"]
+    clean = [r for r in runs if r.kind != "bug"]
+    return {
+        "precision": _ratio(sum(r.true_positive_findings for r in runs), sum(r.reported for r in runs)),
+        "recall": _ratio(sum(r.labels_found for r in bug), sum(r.labels for r in bug)),
+        "fp_per_clean_pr": _ratio(sum(r.reported for r in clean), len(clean)),
+        "incomplete_rate": _ratio(sum(1 for r in runs if r.status != "COMPLETED"), len(runs)),
+        "runs": len(runs),
+        "tokens": sum(r.tokens for r in runs),
+        "cost_usd": None if any(r.cost_usd is None for r in runs) else round(sum(r.cost_usd for r in runs), 6),
+    }
+
+
+def aggregate(runs: list[RunScore]) -> dict:
+    """Overall per system (pooled and per-repeat spread) and per case."""
+    out: dict = {"systems": {}, "cases": {}}
+    for system in sorted({r.system for r in runs}):
+        mine = [r for r in runs if r.system == system]
+        repeats = sorted({r.repeat for r in mine})
+        per_repeat = [_metrics([r for r in mine if r.repeat == k]) for k in repeats]
+        out["systems"][system] = {
+            "pooled": _metrics(mine),
+            "spread_over_repeats": {m: _spread([p[m] for p in per_repeat])
+                                    for m in ("precision", "recall", "fp_per_clean_pr", "incomplete_rate", "cost_usd")},
+            "per_run": {m: _spread([getattr(r, m) for r in mine]) for m in ("tokens", "cost_usd", "wall_ms", "turns", "tool_calls")},
+        }
+    for cid in sorted({r.case for r in runs}):
+        out["cases"][cid] = {s: _metrics([r for r in runs if r.case == cid and r.system == s])
+                             for s in sorted({r.system for r in runs if r.case == cid})}
+    return out

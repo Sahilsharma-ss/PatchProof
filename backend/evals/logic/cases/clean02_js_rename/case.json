@@ -1,0 +1,8 @@
+{
+  "id": "clean02_js_rename",
+  "kind": "clean",
+  "language": "javascript",
+  "summary": "Function renamed everywhere.",
+  "deleted": [],
+  "labels": []
+}
