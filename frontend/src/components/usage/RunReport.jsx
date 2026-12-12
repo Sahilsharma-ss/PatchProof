@@ -3,7 +3,7 @@ import { AlertTriangle, FileSearch, ListTree, ShieldAlert } from "lucide-react";
 
 import { StatusBadge } from "../common/StatusBadge";
 import { nf } from "../../utils/format";
-import { reasonText, runFindings } from "../../utils/usage";
+import { agentLabel, reasonText, runFindings } from "../../utils/usage";
 
 /**
  * What one agent run produced, from its stored `result` and `tool_trace` (GET /reviews/{id}). Agents that do not use the
@@ -40,13 +40,14 @@ function Evidence({ items }) {
   );
 }
 
-function FindingCard({ f }) {
+function FindingCard({ f, showAgent }) {
   const merged = (f.merged_titles || []).length > 1;
   return (
     <li className="rounded-lg border border-line p-4">
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge tone={SEVERITY_TONE[f.severity] || "neutral"}>{f.severity}</StatusBadge>
         <StatusBadge tone={f.status === "SUSPECTED" ? "ai" : "warning"}>{STATUS_LABEL[f.status] || f.status}</StatusBadge>
+        {showAgent && f.agent && <StatusBadge tone="neutral">{agentLabel(f.agent)}</StatusBadge>}
         <span className="text-xs text-muted">{(f.category || "").replace(/_/g, " ")}
           {f.pr_relation && ` · ${f.pr_relation === "introduced" ? "introduced by this PR" : "exposed by this PR"}`}
           {f.confidence && ` · ${f.confidence} confidence`}</span>
@@ -76,11 +77,24 @@ function FindingCard({ f }) {
 
 const keyOf = (f, i) => f.finding_id || f.local_id || f.id || i;
 
-export function Findings({ findings }) {
+export function Findings({ findings, showAgent = false }) {
   if (!findings.length) {
-    return <p className="text-sm text-muted">No suspected logic bug was reported for this pull request.</p>;
+    return <p className="text-sm text-muted">No suspected issue was reported for this pull request.</p>;
   }
-  return <ol className="space-y-4">{findings.map((f, i) => <FindingCard key={keyOf(f, i)} f={f} />)}</ol>;
+  return <ol className="space-y-4">{findings.map((f, i) => <FindingCard key={keyOf(f, i)} f={f} showAgent={showAgent} />)}</ol>;
+}
+
+/** Why an agent did not need to run (the Security Agent's gate): one verdict per changed file. */
+function SkipDecision({ gate }) {
+  if (!gate?.files?.length) return null;
+  return (
+    <div>
+      <h4 className="mb-1 text-xs font-medium text-muted">Changed files ({gate.files.length})</h4>
+      <ul className="space-y-0.5 text-xs">
+        {gate.files.map((f) => <li key={f.path}><span className="font-mono">{f.path}</span>: {f.why}</li>)}
+      </ul>
+    </div>
+  );
 }
 
 function RejectedFindings({ findings }) {
@@ -224,6 +238,7 @@ export function RunReport({ run }) {
     <div className="space-y-4">
       {run.error && <p className="break-words font-mono text-xs text-subtle">{run.error}</p>}
       {r && r.summary && <p className="text-sm">{r.summary}</p>}
+      {r?.skipped && <SkipDecision gate={r.gate} />}
       {found && (
         <div className="space-y-3">
           <h4 className="text-sm font-medium">
