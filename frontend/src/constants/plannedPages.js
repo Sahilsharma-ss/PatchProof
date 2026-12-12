@@ -30,11 +30,6 @@ export const PLANNED = {
     summary: "Details of one scan: counts, language distribution, parse errors and skipped files.",
     needs: [["GET", "/api/projects/{id}/scans/{scanId}", "Scan metadata, per-file results, errors"]],
   },
-  reviews: {
-    title: "Review Runs",
-    summary: "Every AI review execution for this project, with status, findings and verification counts.",
-    needs: [["GET", "/api/projects/{id}/reviews", "Paginated review runs with trigger, status, counts"]],
-  },
   review: {
     title: "Review report",
     summary: "Pipeline stages, agent results, findings with evidence, generated tests and baseline-versus-PR results.",

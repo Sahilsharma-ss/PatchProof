@@ -32,3 +32,4 @@ sqlglot==30.37.0             # MIT: SQL parsing (standard, MySQL, PostgreSQL dia
 
 # Tests
 pytest==9.2.0
+anthropic==2.20.0      # Claude provider for the review agents (app/agents/llm); pulls httpx2, jiter, docstring-parser, sniffio, truststore
