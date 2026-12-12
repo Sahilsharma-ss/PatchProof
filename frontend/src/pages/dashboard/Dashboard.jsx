@@ -1,11 +1,15 @@
 import { Link } from "react-router-dom";
-import { Bug, FlaskConical, FolderGit2, GitPullRequest, Plus, ShieldAlert } from "lucide-react";
+import { Bot, Bug, FlaskConical, FolderGit2, Gauge, GitPullRequest, Plus, ShieldAlert, TriangleAlert } from "lucide-react";
 
 import { ActivityTimeline } from "../../components/common/ActivityTimeline";
 import { eventsFromProject } from "../../utils/activity";
 import { LinkButton } from "../../components/common/Button";
 import { EmptyState, ErrorState, Notice, Skeleton } from "../../components/common/feedback";
 import { MetricCard } from "../../components/common/MetricCard";
+import { Card } from "../../components/common/Card";
+import { AgentUsageTable, AttentionList, StatusCounts, UsageMeters } from "../../components/usage/Usage";
+import { windowLabel } from "../../utils/usage";
+import { useMyUsage } from "../../hooks/usage";
 import { ProjectCard } from "../../components/projects/ProjectCard";
 import { useAuth } from "../../context/AuthContext";
 import { useAsync } from "../../hooks/useAsync";
@@ -28,6 +32,8 @@ export function CreateProjectCard() {
 export default function Dashboard() {
   const { user } = useAuth();
   const { data, error, loading, reload } = useAsync((signal) => listProjects(signal), []);
+  const usage = useMyUsage();
+  const u = usage.data?.available ? usage.data : null;
 
   const all = data || [];
   const connected = all.filter((p) => p.connected);
@@ -57,13 +63,45 @@ export default function Dashboard() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <MetricCard label="Connected repositories" icon={FolderGit2} value={connected.length} loading={loading} />
           <MetricCard label="Active pull requests" icon={GitPullRequest} />
-          <MetricCard label="Completed review runs" icon={FlaskConical} />
+          <MetricCard label={u ? `Completed review runs ${windowLabel(u)}` : "Completed review runs"} icon={FlaskConical}
+            value={u ? u.review_statuses.COMPLETED : undefined} loading={usage.isPending} />
+          <MetricCard label="Suspected findings" icon={ShieldAlert} value={u?.findings ? u.findings.SUSPECTED : undefined}
+            loading={usage.isPending} hint={u?.findings ? "Evidence confirmed at the pinned commit; not executed" : undefined} />
           <MetricCard label="Verified findings" icon={Bug} />
-          <MetricCard label="Unresolved critical findings" icon={ShieldAlert} />
         </div>
         <p className="mt-2 text-xs text-subtle">
-          Pull request and review metrics appear once those features are available in the backend.
+          Verified findings need execution-based verification, which is not built yet. Pull request metrics appear once
+          that feature is available in the backend.
         </p>
+      </section>
+
+      <section aria-labelledby="agent-usage" className="space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="agent-usage" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+            <Gauge size={17} aria-hidden="true" /> Agent usage{u ? ` ${windowLabel(u)}` : ""}
+          </h2>
+          {u && <StatusCounts statuses={u.review_statuses} />}
+        </div>
+        {usage.isError ? (
+          <ErrorState title="Could not load agent usage" message={usage.error.message} onRetry={usage.refetch} />
+        ) : usage.isPending ? (
+          <Skeleton className="h-24" />
+        ) : !u ? (
+          <Notice tone="neutral" title="Agent usage is not recorded yet">{usage.data?.detail}</Notice>
+        ) : (
+          <>
+            <UsageMeters report={u} />
+            <p className="text-xs text-subtle">
+              Reviews you started, across all repositories. Limits are enforced by the backend before each model call.
+            </p>
+            <Card id="usage-by-agent" title="By agent" icon={Bot}><AgentUsageTable rows={u.by_agent} /></Card>
+            {u.needs_attention && (
+              <Card id="usage-attention" title="Reviews that did not complete" icon={TriangleAlert}>
+                <AttentionList items={u.needs_attention} />
+              </Card>
+            )}
+          </>
+        )}
       </section>
 
       <section aria-labelledby="my-projects">

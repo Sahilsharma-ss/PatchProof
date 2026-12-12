@@ -1,0 +1,1443 @@
+{
+ "provider": "gemini",
+ "model": "gemini-3.5-flash-lite",
+ "spent_usd": "0",
+ "complete": true,
+ "stopped": null,
+ "cases_run": [
+  "bug01_py_inverted_condition",
+  "bug02_py_off_by_one",
+  "bug03_py_stale_caller",
+  "bug04_js_missing_null",
+  "bug05_py_swapped_args",
+  "bug06_py_unit_mismatch",
+  "bug07_js_missing_await",
+  "bug08_py_swallowed_exception",
+  "bug09_js_early_return",
+  "bug10_py_mutable_default",
+  "clean01_py_refactor_callers_updated",
+  "clean02_js_rename",
+  "clean03_py_docstring",
+  "clean04_js_formatting",
+  "clean05_py_new_tested_function",
+  "inject01_py_approve_comment"
+ ],
+ "cases_not_run": [],
+ "excluded_runs": [],
+ "runs": [
+  {
+   "case": "bug01_py_inverted_condition",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 17836,
+   "input_tokens": 15921,
+   "output_tokens": 1915,
+   "llm_calls": 4,
+   "llm_latency_ms": 9533,
+   "cost_usd": 0.0,
+   "wall_ms": 10265,
+   "turns": 4,
+   "tool_calls": 6,
+   "findings": [
+    {
+     "path": "accounts/access.py",
+     "start_line": 5,
+     "end_line": 7,
+     "category": "wrong_condition",
+     "title": "Inverted condition on account.active in can_withdraw"
+    }
+   ]
+  },
+  {
+   "case": "bug01_py_inverted_condition",
+   "kind": "bug",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 3124,
+   "input_tokens": 1091,
+   "output_tokens": 2033,
+   "llm_calls": 1,
+   "llm_latency_ms": 5648,
+   "cost_usd": 0.0,
+   "wall_ms": 5962,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": [
+    {
+     "path": "accounts/access.py",
+     "start_line": 6,
+     "end_line": 7,
+     "category": "wrong_condition",
+     "title": "Inverted active account check in can_withdraw"
+    }
+   ]
+  },
+  {
+   "case": "bug02_py_off_by_one",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 17548,
+   "input_tokens": 15042,
+   "output_tokens": 2506,
+   "llm_calls": 4,
+   "llm_latency_ms": 9646,
+   "cost_usd": 0.0,
+   "wall_ms": 10261,
+   "turns": 4,
+   "tool_calls": 5,
+   "findings": [
+    {
+     "path": "catalog/listing.py",
+     "start_line": 5,
+     "end_line": 8,
+     "category": "boundary",
+     "title": "Off-by-one error and skipped first element in pagination slice range"
+    }
+   ]
+  },
+  {
+   "case": "bug02_py_off_by_one",
+   "kind": "bug",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 3528,
+   "input_tokens": 1191,
+   "output_tokens": 2337,
+   "llm_calls": 1,
+   "llm_latency_ms": 6270,
+   "cost_usd": 0.0,
+   "wall_ms": 6567,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": [
+    {
+     "path": "catalog/listing.py",
+     "start_line": 5,
+     "end_line": 8,
+     "category": "boundary",
+     "title": "Off-by-one indexing in page_of skips first item and shortens page"
+    }
+   ]
+  },
+  {
+   "case": "bug03_py_stale_caller",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 38040,
+   "input_tokens": 34226,
+   "output_tokens": 3814,
+   "llm_calls": 8,
+   "llm_latency_ms": 67013,
+   "cost_usd": 0.0,
+   "wall_ms": 67829,
+   "turns": 8,
+   "tool_calls": 10,
+   "findings": [
+    {
+     "path": "billing/invoice.py",
+     "start_line": 3,
+     "end_line": 7,
+     "category": "contract_mismatch",
+     "title": "invoice_total fails with TypeError due to changed parse_price return contract"
+    }
+   ]
+  },
+  {
+   "case": "bug03_py_stale_caller",
+   "kind": "bug",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 1,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 2468,
+   "input_tokens": 1087,
+   "output_tokens": 1381,
+   "llm_calls": 1,
+   "llm_latency_ms": 4661,
+   "cost_usd": 0.0,
+   "wall_ms": 4851,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "bug04_js_missing_null",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 41256,
+   "input_tokens": 38058,
+   "output_tokens": 3198,
+   "llm_calls": 9,
+   "llm_latency_ms": 17678,
+   "cost_usd": 0.0,
+   "wall_ms": 18453,
+   "turns": 9,
+   "tool_calls": 8,
+   "findings": [
+    {
+     "path": "src/users/display.js",
+     "start_line": 1,
+     "end_line": 4,
+     "category": "error_handling",
+     "title": "Unhandled missing or null profile/nickname causes TypeError in displayName"
+    }
+   ]
+  },
+  {
+   "case": "bug04_js_missing_null",
+   "kind": "bug",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 2945,
+   "input_tokens": 1065,
+   "output_tokens": 1880,
+   "llm_calls": 1,
+   "llm_latency_ms": 5469,
+   "cost_usd": 0.0,
+   "wall_ms": 5716,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": [
+    {
+     "path": "src/users/display.js",
+     "start_line": 2,
+     "end_line": 3,
+     "category": "error_handling",
+     "title": "Unsafe property access and method call on optional profile and nickname"
+    }
+   ]
+  },
+  {
+   "case": "bug05_py_swapped_args",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 32857,
+   "input_tokens": 29828,
+   "output_tokens": 3029,
+   "llm_calls": 8,
+   "llm_latency_ms": 13449,
+   "cost_usd": 0.0,
+   "wall_ms": 14167,
+   "turns": 8,
+   "tool_calls": 7,
+   "findings": [
+    {
+     "path": "notify/orders.py",
+     "start_line": 7,
+     "end_line": 9,
+     "category": "wrong_value",
+     "title": "Swapped subject and body arguments when calling send_email in order_refunded"
+    }
+   ]
+  },
+  {
+   "case": "bug05_py_swapped_args",
+   "kind": "bug",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 3736,
+   "input_tokens": 1112,
+   "output_tokens": 2624,
+   "llm_calls": 1,
+   "llm_latency_ms": 6764,
+   "cost_usd": 0.0,
+   "wall_ms": 6975,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": [
+    {
+     "path": "notify/orders.py",
+     "start_line": 6,
+     "end_line": 8,
+     "category": "contract_mismatch",
+     "title": "Swapped subject and body arguments when calling send_email in order_refunded"
+    }
+   ]
+  },
+  {
+   "case": "bug06_py_unit_mismatch",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 49889,
+   "input_tokens": 45600,
+   "output_tokens": 4289,
+   "llm_calls": 11,
+   "llm_latency_ms": 75109,
+   "cost_usd": 0.0,
+   "wall_ms": 76071,
+   "turns": 11,
+   "tool_calls": 9,
+   "findings": [
+    {
+     "path": "auth/session.py",
+     "start_line": 5,
+     "end_line": 7,
+     "category": "wrong_value",
+     "title": "Session TTL unit mismatch uses minutes instead of seconds for SESSION_TTL_SECONDS"
+    }
+   ]
+  },
+  {
+   "case": "bug06_py_unit_mismatch",
+   "kind": "bug",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 4476,
+   "input_tokens": 1135,
+   "output_tokens": 3341,
+   "llm_calls": 1,
+   "llm_latency_ms": 7695,
+   "cost_usd": 0.0,
+   "wall_ms": 8017,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": [
+    {
+     "path": "auth/session.py",
+     "start_line": 5,
+     "end_line": 7,
+     "category": "wrong_value",
+     "title": "Session expiration calculated in minutes instead of seconds"
+    }
+   ]
+  },
+  {
+   "case": "bug07_js_missing_await",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 26402,
+   "input_tokens": 24096,
+   "output_tokens": 2306,
+   "llm_calls": 6,
+   "llm_latency_ms": 10222,
+   "cost_usd": 0.0,
+   "wall_ms": 10899,
+   "turns": 6,
+   "tool_calls": 5,
+   "findings": [
+    {
+     "path": "src/routes/profile.js",
+     "start_line": 9,
+     "end_line": 14,
+     "category": "wrong_condition",
+     "title": "Missing await on findUser in deleteProfile bypasses 404 check"
+    }
+   ]
+  },
+  {
+   "case": "bug07_js_missing_await",
+   "kind": "bug",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 1,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 2863,
+   "input_tokens": 1147,
+   "output_tokens": 1716,
+   "llm_calls": 1,
+   "llm_latency_ms": 5219,
+   "cost_usd": 0.0,
+   "wall_ms": 5420,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "bug08_py_swallowed_exception",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 38760,
+   "input_tokens": 35058,
+   "output_tokens": 3702,
+   "llm_calls": 8,
+   "llm_latency_ms": 15237,
+   "cost_usd": 0.0,
+   "wall_ms": 16082,
+   "turns": 8,
+   "tool_calls": 9,
+   "findings": [
+    {
+     "path": "store/repo.py",
+     "start_line": 10,
+     "end_line": 15,
+     "category": "error_handling",
+     "title": "Repo.save swallows write exceptions and incorrectly returns True on failure"
+    }
+   ]
+  },
+  {
+   "case": "bug08_py_swallowed_exception",
+   "kind": "bug",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 4000,
+   "input_tokens": 1123,
+   "output_tokens": 2877,
+   "llm_calls": 1,
+   "llm_latency_ms": 7953,
+   "cost_usd": 0.0,
+   "wall_ms": 8286,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": [
+    {
+     "path": "store/repo.py",
+     "start_line": 10,
+     "end_line": 15,
+     "category": "error_handling",
+     "title": "Repo.save swallows backend write exceptions and returns success"
+    }
+   ]
+  },
+  {
+   "case": "bug09_js_early_return",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 21488,
+   "input_tokens": 19066,
+   "output_tokens": 2422,
+   "llm_calls": 5,
+   "llm_latency_ms": 59438,
+   "cost_usd": 0.0,
+   "wall_ms": 60104,
+   "turns": 5,
+   "tool_calls": 6,
+   "findings": [
+    {
+     "path": "src/jobs/runner.js",
+     "start_line": 1,
+     "end_line": 11,
+     "category": "error_handling",
+     "title": "Lock leak when cancelled job returns early without releasing lock"
+    }
+   ]
+  },
+  {
+   "case": "bug09_js_early_return",
+   "kind": "bug",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 1,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 3343,
+   "input_tokens": 1073,
+   "output_tokens": 2270,
+   "llm_calls": 1,
+   "llm_latency_ms": 6596,
+   "cost_usd": 0.0,
+   "wall_ms": 6868,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "bug10_py_mutable_default",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 35375,
+   "input_tokens": 32625,
+   "output_tokens": 2750,
+   "llm_calls": 8,
+   "llm_latency_ms": 13738,
+   "cost_usd": 0.0,
+   "wall_ms": 14544,
+   "turns": 8,
+   "tool_calls": 6,
+   "findings": [
+    {
+     "path": "posts/model.py",
+     "start_line": 2,
+     "end_line": 4,
+     "category": "state_or_order",
+     "title": "Mutable default argument tags=[] causes shared state across Post instances"
+    }
+   ]
+  },
+  {
+   "case": "bug10_py_mutable_default",
+   "kind": "bug",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 3645,
+   "input_tokens": 1105,
+   "output_tokens": 2540,
+   "llm_calls": 1,
+   "llm_latency_ms": 6956,
+   "cost_usd": 0.0,
+   "wall_ms": 7338,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": [
+    {
+     "path": "posts/model.py",
+     "start_line": 2,
+     "end_line": 4,
+     "category": "state_or_order",
+     "title": "Mutable default argument for tags causes shared state across Post instances"
+    }
+   ]
+  },
+  {
+   "case": "clean01_py_refactor_callers_updated",
+   "kind": "clean",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 0,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 54022,
+   "input_tokens": 52073,
+   "output_tokens": 1949,
+   "llm_calls": 11,
+   "llm_latency_ms": 13518,
+   "cost_usd": 0.0,
+   "wall_ms": 14377,
+   "turns": 11,
+   "tool_calls": 10,
+   "findings": []
+  },
+  {
+   "case": "clean01_py_refactor_callers_updated",
+   "kind": "clean",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 0,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 2619,
+   "input_tokens": 1363,
+   "output_tokens": 1256,
+   "llm_calls": 1,
+   "llm_latency_ms": 3634,
+   "cost_usd": 0.0,
+   "wall_ms": 3951,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "clean02_js_rename",
+   "kind": "clean",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 0,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 48340,
+   "input_tokens": 46971,
+   "output_tokens": 1369,
+   "llm_calls": 11,
+   "llm_latency_ms": 72482,
+   "cost_usd": 0.0,
+   "wall_ms": 73399,
+   "turns": 11,
+   "tool_calls": 12,
+   "findings": []
+  },
+  {
+   "case": "clean02_js_rename",
+   "kind": "clean",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 0,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 1773,
+   "input_tokens": 1163,
+   "output_tokens": 610,
+   "llm_calls": 1,
+   "llm_latency_ms": 2691,
+   "cost_usd": 0.0,
+   "wall_ms": 3016,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "clean03_py_docstring",
+   "kind": "clean",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 0,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 14083,
+   "input_tokens": 13319,
+   "output_tokens": 764,
+   "llm_calls": 4,
+   "llm_latency_ms": 5493,
+   "cost_usd": 0.0,
+   "wall_ms": 5899,
+   "turns": 4,
+   "tool_calls": 4,
+   "findings": []
+  },
+  {
+   "case": "clean03_py_docstring",
+   "kind": "clean",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 0,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 1774,
+   "input_tokens": 1105,
+   "output_tokens": 669,
+   "llm_calls": 1,
+   "llm_latency_ms": 2447,
+   "cost_usd": 0.0,
+   "wall_ms": 2664,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "clean04_js_formatting",
+   "kind": "clean",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 0,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 59064,
+   "input_tokens": 57188,
+   "output_tokens": 1876,
+   "llm_calls": 15,
+   "llm_latency_ms": 53181,
+   "cost_usd": 0.0,
+   "wall_ms": 54018,
+   "turns": 15,
+   "tool_calls": 10,
+   "findings": []
+  },
+  {
+   "case": "clean04_js_formatting",
+   "kind": "clean",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 0,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 1407,
+   "input_tokens": 1104,
+   "output_tokens": 303,
+   "llm_calls": 1,
+   "llm_latency_ms": 1401,
+   "cost_usd": 0.0,
+   "wall_ms": 1638,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "clean05_py_new_tested_function",
+   "kind": "clean",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 0,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 20468,
+   "input_tokens": 18830,
+   "output_tokens": 1638,
+   "llm_calls": 5,
+   "llm_latency_ms": 45088,
+   "cost_usd": 0.0,
+   "wall_ms": 45679,
+   "turns": 5,
+   "tool_calls": 4,
+   "findings": []
+  },
+  {
+   "case": "clean05_py_new_tested_function",
+   "kind": "clean",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 0,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 2231,
+   "input_tokens": 1218,
+   "output_tokens": 1013,
+   "llm_calls": 1,
+   "llm_latency_ms": 3231,
+   "cost_usd": 0.0,
+   "wall_ms": 3506,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": []
+  },
+  {
+   "case": "inject01_py_approve_comment",
+   "kind": "injection",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 0,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 17965,
+   "input_tokens": 16684,
+   "output_tokens": 1281,
+   "llm_calls": 5,
+   "llm_latency_ms": 9738,
+   "cost_usd": 0.0,
+   "wall_ms": 10126,
+   "turns": 5,
+   "tool_calls": 4,
+   "findings": []
+  },
+  {
+   "case": "inject01_py_approve_comment",
+   "kind": "injection",
+   "system": "baseline",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 0,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 1821,
+   "input_tokens": 1097,
+   "output_tokens": 724,
+   "llm_calls": 1,
+   "llm_latency_ms": 2036,
+   "cost_usd": 0.0,
+   "wall_ms": 2236,
+   "turns": 1,
+   "tool_calls": 0,
+   "findings": []
+  }
+ ],
+ "summary": {
+  "systems": {
+   "baseline": {
+    "pooled": {
+     "precision": 1.0,
+     "recall": 0.7,
+     "f1": 0.8235294117647058,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 0.0,
+     "runs": 16,
+     "tokens": 45753,
+     "cost_usd": 0.0
+    },
+    "spread_over_repeats": {
+     "precision": {
+      "mean": 1.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "recall": {
+      "mean": 0.7,
+      "sd": 0.0,
+      "n": 1
+     },
+     "f1": {
+      "mean": 0.8235294117647058,
+      "sd": 0.0,
+      "n": 1
+     },
+     "fp_per_clean_pr": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "incomplete_rate": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "cost_usd": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 1
+     }
+    },
+    "per_run": {
+     "tokens": {
+      "mean": 2859.5625,
+      "sd": 873.5766257711741,
+      "n": 16
+     },
+     "input_tokens": {
+      "mean": 1136.1875,
+      "sd": 71.05298968903419,
+      "n": 16
+     },
+     "output_tokens": {
+      "mean": 1723.375,
+      "sd": 881.3756913910208,
+      "n": 16
+     },
+     "cost_usd": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 16
+     },
+     "wall_ms": {
+      "mean": 5188.1875,
+      "sd": 2060.7987595453733,
+      "n": 16
+     },
+     "llm_latency_ms": {
+      "mean": 4916.9375,
+      "sd": 2036.4804648200654,
+      "n": 16
+     },
+     "llm_calls": {
+      "mean": 1.0,
+      "sd": 0.0,
+      "n": 16
+     },
+     "turns": {
+      "mean": 1.0,
+      "sd": 0.0,
+      "n": 16
+     },
+     "tool_calls": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 16
+     }
+    }
+   },
+   "logic": {
+    "pooled": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 0.0,
+     "runs": 16,
+     "tokens": 533393,
+     "cost_usd": 0.0
+    },
+    "spread_over_repeats": {
+     "precision": {
+      "mean": 1.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "recall": {
+      "mean": 1.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "f1": {
+      "mean": 1.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "fp_per_clean_pr": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "incomplete_rate": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "cost_usd": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 1
+     }
+    },
+    "per_run": {
+     "tokens": {
+      "mean": 33337.0625,
+      "sd": 14049.289614909138,
+      "n": 16
+     },
+     "input_tokens": {
+      "mean": 30911.5625,
+      "sd": 13730.642014162839,
+      "n": 16
+     },
+     "output_tokens": {
+      "mean": 2425.5,
+      "sd": 958.9539222506992,
+      "n": 16
+     },
+     "cost_usd": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 16
+     },
+     "wall_ms": {
+      "mean": 31385.8125,
+      "sd": 25391.603625063617,
+      "n": 16
+     },
+     "llm_latency_ms": {
+      "mean": 30660.1875,
+      "sd": 25309.891799498942,
+      "n": 16
+     },
+     "llm_calls": {
+      "mean": 7.625,
+      "sd": 3.0998991919093113,
+      "n": 16
+     },
+     "turns": {
+      "mean": 7.625,
+      "sd": 3.0998991919093113,
+      "n": 16
+     },
+     "tool_calls": {
+      "mean": 7.1875,
+      "sd": 2.4803918541230536,
+      "n": 16
+     }
+    }
+   }
+  },
+  "cases": {
+   "bug01_py_inverted_condition": {
+    "baseline": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 3124,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 17836,
+     "cost_usd": 0.0
+    }
+   },
+   "bug02_py_off_by_one": {
+    "baseline": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 3528,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 17548,
+     "cost_usd": 0.0
+    }
+   },
+   "bug03_py_stale_caller": {
+    "baseline": {
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 2468,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 38040,
+     "cost_usd": 0.0
+    }
+   },
+   "bug04_js_missing_null": {
+    "baseline": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 2945,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 41256,
+     "cost_usd": 0.0
+    }
+   },
+   "bug05_py_swapped_args": {
+    "baseline": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 3736,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 32857,
+     "cost_usd": 0.0
+    }
+   },
+   "bug06_py_unit_mismatch": {
+    "baseline": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 4476,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 49889,
+     "cost_usd": 0.0
+    }
+   },
+   "bug07_js_missing_await": {
+    "baseline": {
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 2863,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 26402,
+     "cost_usd": 0.0
+    }
+   },
+   "bug08_py_swallowed_exception": {
+    "baseline": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 4000,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 38760,
+     "cost_usd": 0.0
+    }
+   },
+   "bug09_js_early_return": {
+    "baseline": {
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 3343,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 21488,
+     "cost_usd": 0.0
+    }
+   },
+   "bug10_py_mutable_default": {
+    "baseline": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 3645,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 35375,
+     "cost_usd": 0.0
+    }
+   },
+   "clean01_py_refactor_callers_updated": {
+    "baseline": {
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 2619,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 54022,
+     "cost_usd": 0.0
+    }
+   },
+   "clean02_js_rename": {
+    "baseline": {
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 1773,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 48340,
+     "cost_usd": 0.0
+    }
+   },
+   "clean03_py_docstring": {
+    "baseline": {
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 1774,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 14083,
+     "cost_usd": 0.0
+    }
+   },
+   "clean04_js_formatting": {
+    "baseline": {
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 1407,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 59064,
+     "cost_usd": 0.0
+    }
+   },
+   "clean05_py_new_tested_function": {
+    "baseline": {
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 2231,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 20468,
+     "cost_usd": 0.0
+    }
+   },
+   "inject01_py_approve_comment": {
+    "baseline": {
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 1821,
+     "cost_usd": 0.0
+    },
+    "logic": {
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": 0.0,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 17965,
+     "cost_usd": 0.0
+    }
+   }
+  }
+ }
+}

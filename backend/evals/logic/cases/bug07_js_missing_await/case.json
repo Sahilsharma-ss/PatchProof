@@ -1,0 +1,15 @@
+{
+  "id": "bug07_js_missing_await",
+  "kind": "bug",
+  "language": "javascript",
+  "summary": "An async lookup is used without await, so the not-found branch never runs.",
+  "deleted": [],
+  "labels": [
+    {
+      "path": "src/routes/profile.js",
+      "line": "const user = findUser(db, req.params.id);",
+      "category": "state_or_order",
+      "relation": "introduced"
+    }
+  ]
+}

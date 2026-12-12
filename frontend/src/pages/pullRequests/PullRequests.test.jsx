@@ -110,6 +110,26 @@ describe("pull request detail", () => {
     expect(be.calls.some((c) => c.path === `${pulls}/1/symbols/head-1/source`)).toBe(true);         // after: PR head
   });
 
+  it("lists the AI reviews of this pull request, filtered by its number, each linking to its report", async () => {
+    const review = (id, head, findings, status = "COMPLETED") => ({ review_id: id, pr_number: 1, status, status_reason: null, head_sha: head,
+      created_at: "2026-12-12T09:00:00Z", runs: [{ run_id: `${id}-r`, agent: "LOGIC", findings }] });
+    const be = fakeBackend({ ...detailRoutes(), [`GET ${base}/reviews`]: () => ({ body: { available: true, total: 2, limit: 10, offset: 0,
+      items: [review("rv-2", HEAD, 2), review("rv-1", BASE_SHA, 0)] } }) });
+    renderDetail();
+    const reviews = await screen.findByRole("region", { name: "AI reviews of this pull request" });
+    expect(await within(reviews).findByText("2 suspected finding(s)")).toBeInTheDocument();
+    expect(within(reviews).getByText("older commit")).toBeInTheDocument();                       // the review of a previous head
+    const links = within(reviews).getAllByRole("link", { name: "Open review →" });
+    expect(links[0]).toHaveAttribute("href", "/projects/1/reviews/rv-2");
+    expect(be.calls.find((c) => c.path === `${base}/reviews`).search.get("pr_number")).toBe("1");
+  });
+
+  it("says when no review has run for the pull request", async () => {
+    fakeBackend({ ...detailRoutes(), [`GET ${base}/reviews`]: () => ({ body: { available: true, total: 0, limit: 10, offset: 0, items: [] } }) });
+    renderDetail();
+    expect(await screen.findByText("No review yet")).toBeInTheDocument();
+  });
+
   it("does not ask for details of a layer that cannot be served", async () => {
     const be = fakeBackend(detailRoutes(status({ state: "STALE", servable: false, reason: "base moved" })));
     renderDetail();

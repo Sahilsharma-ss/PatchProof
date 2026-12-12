@@ -73,6 +73,15 @@ def _env(token: str | None) -> dict[str, str]:
     return env
 
 
+# Options for every step that writes a working tree (clone, reset, worktree add):
+#   core.symlinks=false  a symlink in the repository becomes a small text file instead of a link, so it cannot point the
+#                        parser at files elsewhere on this server;
+#   core.autocrlf=false  the files are the committed bytes on every OS. With a global autocrlf=true (the Windows default)
+#                        git writes CRLF, the indexer then hashes and parses bytes Git does not have, and every later read
+#                        is (correctly) reported as an integrity MISMATCH. A repository's own .gitattributes still apply.
+CHECKOUT_OPTS = ("-c", "core.symlinks=false", "-c", "core.autocrlf=false")
+
+
 def _git(args: list[str], *, token: str | None, timeout: int, cwd: Path | None = None) -> str:
     cmd = ["git"]
     if cwd is not None:
@@ -147,10 +156,8 @@ def _sync_locked(clone_url: str, dest: Path, *, token: str | None,
             raise GitSyncError(f"{dest} exists but is not a git clone")
         tmp = dest.parent / f".{dest.name}.tmp-{uuid.uuid4().hex[:8]}"
         try:
-            # core.symlinks=false: a symlink in the repository becomes a small
-            # text file instead of a link, so it cannot point the parser at
-            # files elsewhere on this server.
-            _git(["-c", "core.symlinks=false", "clone", "--quiet", "--no-tags", "--",
+            # CHECKOUT_OPTS: no symlinks, and the committed bytes (see above).
+            _git([*CHECKOUT_OPTS, "clone", "--quiet", "--no-tags", "--",
                   clone_url, str(tmp)], token=token, timeout=CLONE_TIMEOUT)
             try:
                 os.rename(tmp, dest)
@@ -168,9 +175,9 @@ def _sync_locked(clone_url: str, dest: Path, *, token: str | None,
     _git(["remote", "set-url", "origin", clone_url], token=None, timeout=30, cwd=dest)
     _git(["fetch", "--quiet", "--prune", "--no-tags", "origin", branch or "HEAD"],
          token=token, timeout=GIT_TIMEOUT, cwd=dest)
-    # Every checkout step needs core.symlinks=false, not only the first one
+    # Every checkout step needs CHECKOUT_OPTS, not only the first one
     # (a `-c` before `clone` is not saved in the clone's config).
-    _git(["-c", "core.symlinks=false", "reset", "--quiet", "--hard", "FETCH_HEAD"],
+    _git([*CHECKOUT_OPTS, "reset", "--quiet", "--hard", "FETCH_HEAD"],
          token=None, timeout=GIT_TIMEOUT, cwd=dest)
     _git(["clean", "--quiet", "-ffdx"], token=None, timeout=GIT_TIMEOUT, cwd=dest)
     return head(dest)
@@ -190,7 +197,7 @@ def checkout_pull_request(dest: Path, number: int, *, token: str | None = None):
         _git(["fetch", "--quiet", "--no-tags", "origin", f"+refs/pull/{number}/head:refs/patchproof/pr/{number}"],
              token=token, timeout=GIT_TIMEOUT, cwd=dest)
         sha = _git(["rev-parse", f"refs/patchproof/pr/{number}"], token=None, timeout=30, cwd=dest)
-        _git(["-c", "core.symlinks=false", "worktree", "add", "--quiet", "--detach", str(work), sha],
+        _git([*CHECKOUT_OPTS, "worktree", "add", "--quiet", "--detach", str(work), sha],
              token=None, timeout=GIT_TIMEOUT, cwd=dest)
     try:
         yield work, sha

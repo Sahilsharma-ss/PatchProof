@@ -183,15 +183,22 @@ def changed_symbols(db: Session, scope: SnapshotScope, *, path: Optional[str], l
 
 # ------------------------------------------------------------------------------------------------ effective references
 
-def _sym_ref(db: Session, scope: SnapshotScope, symbol_id) -> Optional[SymbolRef]:
-    if symbol_id is None:
-        return None
-    row = db.execute(select(Symbol, File.file_path).join(File, and_(File.repo_id == Symbol.repo_id, File.file_id == Symbol.file_id))
-                     .where(Symbol.repo_id == scope.repo_id, Symbol.symbol_id == symbol_id)).first()
-    if row is None:
-        return None
-    s, p = row
-    return SymbolRef(symbol_id=str(s.symbol_id), qualified_name=s.qualified_name, type=s.symbol_type, file_path=p, start_line=s.start_line or 0)
+def _sym_refs(db: Session, scope: SnapshotScope, symbol_ids) -> dict[str, SymbolRef]:
+    """`_sym_ref` for many ids in ONE statement (same filter, same result per id): str(id) -> SymbolRef, absent if not found."""
+    ids = {str(i) for i in symbol_ids if i is not None}
+    if not ids:
+        return {}
+    rows = db.execute(select(Symbol, File.file_path).join(File, and_(File.repo_id == Symbol.repo_id, File.file_id == Symbol.file_id))
+                      .where(Symbol.repo_id == scope.repo_id, Symbol.symbol_id.in_([uuid.UUID(i) for i in ids]))).all()
+    out: dict[str, SymbolRef] = {}
+    for s, p in rows:
+        out.setdefault(str(s.symbol_id), SymbolRef(symbol_id=str(s.symbol_id), qualified_name=s.qualified_name, type=s.symbol_type,
+                                                   file_path=p, start_line=s.start_line or 0))
+    return out
+
+
+def _ref(refs: dict[str, SymbolRef], symbol_id) -> Optional[SymbolRef]:
+    return None if symbol_id is None else refs.get(str(symbol_id))
 
 
 def overridden_references(db: Session, scope: SnapshotScope, limit: int, offset: int) -> tuple[list[OverriddenReference], PageInfo]:
@@ -199,12 +206,14 @@ def overridden_references(db: Session, scope: SnapshotScope, limit: int, offset:
     rows = db.scalars(select(PrResolutionOverride).where(PrResolutionOverride.pr_snapshot_id == scope.snapshot_id)
                       .order_by(PrResolutionOverride.kind, PrResolutionOverride.ref_id).limit(limit + 1).offset(offset)).all()
     rows, page = make_page(rows, limit, offset)
+    infos = _reference_infos(db, [(o.kind, o.ref_id) for o in rows])
+    refs = _sym_refs(db, scope, [i.get("target") for i in infos.values()] + [o.target_symbol_id for o in rows])
     out = []
     for o in rows:
-        info = _reference_info(db, o.kind, o.ref_id)
+        info = infos.get((o.kind, str(o.ref_id)), {})
         out.append(OverriddenReference(kind=o.kind, ref_id=str(o.ref_id), file_path=info.get("path"), line=info.get("line"), name=info.get("name"),
-                                       base_resolution=info.get("resolution"), base_target=_sym_ref(db, scope, info.get("target")),
-                                       resolution=o.resolution, target=_sym_ref(db, scope, o.target_symbol_id), method=o.resolution_method,
+                                       base_resolution=info.get("resolution"), base_target=_ref(refs, info.get("target")),
+                                       resolution=o.resolution, target=_ref(refs, o.target_symbol_id), method=o.resolution_method,
                                        reason=o.reason_code))
     return out, page
 
@@ -219,9 +228,22 @@ _REF_SQL = {
 }
 
 
-def _reference_info(db: Session, kind: str, ref_id) -> dict:
-    row = db.execute(text(_REF_SQL[kind]), {"i": ref_id}).mappings().first()
-    return dict(row) if row else {}
+_REF_ID = {"CALL": "r.call_id", "IMPORT": "r.import_id", "REFERENCE": "r.ref_id"}
+
+
+def _reference_infos(db: Session, refs: list[tuple[str, object]]) -> dict[tuple[str, str], dict]:
+    """`_reference_info` for many references: one statement per kind present. (kind, str(ref_id)) -> row."""
+    by_kind: dict[str, list] = {}
+    for kind, ref_id in refs:
+        by_kind.setdefault(kind, []).append(ref_id)
+    out: dict[tuple[str, str], dict] = {}
+    for kind, ids in by_kind.items():
+        col = _REF_ID[kind]
+        sql = _REF_SQL[kind].replace(f"WHERE {col} = :i", f"WHERE {col} = ANY(:ids)").replace("SELECT ", f"SELECT {col} AS _id, ", 1)
+        for row in db.execute(text(sql), {"ids": [uuid.UUID(str(i)) for i in ids]}).mappings():
+            d = dict(row)
+            out.setdefault((kind, str(d.pop("_id"))), d)
+    return out
 
 
 def effective_relationships(db: Session, scope: SnapshotScope, symbol_id) -> EffectiveRelationships:
@@ -251,10 +273,11 @@ def effective_relationships(db: Session, scope: SnapshotScope, symbol_id) -> Eff
             .where(FunctionCall.repo_id == scope.repo_id, in_layer(scope, cf), where)
             .order_by(cf.file_path, FunctionCall.line_number.asc().nulls_last(), FunctionCall.call_id).limit(n + 1)).all()
         truncated = truncated or len(rows) > n
+        refs = _sym_refs(db, scope, [x[0].source_symbol_id for x in rows[:n]] + [x[2] for x in rows[:n]])
         res = []
         for c, r, t, m, overridden, _p in rows[:n]:
             res.append(EffectiveCall(call_id=str(c.call_id), line=c.line_number, callee_expr=c.called_name if not c.receiver else f"{c.receiver}.{c.called_name}",
-                                     caller=_sym_ref(db, scope, c.source_symbol_id), target=_sym_ref(db, scope, t), resolution=r, method=m,
+                                     caller=_ref(refs, c.source_symbol_id), target=_ref(refs, t), resolution=r, method=m,
                                      overridden=bool(overridden)))
         return res
 
@@ -271,36 +294,50 @@ def effective_relationships(db: Session, scope: SnapshotScope, symbol_id) -> Eff
     stored = db.scalars(select(Relationship).where(Relationship.repo_id == scope.repo_id,
                                                    (Relationship.source_symbol_id == sid) | (Relationship.target_symbol_id == sid))
                         .order_by(Relationship.relationship_id)).all()
+    candidates = []                                                       # in the order the edges were added before batching
     for r in stored:
         src = str(r.source_symbol_id)
         if r.relationship_type in replaced.get(src, ()):
             continue                                                      # superseded by the override of its source symbol
-        _add_edge(db, scope, r.relationship_type, r.source_symbol_id, r.target_symbol_id, r.resolution, r.resolution_method, r.line_number, False,
-                  sid, edges_out, edges_in)
+        candidates.append((r.relationship_type, r.source_symbol_id, r.target_symbol_id, r.resolution, r.resolution_method, r.line_number, False))
     for e in overrides:
         for edge in e.edges:
             if str(e.source_symbol_id) == str(sid) or edge.get("target_symbol_id") == str(sid):
-                _add_edge(db, scope, edge["relationship_type"], e.source_symbol_id, uuid.UUID(edge["target_symbol_id"]), edge["resolution"],
-                          edge.get("resolution_method"), edge.get("line_number"), True, sid, edges_out, edges_in)
+                candidates.append((edge["relationship_type"], e.source_symbol_id, uuid.UUID(edge["target_symbol_id"]), edge["resolution"],
+                                   edge.get("resolution_method"), edge.get("line_number"), True))
+    _add_edges(db, scope, candidates, sid, edges_out, edges_in)
     truncated = truncated or len(edges_out) > n or len(edges_in) > n
     return EffectiveRelationships(symbol=SymbolRef(symbol_id=str(sym.symbol_id), qualified_name=sym.qualified_name, type=sym.symbol_type,
                                                    file_path=path, start_line=sym.start_line or 0),
                                   calls_out=calls_out, callers=callers, edges_out=edges_out[:n], edges_in=edges_in[:n], truncated=truncated)
 
 
-def _add_edge(db, scope, rtype, src_id, tgt_id, resolution, method, line, overridden, sid, edges_out, edges_in) -> None:
-    s, t = _sym_ref(db, scope, src_id), _sym_ref(db, scope, tgt_id)
-    if s is None or t is None:                                           # an end that is not in the layer (deleted, or another repository)
+def _add_edges(db, scope, candidates, sid, edges_out, edges_in) -> None:
+    """`_add_edge` for every candidate, with the symbol lookups and the file-visibility counts done in two statements.
+    Same rule as `_add_edge`: both ends must exist, and the number of layer-visible file rows with either end's path must be at
+    least the number of distinct paths (counted per path, exactly as the per-edge COUNT did)."""
+    if not candidates:
         return
-    visible = db.scalar(select(func.count()).select_from(File).where(File.repo_id == scope.repo_id, in_layer(scope, File),
-                                                                     File.file_path.in_([s.file_path, t.file_path])))
-    if (visible or 0) < len({s.file_path, t.file_path}):
-        return
-    edge = EffectiveEdge(relationship_type=rtype, source=s, target=t, resolution=resolution, method=method, line=line, overridden=overridden)
-    if str(src_id) == str(sid):
-        edges_out.append(edge)
-    if str(tgt_id) == str(sid):
-        edges_in.append(edge)
+    refs = _sym_refs(db, scope, [c[1] for c in candidates] + [c[2] for c in candidates])
+    paths = {r.file_path for r in refs.values()}
+    counts: dict[str, int] = {}
+    if paths:
+        for p, k in db.execute(select(File.file_path, func.count()).where(File.repo_id == scope.repo_id, in_layer(scope, File),
+                                                                         File.file_path.in_(sorted(paths)))
+                               .group_by(File.file_path)).all():
+            counts[p] = k
+    for rtype, src_id, tgt_id, resolution, method, line, overridden in candidates:
+        s, t = _ref(refs, src_id), _ref(refs, tgt_id)
+        if s is None or t is None:                                       # an end that is not in the layer (deleted, or another repository)
+            continue
+        distinct = {s.file_path, t.file_path}
+        if sum(counts.get(p, 0) for p in distinct) < len(distinct):
+            continue
+        edge = EffectiveEdge(relationship_type=rtype, source=s, target=t, resolution=resolution, method=method, line=line, overridden=overridden)
+        if str(src_id) == str(sid):
+            edges_out.append(edge)
+        if str(tgt_id) == str(sid):
+            edges_in.append(edge)
 
 
 # ------------------------------------------------------------------------------------------------ impact

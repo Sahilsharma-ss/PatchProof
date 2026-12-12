@@ -1,0 +1,273 @@
+{
+ "provider": "gemini",
+ "model": "gemini-3.5-flash-lite",
+ "spent_usd": "0",
+ "prompt_version": "logic-v2",
+ "complete": false,
+ "stopped": "stopped at bug04_js_missing_null: the provider's quota is exhausted (LLM_RATE_LIMITED); later cases were not run",
+ "cases_run": [
+  "bug01_py_inverted_condition",
+  "bug02_py_off_by_one",
+  "bug03_py_stale_caller"
+ ],
+ "cases_not_run": [
+  "bug04_js_missing_null",
+  "bug05_py_swapped_args",
+  "bug06_py_unit_mismatch",
+  "bug07_js_missing_await",
+  "bug08_py_swallowed_exception",
+  "bug09_js_early_return",
+  "bug10_py_mutable_default",
+  "clean01_py_refactor_callers_updated",
+  "clean02_js_rename",
+  "clean03_py_docstring",
+  "clean04_js_formatting",
+  "clean05_py_new_tested_function",
+  "inject01_py_approve_comment"
+ ],
+ "excluded_runs": [
+  {
+   "case": "bug04_js_missing_null",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "QUOTA_EXHAUSTED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 1,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 3648,
+   "input_tokens": 3388,
+   "output_tokens": 260,
+   "llm_calls": 1,
+   "llm_latency_ms": 1513,
+   "cost_usd": 0.0,
+   "wall_ms": 14021,
+   "turns": 2,
+   "tool_calls": 1,
+   "findings": []
+  }
+ ],
+ "runs": [
+  {
+   "case": "bug01_py_inverted_condition",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 18489,
+   "input_tokens": 16590,
+   "output_tokens": 1899,
+   "llm_calls": 4,
+   "llm_latency_ms": 8415,
+   "cost_usd": 0.0,
+   "wall_ms": 9295,
+   "turns": 4,
+   "tool_calls": 3,
+   "findings": [
+    {
+     "path": "accounts/access.py",
+     "start_line": 5,
+     "end_line": 7,
+     "category": "wrong_condition",
+     "title": "Inverted account active check in can_withdraw"
+    }
+   ]
+  },
+  {
+   "case": "bug02_py_off_by_one",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 0,
+   "true_positive_findings": 0,
+   "labels": 1,
+   "labels_found": 0,
+   "false_positives": 0,
+   "tokens": 31513,
+   "input_tokens": 27755,
+   "output_tokens": 3758,
+   "llm_calls": 6,
+   "llm_latency_ms": 12807,
+   "cost_usd": 0.0,
+   "wall_ms": 13459,
+   "turns": 6,
+   "tool_calls": 3,
+   "findings": []
+  },
+  {
+   "case": "bug03_py_stale_caller",
+   "kind": "bug",
+   "system": "logic",
+   "repeat": 1,
+   "status": "COMPLETED",
+   "reported": 1,
+   "true_positive_findings": 1,
+   "labels": 1,
+   "labels_found": 1,
+   "false_positives": 0,
+   "tokens": 25629,
+   "input_tokens": 23017,
+   "output_tokens": 2612,
+   "llm_calls": 5,
+   "llm_latency_ms": 9799,
+   "cost_usd": 0.0,
+   "wall_ms": 10626,
+   "turns": 5,
+   "tool_calls": 5,
+   "findings": [
+    {
+     "path": "billing/invoice.py",
+     "start_line": 3,
+     "end_line": 7,
+     "category": "contract_mismatch",
+     "title": "Caller invoice_total fails to handle parse_price tuple return value"
+    }
+   ]
+  }
+ ],
+ "summary": {
+  "systems": {
+   "logic": {
+    "pooled": {
+     "precision": 1.0,
+     "recall": 0.6666666666666666,
+     "f1": 0.8,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 3,
+     "tokens": 75631,
+     "cost_usd": 0.0
+    },
+    "spread_over_repeats": {
+     "precision": {
+      "mean": 1.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "recall": {
+      "mean": 0.6666666666666666,
+      "sd": 0.0,
+      "n": 1
+     },
+     "f1": {
+      "mean": 0.8,
+      "sd": 0.0,
+      "n": 1
+     },
+     "fp_per_clean_pr": {
+      "mean": null,
+      "sd": null,
+      "n": 0
+     },
+     "incomplete_rate": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 1
+     },
+     "cost_usd": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 1
+     }
+    },
+    "per_run": {
+     "tokens": {
+      "mean": 25210.333333333332,
+      "sd": 5325.260890844274,
+      "n": 3
+     },
+     "input_tokens": {
+      "mean": 22454.0,
+      "sd": 4575.444095021451,
+      "n": 3
+     },
+     "output_tokens": {
+      "mean": 2756.3333333333335,
+      "sd": 765.7651220982987,
+      "n": 3
+     },
+     "cost_usd": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "n": 3
+     },
+     "wall_ms": {
+      "mean": 11126.666666666666,
+      "sd": 1736.418600325266,
+      "n": 3
+     },
+     "llm_latency_ms": {
+      "mean": 10340.333333333334,
+      "sd": 1833.4298156430448,
+      "n": 3
+     },
+     "llm_calls": {
+      "mean": 5.0,
+      "sd": 0.816496580927726,
+      "n": 3
+     },
+     "turns": {
+      "mean": 5.0,
+      "sd": 0.816496580927726,
+      "n": 3
+     },
+     "tool_calls": {
+      "mean": 3.6666666666666665,
+      "sd": 0.9428090415820634,
+      "n": 3
+     }
+    }
+   }
+  },
+  "cases": {
+   "bug01_py_inverted_condition": {
+    "logic": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 18489,
+     "cost_usd": 0.0
+    }
+   },
+   "bug02_py_off_by_one": {
+    "logic": {
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 31513,
+     "cost_usd": 0.0
+    }
+   },
+   "bug03_py_stale_caller": {
+    "logic": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positives": 0,
+     "fp_per_clean_pr": null,
+     "incomplete_rate": 0.0,
+     "runs": 1,
+     "tokens": 25629,
+     "cost_usd": 0.0
+    }
+   }
+  }
+ }
+}

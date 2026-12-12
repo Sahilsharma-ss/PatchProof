@@ -18,8 +18,8 @@ export const projectNav = (base) => [
     items: [
       { label: "Overview", to: base, end: true, icon: LayoutDashboard, live: true },
       { label: "Pull Requests", to: `${base}/pull-requests`, icon: GitPullRequest, live: true },
-      { label: "Review Runs", to: `${base}/reviews`, icon: FlaskConical, live: false },
-      { label: "Findings", to: `${base}/findings`, icon: Bug, live: false },
+      { label: "Review Runs", to: `${base}/reviews`, icon: FlaskConical, live: true },
+      { label: "Findings", to: `${base}/findings`, icon: Bug, live: true },
     ],
   },
   {

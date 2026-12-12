@@ -1,0 +1,15 @@
+{
+  "id": "bug09_js_early_return",
+  "kind": "bug",
+  "language": "javascript",
+  "summary": "A new early return skips releasing the lock.",
+  "deleted": [],
+  "labels": [
+    {
+      "path": "src/jobs/runner.js",
+      "line": "return { status: \"cancelled\" };",
+      "category": "control_flow",
+      "relation": "introduced"
+    }
+  ]
+}

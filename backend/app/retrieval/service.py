@@ -30,7 +30,7 @@ from .schemas import (CalleesResult, CallersResult, CallSiteSearch, DirectoryLis
                       RawImport, RepositorySummary, ScanDetail, ScanSummary, SnapshotInfo, SnapshotRef, SourceProbe, SourceSlice,
                       SymbolBrief, SymbolDetail, SymbolMatches, SymbolOutline, SymbolSource)
 from .schemas import EntityDetail, EntityRef, EntityRefEvidence, EntityRelations
-from .git_source import GitSourceReader
+from .git_source import FetchingSourceReader, GitSourceReader
 from .graph_schemas import GraphResult
 from .scope import SnapshotScope, resolve_scope
 
@@ -191,8 +191,12 @@ class RetrievalService:
     def _reader(self) -> GitSourceReader:
         if self._reader_override is not None:
             return self._reader_override
-        from app.services import git_workspace
-        return GitSourceReader(git_workspace.repo_path(self._access.full_name))
+        from app.services import git_workspace, partial_clone
+        primary = GitSourceReader(git_workspace.repo_path(self._access.full_name))
+        if partial_clone.mode() != "on-demand":
+            return primary
+        # Indexed on another machine (no clone here) or objects missing: the same read from a commit-pinned partial clone.
+        return FetchingSourceReader(primary, lambda: partial_clone.store_for(self._db, self._access))
 
     def get_file_source(self, path: str, *, start_line: int | None = None,
                         end_line: int | None = None) -> Envelope[SourceSlice]:

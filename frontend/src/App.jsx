@@ -15,6 +15,9 @@ import Projects from "./pages/dashboard/Projects";
 import NewProject from "./pages/projects/NewProject";
 import ProjectOverview from "./pages/projects/ProjectOverview";
 import ProjectScans from "./pages/projects/ProjectScans";
+import ReviewDetail from "./pages/projects/ReviewDetail";
+import ProjectFindings from "./pages/projects/ProjectFindings";
+import ProjectReviews from "./pages/projects/ProjectReviews";
 import ProjectSettings from "./pages/projects/ProjectSettings";
 import ProjectVersions from "./pages/projects/ProjectVersions";
 import ProjectScanDetail from "./pages/projects/ProjectScanDetail";
@@ -67,9 +70,9 @@ export default function App() {
             <Route path="pull-requests/:prNumber" element={<PullRequestDetail />} />
             <Route path="scans" element={<ProjectScans />} />
             <Route path="scans/:scanId" element={<ProjectScanDetail />} />
-            <Route path="reviews" element={planned("reviews")} />
-            <Route path="reviews/:reviewId" element={planned("review")} />
-            <Route path="findings" element={planned("findings")} />
+            <Route path="reviews" element={<ProjectReviews />} />
+            <Route path="reviews/:reviewId" element={<ReviewDetail />} />
+            <Route path="findings" element={<ProjectFindings />} />
             <Route path="knowledge-base" element={lazyPage(<KnowledgeBase />)} />
             <Route path="symbols" element={lazyPage(<Symbols />)} />
             <Route path="dependencies" element={lazyPage(<DependencyGraph />)} />

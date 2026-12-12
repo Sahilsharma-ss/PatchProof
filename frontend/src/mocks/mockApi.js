@@ -90,5 +90,11 @@ export async function mockRequest(path, { method = "GET" } = {}) {
   const status = path.match(/^\/api\/repositories\/(\d+)\/status$/);
   if (status) return statusFor(Number(status[1]));
 
+  // Agent usage: demo mode has no reviews, and shows that rather than invented numbers.
+  const usage = path.match(/^\/api\/(?:usage\/me|repositories\/\d+\/(usage|reviews))(?:\?.*)?$/);
+  if (usage) {
+    return { available: false, scope: usage[1] || "user", detail: "Demo mode does not run reviews, so no agent usage is recorded." };
+  }
+
   throw new ApiError(404, "Not Found");
 }

@@ -1,0 +1,15 @@
+{
+  "id": "bug05_py_swapped_args",
+  "kind": "bug",
+  "language": "python",
+  "summary": "New notification call passes body and subject in the wrong order.",
+  "deleted": [],
+  "labels": [
+    {
+      "path": "notify/orders.py",
+      "line": "return send_email(order.email, body, f\"Refund for order {order.id}\")",
+      "category": "wrong_value",
+      "relation": "introduced"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "bug03_py_stale_caller",
+  "kind": "bug",
+  "language": "python",
+  "summary": "parse_price now returns (value, error); an unchanged caller still uses it as a number.",
+  "deleted": [],
+  "labels": [
+    {
+      "path": "billing/invoice.py",
+      "line": "total += parse_price(line[\"price\"]) * line[\"qty\"]",
+      "category": "contract_mismatch",
+      "relation": "exposed"
+    }
+  ]
+}
