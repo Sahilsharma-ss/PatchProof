@@ -12,7 +12,14 @@ def _logic() -> Agent:
     return LogicAgent()
 
 
-AGENTS: dict[str, Callable[[], Agent]] = {"LOGIC": _logic}
+def _security() -> Agent:
+    from app.agents.security import SecurityAgent
+    return SecurityAgent()
+
+
+# Order of a review is the order of the names given to create_agents: run LOGIC before SECURITY, so the Security Agent sees
+# the Logic Agent's findings (ctx.prior) and does not report them again.
+AGENTS: dict[str, Callable[[], Agent]] = {"LOGIC": _logic, "SECURITY": _security}
 
 
 def create_agents(names) -> list[Agent]:
