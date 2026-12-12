@@ -42,15 +42,19 @@ def _require_sha(value: Optional[str], what: str) -> str:
 
 
 class GitSourceReader:
-    def __init__(self, clone_path: Path):
+    def __init__(self, clone_path: Path, *, env: Optional[dict] = None, timeout: Optional[int] = None):
+        """`env` adds variables for git (a partial clone's credentials, see app.services.partial_clone); `timeout` replaces
+        the default read timeout (a partial clone may fetch a blob on first read)."""
         self.clone = Path(clone_path)
+        self._extra_env = dict(env or {})
+        self._timeout = timeout or limits.GIT_READ_TIMEOUT_SECONDS
 
     # ----------------------------------------------------------------------------- plumbing
 
-    def _git(self, *args: str, timeout: int = limits.GIT_READ_TIMEOUT_SECONDS) -> subprocess.CompletedProcess:
-        env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_PAGER": "cat", "LC_ALL": "C"}
+    def _git(self, *args: str, timeout: Optional[int] = None) -> subprocess.CompletedProcess:
+        env = {**os.environ, **self._extra_env, "GIT_TERMINAL_PROMPT": "0", "GIT_PAGER": "cat", "LC_ALL": "C"}
         try:
-            return subprocess.run(["git", "-C", str(self.clone), *args], capture_output=True, timeout=timeout,
+            return subprocess.run(["git", "-C", str(self.clone), *args], capture_output=True, timeout=timeout or self._timeout,
                                   check=False, env=env)
         except subprocess.TimeoutExpired:
             raise SourceUnavailable("READ_FAILED", "Reading from git timed out.") from None
@@ -149,3 +153,43 @@ class GitSourceReader:
         if r.returncode == 0:
             return True, None
         return False, self._classify_failure(r.stderr).details["reason"]
+
+
+# Reasons a commit-pinned partial clone can make up for: the local clone, or its copy of these objects, is not here.
+FETCHABLE_REASONS = frozenset({"CLONE_MISSING", "OBJECT_MISSING", "SHALLOW_CLONE"})
+
+
+class FetchingSourceReader:
+    """
+    The local clone first, exactly as GitSourceReader; when it has no clone or lacks the indexed objects (a repository indexed
+    on another machine), the same read from a commit-pinned partial clone (app.services.partial_clone). Content is still
+    read by the stored blob id and checked against it, so a fetched byte that differs is reported, never served as verified.
+    `store` is a zero-argument callable returning the PartialObjectStore; it is only called when the fallback is needed.
+    """
+
+    def __init__(self, primary: GitSourceReader, store):
+        self.primary, self._store_factory, self._store = primary, store, None
+
+    def _partial(self):
+        if self._store is None:
+            self._store = self._store_factory()
+        return self._store
+
+    def read_blob(self, *, commit_sha: str, path: str, blob_sha: Optional[str]) -> BlobRead:
+        try:
+            return self.primary.read_blob(commit_sha=commit_sha, path=path, blob_sha=blob_sha)
+        except SourceUnavailable as exc:
+            if exc.details.get("reason") not in FETCHABLE_REASONS:
+                raise
+        reader = self._partial().reader_for(_require_sha(commit_sha, "commit"))
+        return reader.read_blob(commit_sha=commit_sha, path=path, blob_sha=blob_sha)
+
+    def probe(self, commit_sha: str) -> tuple[bool, Optional[str]]:
+        """Local check only (never fetches): the clone, or else the partial clone, has the commit."""
+        ok, reason = self.primary.probe(commit_sha)
+        if ok or reason not in FETCHABLE_REASONS:
+            return ok, reason
+        try:
+            return (True, None) if self._partial().has_commit(commit_sha) else (ok, reason)
+        except SourceUnavailable:
+            return ok, reason

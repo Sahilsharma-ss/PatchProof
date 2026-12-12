@@ -21,6 +21,9 @@ import pytest
 
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
+# No network from tests: the partial-clone source fallback is off unless a test turns it on (tests/.../test_partial_clone.py).
+os.environ.setdefault("PATCHPROOF_SOURCE_FETCH", "off")
+
 
 def pytest_addoption(parser):
     parser.addoption(
