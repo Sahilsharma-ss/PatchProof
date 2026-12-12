@@ -295,6 +295,14 @@ Per case, tokens v2 → v3:
 - The direction matches the mechanism: no `list_files` re-list, and fewer exploratory turns.
 - A full 16-case run with repeats is needed before quoting the v3 numbers as the corpus result.
 
+## 6b. Decision: logic-v3 approved; corpus frozen for tuning (2026-12-12)
+
+**logic-v3 is the approved Logic Agent version.**
+- All earlier results are preserved unchanged as the record of how it got here: the logic-v1 and logic-v2 folders and the v3 subset run.
+- No further optimisation will be done against this synthetic corpus. The agent already scores at its ceiling here, so more tuning would fit the test rather than improve the agent.
+- Future changes need new cases, preferably from real pull requests and held out from tuning, plus repeated runs.
+- The architecture, tools and limitations are summarised in `docs/32_Logic_Agent_Architecture.md`.
+
 ## 7. Limitations (read before citing any number)
 
 **The corpus**
