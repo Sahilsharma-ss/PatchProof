@@ -76,7 +76,8 @@ def test_aggregate_precision_recall_and_false_positives_per_clean_pr():
             score_run(clean, "logic", 1, "COMPLETED", [_f("x.py", 1)], cost_usd=0.2),
             score_run(clean, "logic", 2, "INCOMPLETE", [], cost_usd=0.1)]
     s = aggregate(runs)["systems"]["logic"]
-    assert s["pooled"]["precision"] == 0.5 and s["pooled"]["recall"] == 0.5
+    assert s["pooled"]["precision"] == 0.5 and s["pooled"]["recall"] == 0.5 and s["pooled"]["f1"] == 0.5
+    assert s["pooled"]["false_positives"] == 1
     assert s["pooled"]["fp_per_clean_pr"] == 0.5 and s["pooled"]["incomplete_rate"] == 0.25
     assert s["spread_over_repeats"]["recall"] == {"mean": 0.5, "sd": 0.5, "n": 2}
     assert s["pooled"]["cost_usd"] == 1.1

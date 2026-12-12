@@ -76,7 +76,8 @@ def _gemini_factory(case, requests):
 
 
 @pytest.mark.parametrize("system", ["logic", "baseline"])
-def test_gemini_runs_through_the_harness_with_usage_and_cost(engine, system):
+def test_gemini_runs_through_the_harness_with_usage_and_cost(engine, system, monkeypatch):
+    monkeypatch.setenv("GEMINI_BILLING", "paid")          # backend/.env may say free (load_dotenv); list prices are asserted here
     case = CASES["bug02_py_off_by_one"]
     requests = []
     (s,) = run_case(case, engine, _gemini_factory(case, requests), systems=(system,))
@@ -84,3 +85,13 @@ def test_gemini_runs_through_the_harness_with_usage_and_cost(engine, system):
     assert s.tokens == 4000 and s.cost_usd == pytest.approx(3000 * 1.5e-6 + 1000 * 7.5e-6)     # list price, thinking as output
     tools = {d["name"] for d in requests[0]["tools"][0]["functionDeclarations"]}
     assert "submit_review" in tools and (system == "baseline") == (tools == {"submit_review"})
+
+
+def test_a_quota_failure_is_marked_and_stops_the_case(engine):
+    from app.agents.llm.base import LLMRateLimited
+    from scripts.eval_logic_agent import QUOTA
+
+    case = CASES["bug02_py_off_by_one"]
+    scores = run_case(case, engine, lambda: ScriptedProvider([LLMRateLimited("RESOURCE_EXHAUSTED: per day", status=429)],
+                                                             model=MODEL, max_tokens=500))
+    assert [(s.system, s.status) for s in scores] == [("logic", QUOTA)]          # the baseline was not attempted

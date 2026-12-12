@@ -52,9 +52,14 @@ def _agent(system: str, case):
     return LogicAgent() if system == "logic" else DiffOnlyAgent(unified_diff(case), diff_blocks(case))
 
 
-def run_case(case, engine, provider_factory, *, systems=SYSTEMS, repeats=1, limits=None, budget_left=None):
+QUOTA = "QUOTA_EXHAUSTED"
+
+
+def run_case(case, engine, provider_factory, *, systems=SYSTEMS, repeats=1, limits=None, budget_left=None, traces=None):
     """Build the case once, run every system `repeats` times through the orchestrator (persisted on the test database, so
-    limits are enforced as in production), score each run. budget_left: callable -> Decimal or None; stops when <= 0."""
+    limits are enforced as in production), score each run. budget_left: callable -> Decimal or None; stops when <= 0.
+    traces: a list to append each run's full transcript to (RecordingProvider: prompts, tool calls, tool results, usage)."""
+    from app.agents.llm.recording import RecordingProvider
     from app.agents.orchestration import ReviewOrchestrator
     from app.agents.usage.store import ReviewStore
     from evals.logic.scoring import score_run
@@ -67,17 +72,31 @@ def run_case(case, engine, provider_factory, *, systems=SYSTEMS, repeats=1, limi
                 if budget_left is not None and budget_left() <= 0:
                     return scores
                 started = time.monotonic()
-                orch = ReviewOrchestrator(provider=provider_factory(), store=ReviewStore(sf), session_factory=sf,
+                provider = provider_factory()
+                if traces is not None:
+                    provider = RecordingProvider(provider)
+                orch = ReviewOrchestrator(provider=provider, store=ReviewStore(sf), session_factory=sf,
                                           **({"limits": limits} if limits else {}))
                 result = orch.run(access, pr, [_agent(system, case)], trigger="TEST")
                 out = next(iter(result.outcomes.values()), None)
                 res = (out.result or {}) if out else {}
                 u = result.usage
+                if traces is not None:
+                    traces.append({"case": case.id, "system": system, "repeat": k, "status": out.status.value if out else None,
+                                   "reason": getattr(out, "reason", None), "error": getattr(out, "error", None),
+                                   "investigation": res.get("investigation"), "validated_findings": res.get("validated_findings"),
+                                   "rejected_findings": res.get("rejected_findings"), **provider.to_json()})
+                status = out.status.value if out else result.status.value
+                if out is not None and out.reason == "LLM_RATE_LIMITED":
+                    status = QUOTA                             # the provider's quota, not the model's answer: not scored
                 scores.append(score_run(
-                    case, system, k, out.status.value if out else result.status.value, res.get("validated_findings") or [],
-                    tokens=u.input_tokens + u.output_tokens, cost_usd=None if u.cost_unknown_calls else float(u.cost_usd),
+                    case, system, k, status, res.get("validated_findings") or [],
+                    tokens=u.input_tokens + u.output_tokens, input_tokens=u.input_tokens, output_tokens=u.output_tokens,
+                    llm_calls=u.llm_calls, llm_latency_ms=u.llm_latency_ms, cost_usd=None if u.cost_unknown_calls else float(u.cost_usd),
                     wall_ms=int((time.monotonic() - started) * 1000), turns=(res.get("investigation") or {}).get("turns", 0),
                     tool_calls=u.tool_calls))
+                if status == QUOTA:
+                    return scores
     return scores
 
 
@@ -104,6 +123,7 @@ def main(argv=None) -> int:
     ap.add_argument("--repeats", type=int, default=3)
     ap.add_argument("--allow-paid", action="store_true", help="make real API calls (billed, or free-tier with GEMINI_BILLING=free)")
     ap.add_argument("--max-total-usd", type=Decimal, help="required with --allow-paid: stop once this much is spent")
+    ap.add_argument("--trace", action="store_true", help="also write every run's full transcript (owner-only file in --out)")
     ap.add_argument("--out", help="results directory, outside git (default ~/patchproof-evals)")
     args = ap.parse_args(argv)
     if args.allow_paid and not args.max_total_usd:
@@ -158,15 +178,37 @@ def main(argv=None) -> int:
     from evals.logic.scoring import aggregate
     spent = [Decimal(0)]
     scores = []
+    traces = [] if args.trace else None
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    safe_model = "".join(ch if ch.isalnum() or ch in ".-" else "_" for ch in model)
+    results_path = out_dir / f"{stamp}-{safe_model}-results.json"
+    stopped = None
     for c in cases:
         got = run_case(c, engine, create_provider, systems=args.systems, repeats=args.repeats,
-                       budget_left=lambda: args.max_total_usd - spent[0])
+                       budget_left=lambda: args.max_total_usd - spent[0], traces=traces)
         scores += got
         spent[0] += sum(Decimal(str(s.cost_usd or 0)) for s in got)
-        print(f"{c.id}: {len(got)} runs, spent so far ${spent[0]:.4f}")
-    report = {"provider": settings.provider, "model": model, "spent_usd": str(spent[0]), "runs": [asdict(s) for s in scores], "summary": aggregate(scores)}
+        for s in got:
+            print(f"{c.id:36} {s.system:8} {s.status:16} reported={s.reported} tp={s.true_positive_findings} "
+                  f"fp={s.false_positives} tokens={s.tokens} llm_calls={s.llm_calls} wall={s.wall_ms}ms", flush=True)
+        if any(s.status == QUOTA for s in got):
+            stopped = f"stopped at {c.id}: the provider's quota is exhausted (LLM_RATE_LIMITED); later cases were not run"
+        scored = [s for s in scores if s.status != QUOTA]
+        report = {"provider": settings.provider, "model": model, "spent_usd": str(spent[0]),
+                  "complete": stopped is None and c is cases[-1], "stopped": stopped,
+                  "cases_run": sorted({s.case for s in scored}), "cases_not_run": [x.id for x in cases if x.id not in {s.case for s in scored}],
+                  "excluded_runs": [asdict(s) for s in scores if s.status == QUOTA],
+                  "runs": [asdict(s) for s in scored], "summary": aggregate(scored)}
+        results_path.write_text(json.dumps(report, indent=1, default=str))      # partial results survive an interruption
+        if stopped:
+            print(stopped, flush=True)
+            break
     print(json.dumps(report["summary"]["systems"], indent=1, default=str))
-    print("written:", _write(out_dir, "results", report))
+    print("written:", results_path)
+    if traces is not None:
+        from app.agents.llm.recording import write_transcript
+        print("trace:", write_transcript(out_dir / f"{stamp}-{safe_model}-trace.json", {"runs": traces}))
+    return 0 if stopped is None else 3
     return 0
 
 

@@ -39,6 +39,10 @@ class RunScore:
     labels_found: int
     false_positives: int
     tokens: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    llm_calls: int = 0
+    llm_latency_ms: Optional[int] = None         # time spent waiting for the model (wall_ms also includes tools and setup)
     cost_usd: Optional[float] = None
     wall_ms: Optional[int] = None
     turns: int = 0
@@ -68,12 +72,22 @@ def _spread(values: list) -> dict:
     return {"mean": statistics.fmean(vals), "sd": statistics.pstdev(vals) if len(vals) > 1 else 0.0, "n": len(vals)}
 
 
+def _f1(p: Optional[float], r: Optional[float]) -> Optional[float]:
+    if p is None or r is None:
+        return None
+    return 0.0 if p + r == 0 else 2 * p * r / (p + r)
+
+
 def _metrics(runs: list[RunScore]) -> dict:
     bug = [r for r in runs if r.kind == "bug"]
     clean = [r for r in runs if r.kind != "bug"]
+    precision = _ratio(sum(r.true_positive_findings for r in runs), sum(r.reported for r in runs))
+    recall = _ratio(sum(r.labels_found for r in bug), sum(r.labels for r in bug))
     return {
-        "precision": _ratio(sum(r.true_positive_findings for r in runs), sum(r.reported for r in runs)),
-        "recall": _ratio(sum(r.labels_found for r in bug), sum(r.labels for r in bug)),
+        "precision": precision,
+        "recall": recall,
+        "f1": _f1(precision, recall),                 # precision over findings, recall over labels (see matches())
+        "false_positives": sum(r.false_positives for r in runs),
         "fp_per_clean_pr": _ratio(sum(r.reported for r in clean), len(clean)),
         "incomplete_rate": _ratio(sum(1 for r in runs if r.status != "COMPLETED"), len(runs)),
         "runs": len(runs),
@@ -92,8 +106,10 @@ def aggregate(runs: list[RunScore]) -> dict:
         out["systems"][system] = {
             "pooled": _metrics(mine),
             "spread_over_repeats": {m: _spread([p[m] for p in per_repeat])
-                                    for m in ("precision", "recall", "fp_per_clean_pr", "incomplete_rate", "cost_usd")},
-            "per_run": {m: _spread([getattr(r, m) for r in mine]) for m in ("tokens", "cost_usd", "wall_ms", "turns", "tool_calls")},
+                                    for m in ("precision", "recall", "f1", "fp_per_clean_pr", "incomplete_rate", "cost_usd")},
+            "per_run": {m: _spread([getattr(r, m) for r in mine])
+                        for m in ("tokens", "input_tokens", "output_tokens", "cost_usd", "wall_ms", "llm_latency_ms", "llm_calls",
+                                  "turns", "tool_calls")},
         }
     for cid in sorted({r.case for r in runs}):
         out["cases"][cid] = {s: _metrics([r for r in runs if r.case == cid and r.system == s])

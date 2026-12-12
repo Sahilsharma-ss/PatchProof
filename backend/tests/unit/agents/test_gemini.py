@@ -202,14 +202,17 @@ def _limits(run_cost):
     return Limits(run=LimitSet(cost_usd=run_cost), review=LimitSet(), repository=LimitSet(), user=LimitSet())
 
 
+LIST = PriceBook(load_prices({}))          # explicit: backend/.env may set GEMINI_BILLING=free in this process (load_dotenv)
+
+
 class TestPricingAndBudgets(unittest.TestCase):
     def test_list_prices_and_free_billing(self):
-        self.assertEqual(PriceBook().cost("gemini-4-hydrogen", Usage(1_000_000, 1_000_000, 1_000_000)), Decimal("9.075"))
+        self.assertEqual(LIST.cost("gemini-4-hydrogen", Usage(1_000_000, 1_000_000, 1_000_000)), Decimal("9.075"))
         free = PriceBook(load_prices({"GEMINI_BILLING": "free", "LLM_MODEL": "gemini-3.5-flash-lite"}))
         self.assertEqual(free.cost("gemini-4-hydrogen", Usage(10**6, 10**6)), Decimal(0))
         self.assertEqual(free.cost("gemini-3.5-flash-lite", Usage(10**6, 10**6)), Decimal(0))
         self.assertEqual(free.cost("claude-opus-5-5", Usage(10**6, 0)), Decimal(4))   # Claude unaffected
-        self.assertIsNone(PriceBook().price("gemini-3.5-flash-lite"))                  # unknown price is never guessed
+        self.assertIsNone(LIST.price("gemini-3.5-flash-lite"))                  # unknown price is never guessed
 
     def test_metered_provider_enforces_limits_on_gemini(self):
         class Rec:
@@ -218,7 +221,7 @@ class TestPricingAndBudgets(unittest.TestCase):
 
         guard = UsageGuard(_limits(Decimal("0.001")))
         wire = Wire((200, reply([{"text": "ok"}])))
-        metered = MeteredProvider(provider(wire, max_tokens=4000), guard, Rec())
+        metered = MeteredProvider(provider(wire, max_tokens=4000), guard, Rec(), prices=LIST)
         from app.agents.usage.guard import BudgetExhausted
         with self.assertRaises(BudgetExhausted):                       # worst case 4000 output tokens at $7.50/MTok > $0.001
             metered.start_session(system="S").send("q")
@@ -227,7 +230,7 @@ class TestPricingAndBudgets(unittest.TestCase):
     def test_unpriced_gemini_model_is_refused_under_a_cost_limit(self):
         guard = UsageGuard(_limits(Decimal("1")))
         with self.assertRaisesRegex(ConfigurationError, "No price"):
-            MeteredProvider(provider(Wire(), model="gemini-3.5-flash-lite"), guard, object())
+            MeteredProvider(provider(Wire(), model="gemini-3.5-flash-lite"), guard, object(), prices=LIST)
 
 
 if __name__ == "__main__":
