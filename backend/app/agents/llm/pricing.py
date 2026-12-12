@@ -7,6 +7,13 @@ no cache price for a model, the cache columns use Anthropic's standard multiplie
 invoice. A model missing from the table has an unknown cost (None), never a guessed one; the usage guard refuses to run a
 model with an unknown price when a cost limit is configured.
 
+Gemini: Google's published Standard-tier list prices (Gemini API pricing page, read 2026-12-12). Only models whose prices were
+read verbatim are listed; others have an unknown cost until added with PATCHPROOF_LLM_PRICING_JSON. gemini-3.8-flash and
+gemini-3.6-flash use the price announced from 2027-01-01 (twice the 2026 price), an upper bound across that change. Gemini caching
+is implicit; cache writes are not billed separately today, so cache_write keeps the derived 1.25 x input as a safe bound (it only
+affects worst-case reservations: Gemini reports no cache writes). With GEMINI_BILLING=free every Gemini model costs $0: the free
+tier is not billed, so cost limits stop constraining Gemini calls while token and call limits still do.
+
 Override or extend with PATCHPROOF_LLM_PRICING_JSON, e.g.
     {"claude-opus-5-5": {"input": 4, "output": 20, "cache_read": 0.2, "cache_write": 5}}
 """
@@ -53,7 +60,13 @@ DEFAULT_PRICES: dict[str, Price] = {
     "claude-opus-4-6": _p(5, 25),
     "claude-sonnet-4-6": _p(3, 15),
     "claude-haiku-4-5": _p(1, 5),
+    "gemini-4-carbon": _p(4, 20, 0.20),
+    "gemini-4-neon": _p(3, 15, 0.15),
+    "gemini-4-hydrogen": _p(1.50, 7.50, 0.075),
+    "gemini-3.8-flash": _p(1.50, 7.50, 0.15),
+    "gemini-3.6-flash": _p(1.50, 7.50, 0.15),
 }
+FREE = Price(Decimal(0), Decimal(0), Decimal(0), Decimal(0))
 
 
 def load_prices(env: Mapping[str, str] | None = None) -> dict[str, Price]:
@@ -67,6 +80,12 @@ def load_prices(env: Mapping[str, str] | None = None) -> dict[str, Price]:
                 prices[model] = _p(p["input"], p["output"], p.get("cache_read"), p.get("cache_write"))
         except (ValueError, KeyError, TypeError, AttributeError):
             raise ConfigurationError("PATCHPROOF_LLM_PRICING_JSON must map model -> {input, output[, cache_read, cache_write]}.")
+    if (env.get("GEMINI_BILLING") or "").strip().lower() == "free":
+        gemini = {m for m in prices if m.startswith("gemini-")}
+        model = (env.get("LLM_MODEL") or "").strip()
+        if model.startswith("gemini-"):
+            gemini.add(model)
+        prices.update({m: FREE for m in gemini})
     return prices
 
 

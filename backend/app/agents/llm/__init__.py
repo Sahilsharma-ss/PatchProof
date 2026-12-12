@@ -1,4 +1,4 @@
-"""LLM providers behind one session-based interface (see base.py). Claude is the first implementation."""
+"""LLM providers behind one session-based interface (see base.py). Claude (claude.py) and Gemini (gemini.py)."""
 from .base import (LLMAuthError, LLMBadRequest, LLMError, LLMProvider, LLMRateLimited, LLMSession, LLMTimeout, LLMTurn,
                    LLMUnavailable, StopReason, ToolCall, ToolResult, ToolSpec, Usage)
 from .config import LLMSettings

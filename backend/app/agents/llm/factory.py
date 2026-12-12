@@ -14,7 +14,12 @@ def _claude(settings: LLMSettings) -> LLMProvider:
     return ClaudeProvider(settings)
 
 
-PROVIDERS: dict[str, Callable[[LLMSettings], LLMProvider]] = {"claude": _claude}
+def _gemini(settings: LLMSettings) -> LLMProvider:
+    from .gemini import GeminiProvider
+    return GeminiProvider(settings)
+
+
+PROVIDERS: dict[str, Callable[[LLMSettings], LLMProvider]] = {"claude": _claude, "gemini": _gemini}
 
 
 def create_provider(settings: LLMSettings | None = None) -> LLMProvider:
