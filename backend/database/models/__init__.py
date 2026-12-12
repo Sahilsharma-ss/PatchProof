@@ -18,7 +18,7 @@ from database.models.index_job import IndexJob, WebhookDelivery
 from database.models.impact import ImpactNode, ImpactRun
 from database.models.access import AccessEvent, GithubInstallation
 from database.models.pr_overlay import PrEdgeOverride, PrResolutionOverride
-from database.models.agent_usage import AgentLlmCall, AgentReview, AgentRun
+from database.models.agent_usage import AgentBudgetReservation, AgentLlmCall, AgentReview, AgentRun, AgentToolCall
 
 __all__ = [
     "User", "UserSession", "Repository", "UserRepository",
@@ -27,5 +27,5 @@ __all__ = [
     "FunctionCall", "Relationship", "UnresolvedReference", "ReferenceCandidate", "EntityReference",
     "IndexJob", "WebhookDelivery", "ImpactRun", "ImpactNode", "PrResolutionOverride", "PrEdgeOverride",
     "GithubInstallation", "AccessEvent",
-    "AgentReview", "AgentRun", "AgentLlmCall",
+    "AgentReview", "AgentRun", "AgentLlmCall", "AgentBudgetReservation", "AgentToolCall",
 ]

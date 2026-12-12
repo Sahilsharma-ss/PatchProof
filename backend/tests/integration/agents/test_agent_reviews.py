@@ -81,7 +81,8 @@ def test_tables_exist_on_the_test_database(prw):
     with prw.sf() as s:
         assert tables_available(s)
         rls = dict(s.execute(text("SELECT relname, relrowsecurity FROM pg_class WHERE relname LIKE 'agent_%' AND relkind='r'")).all())
-    assert rls == {"agent_reviews": True, "agent_runs": True, "agent_llm_calls": True}
+    assert rls == {"agent_reviews": True, "agent_runs": True, "agent_llm_calls": True, "agent_budget_reservations": True,
+                   "agent_tool_calls": True}
 
 
 def test_store_round_trip_counters_and_window_consumption(prw):
@@ -265,3 +266,79 @@ def test_usage_api_authorization_and_data(prw):
         assert denied.status_code == 404 and denied.json() == missing.json(), tail       # not revealed to non-members
         assert prw.c_anon.get(base + tail).status_code == 401, tail
     assert prw.c_anon.get("/api/usage/me").status_code == 401
+
+
+# ---------------------------------------------------------------------------------------------------- atomic reservations
+
+def _review_and_run(store, w, user_id=None):
+    rid = store.create_review(repo_id=w.repo_id, pr_number=1, trigger="TEST", user_id=user_id, agents=["LOGIC"], limits={})
+    run = store.create_run(review_id=rid, repo_id=w.repo_id, agent="LOGIC", seq=1, provider="scripted", model="m",
+                           prompt_version="v1", limits={})
+    return rid, run
+
+
+def test_concurrent_reservations_never_pass_a_shared_limit(prw):
+    """12 workers race to reserve 100 tokens each against a 500-token repository limit: exactly 5 win, in any interleaving."""
+    import threading
+
+    from app.agents.usage.ledger import DbBudget
+    store = ReviewStore(prw.sf)
+    lim = limits(repository=LimitSet(tokens=500))
+    runs = [_review_and_run(store, prw) for _ in range(12)]
+    barrier, won, lost = threading.Barrier(12), [], []
+
+    def worker(rid, run):
+        budget = DbBudget(store, lim, repo_id=prw.repo_id, review_id=rid, run_id=run)
+        barrier.wait()
+        try:
+            won.append(budget.reserve_llm(tokens=100, cost=Decimal("0")))
+        except BudgetExhausted:
+            lost.append(run)
+
+    threads = [threading.Thread(target=worker, args=r) for r in runs]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert (len(won), len(lost)) == (5, 7)
+    with prw.sf() as s:
+        assert s.execute(text("SELECT sum(tokens) FROM agent_budget_reservations WHERE repo_id = :r"), {"r": prw.repo_id}).scalar() == 500
+
+
+def test_settling_replaces_the_reservation_with_actual_usage(prw):
+    from app.agents.usage.ledger import DbBudget, scope_consumption
+    from app.agents.usage.limits import window_start
+    store = ReviewStore(prw.sf)
+    rid, run = _review_and_run(store, prw, prw.alice)
+    budget = DbBudget(store, limits(), repo_id=prw.repo_id, user_id=prw.alice, review_id=rid, run_id=run)
+    res = budget.reserve_llm(tokens=5000, cost=Decimal("0.5"))
+    since = window_start("day")
+
+    def now():
+        with prw.sf() as s:
+            return scope_consumption(s, since=since, repo_id=prw.repo_id), scope_consumption(s, since=since, user_id=prw.alice)
+    for c in now():
+        assert (c.tokens, c.cost_usd, c.llm_calls) == (5000, Decimal("0.5"), 1)          # held at the worst case
+    store.record_llm_call(run_id=run, review_id=rid, repo_id=prw.repo_id, user_id=prw.alice, agent="LOGIC", pr_number=1,
+                          rec=LLMCallRecord(1, "scripted", "m", turn(300, 50), Decimal("0.0004"), 280), reservation=res)
+    for c in now():
+        assert (c.tokens, c.cost_usd, c.llm_calls) == (350, Decimal("0.0004"), 1)        # reconciled to the actual usage
+    res2 = budget.reserve_llm(tokens=10, cost=Decimal("0"))
+    store.record_llm_call(run_id=run, review_id=rid, repo_id=prw.repo_id, user_id=prw.alice, agent="LOGIC", pr_number=1,
+                          rec=LLMCallRecord(2, "scripted", "m", None, None, 5, "LLM_TIMEOUT"), reservation=res2)
+    assert now()[0].llm_calls == 1                                                      # a failed call is released, not counted
+    with prw.sf() as s:
+        assert s.execute(text("SELECT count(*) FROM agent_budget_reservations WHERE run_id = :r"), {"r": run}).scalar() == 0
+
+
+def test_tool_calls_are_checked_and_counted_atomically(prw):
+    from app.agents.usage.ledger import DbBudget
+    store = ReviewStore(prw.sf)
+    rid, run = _review_and_run(store, prw)
+    budget = DbBudget(store, limits(repository=LimitSet(tool_calls=5)), repo_id=prw.repo_id, review_id=rid, run_id=run)
+    budget.reserve_tool_calls(3)
+    with pytest.raises(BudgetExhausted):
+        budget.reserve_tool_calls(3)
+    budget.reserve_tool_calls(2)
+    with prw.sf() as s:
+        assert (s.get(AgentRun, run).tool_calls, s.get(AgentReview, rid).tool_calls) == (5, 5)

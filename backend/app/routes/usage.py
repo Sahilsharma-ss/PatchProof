@@ -6,10 +6,12 @@ LLM and tool call (app.agents.usage.guard), so these endpoints only report.
     /api/usage/me                                        the current user's triggered reviews, current window
     /api/repositories/{repository_id}/usage              one repository: consumed / limit / remaining, by agent, by PR, statuses
     /api/repositories/{repository_id}/reviews            reviews of one repository with their agent runs
+    /api/repositories/{repository_id}/reviews/{id}       one review: each run's result (findings, termination) and tool trace
 
 Repository endpoints use the same authorization as retrieval: a repository the user may not read is a 404, like an unknown one.
 On a database without migration 0015 every endpoint answers 200 with `available: false`.
 """
+import uuid
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -59,3 +61,11 @@ def repository_reviews(pr_number: Optional[int] = Query(None, ge=1), status: Opt
         return reports.list_reviews(db, access.repo_id, pr_number=pr_number, status=status, limit=limit, offset=offset)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
+
+
+@router.get("/api/repositories/{repository_id}/reviews/{review_id}", response_model=dict)
+def repository_review(review_id: uuid.UUID, access: RepoAccess = Depends(get_access), db: Session = Depends(get_db)):
+    detail = reports.review_detail(db, access.repo_id, review_id)
+    if detail is None:
+        raise HTTPException(status_code=404, detail="Review not found.")
+    return detail

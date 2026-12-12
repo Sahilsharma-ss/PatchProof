@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Callable, Optional
 
-from sqlalchemy import func, select, text, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.orm import Session
 
 from app.agents.core.contracts import RunStatus
@@ -34,6 +34,11 @@ def tables_available(db: Session) -> bool:
     return bool(db.execute(text("SELECT to_regclass('public.agent_llm_calls') IS NOT NULL")).scalar())
 
 
+def tool_trace_available(db: Session) -> bool:
+    """Migration 0016 (agent_tool_calls, agent_budget_reservations)."""
+    return bool(db.execute(text("SELECT to_regclass('public.agent_tool_calls') IS NOT NULL")).scalar())
+
+
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -46,7 +51,11 @@ class ReviewStore:
     def __init__(self, session_factory: SessionFactory | None = None):
         self._sf = session_factory or default_session_factory()
 
-    def _write(self, fn):
+    def session(self) -> Session:
+        return self._sf()
+
+    def write(self, fn):
+        """Run fn(db) in its own transaction and commit."""
         with self._sf() as db:
             try:
                 out = fn(db)
@@ -67,21 +76,21 @@ class ReviewStore:
             db.add(r)
             db.flush()
             return r.review_id
-        return self._write(go)
+        return self.write(go)
 
     def start_review(self, review_id, *, head_sha: str, base_commit_sha: Optional[str], base_generation: Optional[int]) -> None:
         from database.models import AgentReview
-        self._write(lambda db: db.execute(update(AgentReview).where(AgentReview.review_id == review_id).values(
+        self.write(lambda db: db.execute(update(AgentReview).where(AgentReview.review_id == review_id).values(
             status=RunStatus.RUNNING.value, head_sha=head_sha, base_commit_sha=base_commit_sha, base_generation=base_generation,
             started_at=_now())))
 
     def set_context_stats(self, review_id, stats: dict) -> None:
         from database.models import AgentReview
-        self._write(lambda db: db.execute(update(AgentReview).where(AgentReview.review_id == review_id).values(context_stats=stats)))
+        self.write(lambda db: db.execute(update(AgentReview).where(AgentReview.review_id == review_id).values(context_stats=stats)))
 
     def finish_review(self, review_id, status: RunStatus, *, reason: Optional[str] = None, error: Optional[str] = None) -> None:
         from database.models import AgentReview
-        self._write(lambda db: db.execute(update(AgentReview).where(AgentReview.review_id == review_id).values(
+        self.write(lambda db: db.execute(update(AgentReview).where(AgentReview.review_id == review_id).values(
             status=status.value, status_reason=_clip(reason, 40), error=error, finished_at=_now())))
 
     # ------------------------------------------------------------------ runs
@@ -96,22 +105,26 @@ class ReviewStore:
             db.add(r)
             db.flush()
             return r.run_id
-        return self._write(go)
+        return self.write(go)
 
     def finish_run(self, run_id, status: RunStatus, *, reason=None, summary=None, result=None, error=None, wall_ms=None) -> None:
         from database.models import AgentRun
-        self._write(lambda db: db.execute(update(AgentRun).where(AgentRun.run_id == run_id).values(
+        self.write(lambda db: db.execute(update(AgentRun).where(AgentRun.run_id == run_id).values(
             status=status.value, status_reason=_clip(reason, 40), summary=summary, result=result, error=error, wall_ms=wall_ms,
             finished_at=_now())))
 
     # ------------------------------------------------------------------ usage
 
-    def record_llm_call(self, *, run_id, review_id, repo_id, user_id, agent: str, pr_number: int, rec: LLMCallRecord) -> None:
-        from database.models import AgentLlmCall, AgentReview, AgentRun
+    def record_llm_call(self, *, run_id, review_id, repo_id, user_id, agent: str, pr_number: int, rec: LLMCallRecord,
+                        reservation=None) -> None:
+        """Record one call and, in the SAME transaction, delete its budget reservation (reconciliation, usage.ledger)."""
+        from database.models import AgentBudgetReservation, AgentLlmCall, AgentReview, AgentRun
         t = rec.turn
         u = t.usage if t else None
 
         def go(db):
+            if reservation is not None:
+                db.execute(delete(AgentBudgetReservation).where(AgentBudgetReservation.reservation_id == reservation))
             db.add(AgentLlmCall(
                 run_id=run_id, review_id=review_id, repo_id=repo_id, triggered_by_user_id=user_id, agent=agent, pr_number=pr_number,
                 seq=rec.seq, provider=rec.provider, requested_model=rec.requested_model, served_model=t.model if t else None,
@@ -131,7 +144,7 @@ class ReviewStore:
                     cost_usd=model.cost_usd + (rec.cost_usd or Decimal(0)),
                     cost_unknown_calls=model.cost_unknown_calls + (0 if rec.cost_usd is not None else 1),
                     llm_latency_ms=model.llm_latency_ms + t.latency_ms))
-        self._write(go)
+        self.write(go)
 
     def record_tool_calls(self, *, run_id, review_id, n: int) -> None:
         from database.models import AgentReview, AgentRun
@@ -139,7 +152,14 @@ class ReviewStore:
         def go(db):
             db.execute(update(AgentRun).where(AgentRun.run_id == run_id).values(tool_calls=AgentRun.tool_calls + n))
             db.execute(update(AgentReview).where(AgentReview.review_id == review_id).values(tool_calls=AgentReview.tool_calls + n))
-        self._write(go)
+        self.write(go)
+
+    def record_tool_trace(self, *, run_id, review_id, repo_id, rows: list[dict]) -> None:
+        """Tool calls of one turn (agent_tool_calls, migration 0016)."""
+        from database.models import AgentToolCall
+        if not rows:
+            return
+        self.write(lambda db: db.add_all([AgentToolCall(run_id=run_id, review_id=review_id, repo_id=repo_id, **r) for r in rows]))
 
     def window_consumption(self, *, since: datetime, repo_id=None, user_id=None) -> Consumption:
         """What a repository (or a user's triggered reviews) consumed since `since`, from the recorded calls and runs."""
@@ -177,8 +197,11 @@ class DbRecorder:
         self._s = store
         self._k = dict(run_id=run_id, review_id=review_id, repo_id=repo_id, user_id=user_id, agent=agent, pr_number=pr_number)
 
-    def on_llm_call(self, record: LLMCallRecord) -> None:
-        self._s.record_llm_call(rec=record, **self._k)
+    def on_llm_call(self, record: LLMCallRecord, reservation=None) -> None:
+        self._s.record_llm_call(rec=record, reservation=reservation, **self._k)
+
+    def on_tool_trace(self, rows: list[dict]) -> None:
+        self._s.record_tool_trace(run_id=self._k["run_id"], review_id=self._k["review_id"], repo_id=self._k["repo_id"], rows=rows)
 
     def on_tool_calls(self, n: int) -> None:
         self._s.record_tool_calls(run_id=self._k["run_id"], review_id=self._k["review_id"], n=n)

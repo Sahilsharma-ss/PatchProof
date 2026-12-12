@@ -1,18 +1,16 @@
 """
-UsageGuard: the single place that decides whether the next LLM call or tool call may happen.
+UsageGuard: the in-memory limits of one review: its run and review scopes and their time limits.
 
 Checks happen BEFORE the call, against a worst case:
   * tokens:   consumed + estimated input of the next call + its max_tokens;
-  * cost:     consumed + worst-case cost of the next call (all input at the dearest input price, full max_tokens output);
+  * cost:     consumed + worst-case cost of the next call (all input at the dearest input price, full max_tokens output, at the
+              ceiling price of every model a refusal fallback may route it to: llm.pricing.PriceBook.ceiling);
   * calls:    consumed + 1 (LLM) or + n (tools);
   * seconds:  elapsed wall-clock time of the run / review.
-So a limit is not exceeded by a call that was allowed, except by the error of the input estimate. One known exception: when a
-refusal fallback routes a call to a dearer model, that one call is priced at the model that answered (recorded exactly) but
-was checked at the configured model's price.
+One review runs its agents one after the other in one process, so check-then-record is exact for these scopes.
 
-The repository and user scopes include what OTHER reviews spent in the current window: `baseline` callbacks read it from the
-database before every LLM call, so two reviews running at the same time see each other (up to the check-then-call race, which
-can let both make one more call).
+The repository and user scopes are shared by concurrent reviews and are NOT here: usage.ledger.DbBudget enforces them with
+atomic reservations in the database.
 """
 from __future__ import annotations
 
@@ -57,12 +55,8 @@ class Consumption:
                 "tool_calls": self.tool_calls, "llm_latency_ms": self.llm_latency_ms}
 
 
-Baseline = Callable[[], Consumption]          # what the scope consumed in the window outside this guard (read from the DB)
-
-
 class UsageGuard:
     def __init__(self, limits: Limits, *, review: Optional[Consumption] = None, review_started: Optional[float] = None,
-                 repository_baseline: Optional[Baseline] = None, user_baseline: Optional[Baseline] = None,
                  clock: Callable[[], float] = time.monotonic):
         self.limits = limits
         self._clock = clock
@@ -71,13 +65,10 @@ class UsageGuard:
         now = clock()
         self._run_started = now
         self._review_started = review_started if review_started is not None else now
-        self._repo_baseline = repository_baseline
-        self._user_baseline = user_baseline
 
     def for_run(self) -> "UsageGuard":
         """A guard for the next agent of the same review: fresh run counters, shared review counters and clocks."""
-        return UsageGuard(self.limits, review=self.review, review_started=self._review_started,
-                          repository_baseline=self._repo_baseline, user_baseline=self._user_baseline, clock=self._clock)
+        return UsageGuard(self.limits, review=self.review, review_started=self._review_started, clock=self._clock)
 
     # ------------------------------------------------------------------ state
 
@@ -90,8 +81,7 @@ class UsageGuard:
             return self.run
         if scope == Scope.REVIEW:
             return self.review
-        baseline = self._repo_baseline if scope == Scope.REPOSITORY else self._user_baseline
-        return baseline() if baseline else None     # the baseline already includes this review's recorded calls
+        return None                                   # shared scopes: usage.ledger
 
     # ------------------------------------------------------------------ checks
 
@@ -114,17 +104,13 @@ class UsageGuard:
     def check_llm_call(self, *, input_tokens: int, max_output_tokens: int, worst_cost: Optional[Decimal]) -> None:
         self.check_time()
         tokens = input_tokens + max_output_tokens
-        for scope in Scope:
-            c = self.consumed(scope)
-            if c is not None:
-                self._check(scope, self.limits.for_scope(scope), c, tokens=tokens, cost=worst_cost, llm_calls=1)
+        for scope in (Scope.RUN, Scope.REVIEW):
+            self._check(scope, self.limits.for_scope(scope), self.consumed(scope), tokens=tokens, cost=worst_cost, llm_calls=1)
 
     def check_tool_calls(self, n: int) -> None:
         self.check_time()
-        for scope in Scope:
-            c = self.consumed(scope)
-            if c is not None:
-                self._check(scope, self.limits.for_scope(scope), c, tool_calls=n)
+        for scope in (Scope.RUN, Scope.REVIEW):
+            self._check(scope, self.limits.for_scope(scope), self.consumed(scope), tool_calls=n)
 
     # ------------------------------------------------------------------ recording (in memory; persistence is the recorder's)
 
@@ -138,18 +124,6 @@ class UsageGuard:
         delta = Consumption(tool_calls=n)
         self.run.add(delta)
         self.review.add(delta)
-
-    def check_available(self) -> None:
-        """Before a review starts: refuse at once if the repository or user window is already used up (no work is wasted)."""
-        for scope in (Scope.REPOSITORY, Scope.USER):
-            c = self.consumed(scope)
-            if c is None:
-                continue
-            ls = self.limits.for_scope(scope)
-            for dim, used, limit in (("tokens", c.tokens, ls.tokens), ("cost_usd", c.cost_usd, ls.cost_usd),
-                                     ("llm_calls", c.llm_calls, ls.llm_calls), ("tool_calls", c.tool_calls, ls.tool_calls)):
-                if limit is not None and used >= limit:
-                    raise BudgetExhausted(scope.value, dim, limit=limit, consumed=used, requested=0)
 
     def remaining(self, scope: Scope) -> Optional[dict]:
         c = self.consumed(scope)

@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Bot, Bug, FlaskConical, FolderGit2, Gauge, GitPullRequest, Plus, ShieldAlert } from "lucide-react";
+import { Bot, Bug, FlaskConical, FolderGit2, Gauge, GitPullRequest, Plus, ShieldAlert, TriangleAlert } from "lucide-react";
 
 import { ActivityTimeline } from "../../components/common/ActivityTimeline";
 import { eventsFromProject } from "../../utils/activity";
@@ -7,7 +7,7 @@ import { LinkButton } from "../../components/common/Button";
 import { EmptyState, ErrorState, Notice, Skeleton } from "../../components/common/feedback";
 import { MetricCard } from "../../components/common/MetricCard";
 import { Card } from "../../components/common/Card";
-import { AgentUsageTable, StatusCounts, UsageMeters } from "../../components/usage/Usage";
+import { AgentUsageTable, AttentionList, StatusCounts, UsageMeters } from "../../components/usage/Usage";
 import { windowLabel } from "../../utils/usage";
 import { useMyUsage } from "../../hooks/usage";
 import { ProjectCard } from "../../components/projects/ProjectCard";
@@ -93,6 +93,11 @@ export default function Dashboard() {
               Reviews you started, across all repositories. Limits are enforced by the backend before each model call.
             </p>
             <Card id="usage-by-agent" title="By agent" icon={Bot}><AgentUsageTable rows={u.by_agent} /></Card>
+            {u.needs_attention && (
+              <Card id="usage-attention" title="Reviews that did not complete" icon={TriangleAlert}>
+                <AttentionList items={u.needs_attention} />
+              </Card>
+            )}
           </>
         )}
       </section>

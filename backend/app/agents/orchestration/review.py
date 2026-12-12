@@ -34,7 +34,8 @@ from app.agents.core.errors import AgentError, BudgetExhausted, ConfigurationErr
 from app.agents.llm.base import LLMError, LLMProvider
 from app.agents.llm.pricing import PriceBook
 from app.agents.usage.guard import Consumption, UsageGuard
-from app.agents.usage.limits import Limits, Scope, load_limits, window_start
+from app.agents.usage.ledger import DbBudget
+from app.agents.usage.limits import Limits, Scope, load_limits
 from app.agents.usage.metered import MemoryRecorder, MeteredProvider
 from app.agents.usage.store import DbRecorder, ReviewStore
 from app.retrieval import RetrievalError
@@ -101,14 +102,11 @@ class ReviewOrchestrator:
 
     # ------------------------------------------------------------------ helpers
 
-    def _guard(self, access: RepoAccess, user_id) -> UsageGuard:
-        since = window_start(self.limits.window)
-        repo_base = user_base = None
-        if self.store is not None:                          # window baselines come from the database
-            repo_base = lambda: self.store.window_consumption(since=since, repo_id=access.repo_id)  # noqa: E731
-            if user_id is not None:
-                user_base = lambda: self.store.window_consumption(since=since, user_id=user_id)    # noqa: E731
-        return UsageGuard(self.limits, repository_baseline=repo_base, user_baseline=user_base, clock=self._clock)
+    def _budget(self, access: RepoAccess, user_id, review_id) -> Optional[DbBudget]:
+        """Repository / user limits: atomic reservations in the database. Without a store they are not enforced."""
+        if self.store is None:
+            return None
+        return DbBudget(self.store, self.limits, repo_id=access.repo_id, user_id=user_id, review_id=review_id)
 
     def _safe(self, what: str, fn, *args, **kwargs):
         """A failed bookkeeping write is logged, never allowed to replace the review's real outcome."""
@@ -139,7 +137,8 @@ class ReviewOrchestrator:
                                                  agents=names, limits=self.limits.as_dict())     # must succeed: it is the record
             persisted = True
         result = ReviewResult(review_id=review_id, status=RunStatus.PENDING, persisted=persisted)
-        guard = self._guard(access, user_id)
+        guard = UsageGuard(self.limits, clock=self._clock)
+        budget = self._budget(access, user_id, review_id)
         result.usage = guard.review
 
         def finish(status: RunStatus, reason=None, error=None) -> ReviewResult:
@@ -149,7 +148,8 @@ class ReviewOrchestrator:
             return result
 
         try:
-            guard.check_available()
+            if budget is not None:
+                budget.check_available()
             pinned = PinnedPr.pin(access, pr_number, session_factory=self._sf,
                                   statement_timeout_ms=self.budget.statement_timeout_ms)
         except BudgetExhausted as e:
@@ -182,7 +182,7 @@ class ReviewOrchestrator:
                 result.skipped_agents.append(agent.name)
                 continue
             outcome, stops_review = self._run_agent(agent, seq, review_id, access, pr_number, user_id, pinned, context,
-                                                    guard, result)
+                                                    guard, budget, result)
             outcomes.append(outcome)
             result.outcomes[agent.name] = outcome
             if stops_review:
@@ -193,12 +193,13 @@ class ReviewOrchestrator:
         return finish(status, reason, error)
 
     def _run_agent(self, agent: Agent, seq: int, review_id, access: RepoAccess, pr_number: int, user_id,
-                   pinned: PinnedPr, context: InitialContext, guard: UsageGuard,
+                   pinned: PinnedPr, context: InitialContext, guard: UsageGuard, budget: Optional[DbBudget],
                    result: ReviewResult) -> tuple[AgentOutcome, bool]:
         run_guard = guard.for_run()
         started = self._clock()
         run_id = uuid.uuid4()
         recorder = MemoryRecorder()
+        run_budget = None
         if self.store is not None:
             created = self._safe("create_run", self.store.create_run, review_id=review_id, repo_id=access.repo_id,
                                  agent=agent.name, seq=seq, provider=self.provider.name, model=self.provider.model,
@@ -207,10 +208,13 @@ class ReviewOrchestrator:
                 run_id = created
                 recorder = DbRecorder(self.store, run_id=run_id, review_id=review_id, repo_id=access.repo_id, user_id=user_id,
                                       agent=agent.name, pr_number=pr_number)
+                run_budget = budget.for_run(run_id)
 
         stops_review = False
         try:
-            llm = MeteredProvider(self.provider, run_guard, recorder, self.prices)
+            if self.store is not None and run_budget is None:
+                raise AgentError("The run could not be recorded, so its usage could not be enforced; not started.")
+            llm = MeteredProvider(self.provider, run_guard, recorder, self.prices, budget=run_budget)
             ctx = AgentRunContext(review_id=review_id, run_id=run_id, pinned=pinned, initial_context=context, llm=llm,
                                   usage=run_guard, prior=dict(result.outcomes))
             outcome = agent.run(ctx)

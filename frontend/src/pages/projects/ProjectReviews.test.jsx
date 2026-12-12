@@ -65,6 +65,8 @@ describe("review runs page", () => {
     await userEvent.click(row);
     expect(await within(runs).findByText("claude-opus-5-5")).toBeInTheDocument();
     expect(within(runs).getByText(/about 993 tokens of 12,000/)).toBeInTheDocument();
+    expect(within(runs).getAllByText(/cost limit for this agent run was reached; partial results were kept/).length).toBe(2);
+    expect(within(runs).getByRole("link", { name: /Open review/ })).toHaveAttribute("href", "/projects/1/reviews/r-1");
 
     await userEvent.selectOptions(within(runs).getByLabelText("Status"), "FAILED");
     await waitFor(() => expect(backend.calls.some((c) => c.path === `${base}/reviews` && c.search.get("status") === "FAILED")).toBe(true));

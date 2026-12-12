@@ -15,6 +15,7 @@ import Projects from "./pages/dashboard/Projects";
 import NewProject from "./pages/projects/NewProject";
 import ProjectOverview from "./pages/projects/ProjectOverview";
 import ProjectScans from "./pages/projects/ProjectScans";
+import ReviewDetail from "./pages/projects/ReviewDetail";
 import ProjectReviews from "./pages/projects/ProjectReviews";
 import ProjectSettings from "./pages/projects/ProjectSettings";
 import ProjectVersions from "./pages/projects/ProjectVersions";
@@ -67,7 +68,7 @@ export default function App() {
             <Route path="scans" element={<ProjectScans />} />
             <Route path="scans/:scanId" element={<ProjectScanDetail />} />
             <Route path="reviews" element={<ProjectReviews />} />
-            <Route path="reviews/:reviewId" element={planned("review")} />
+            <Route path="reviews/:reviewId" element={<ReviewDetail />} />
             <Route path="findings" element={planned("findings")} />
             <Route path="knowledge-base" element={lazyPage(<KnowledgeBase />)} />
             <Route path="symbols" element={lazyPage(<Symbols />)} />

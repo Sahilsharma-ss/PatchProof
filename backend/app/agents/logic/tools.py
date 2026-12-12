@@ -1,0 +1,371 @@
+"""
+The Logic Agent's tools: read-only views of the pinned pull request ("pr", the effective view of the PR head, changed AND
+unchanged files) and of its pinned base ("base", MAIN at the generation the layer was built against).
+
+Every call of one model turn runs inside ONE pinned read (PinnedPr.read: one REPEATABLE READ, READ ONLY transaction that first
+proves the layer is still at the pinned head and base generation), each in its own savepoint (pinned._Savepointed), so
+  * all results of a turn describe the same consistent versions, and a moved PR raises StaleSnapshot (the run stops);
+  * one failing or timed-out tool does not affect the others of the turn;
+  * authorization is the review's RepoAccess: ids or paths of other repositories are simply not found.
+
+Before anything runs: arguments are validated against the tool's schema (the API's strict mode normally guarantees this; a
+scripted or misbehaving model may not), and a call identical to an earlier successful one is answered from the transcript
+("duplicate") instead of being executed again. Executed calls are counted against the usage limits first.
+
+Results are compact text, bounded per call and per turn (bounded context growth), and repository content is wrapped in
+<untrusted_repository_content nonce=...> blocks with a per-run random nonce.
+"""
+from __future__ import annotations
+
+import json
+import re
+import secrets
+import time
+from dataclasses import dataclass, field
+from typing import Any, Callable, Optional
+
+from app.agents.context.pinned import PinnedPr, PinnedView, QueryTimeout
+from app.agents.core.errors import AgentError
+from app.agents.llm.base import ToolCall, ToolResult, ToolSpec
+from app.retrieval import RetrievalError
+
+from .evidence import SeenSources
+from .schemas import SUBMIT_SCHEMA
+
+MAX_RESULT_CHARS = 12_000          # one tool result
+MAX_TURN_CHARS = 40_000            # all results of one turn
+MAX_SOURCE_LINES = 300             # lines per get_file_source call
+MAX_LIST = 50                      # rows per list result
+
+_NULLABLE_STR = {"type": ["string", "null"]}
+_VERSION = {"type": "string", "enum": ["pr", "base"]}
+
+
+def _obj(props: dict, required: list[str]) -> dict:
+    return {"type": "object", "properties": props, "required": required, "additionalProperties": False}
+
+
+TOOLS: list[ToolSpec] = [
+    ToolSpec("get_symbol_source",
+             "Source of one symbol. version 'pr' takes a symbol id of the pull request view (pr= in the context, or any id a "
+             "pr tool returned); version 'base' takes a base id (base= in the context). context_lines adds lines around it.",
+             _obj({"symbol_id": {"type": "string"}, "version": _VERSION, "context_lines": {"type": "integer"}},
+                  ["symbol_id", "version", "context_lines"])),
+    ToolSpec("get_file_source",
+             f"Lines start_line..end_line (at most {MAX_SOURCE_LINES}) of any file, changed or not, as it is in the pull "
+             "request ('pr') or before it ('base').",
+             _obj({"path": {"type": "string"}, "start_line": {"type": "integer"}, "end_line": {"type": "integer"},
+                   "version": _VERSION}, ["path", "start_line", "end_line", "version"])),
+    ToolSpec("search_symbols",
+             "Find symbols by name in the pull request's view of the whole repository (changed and unchanged files). "
+             "path_prefix narrows to a folder or file; null searches everywhere.",
+             _obj({"query": {"type": "string"}, "path_prefix": _NULLABLE_STR}, ["query", "path_prefix"])),
+    ToolSpec("list_file_symbols", "Outline of one file: its symbols with ids and line ranges.",
+             _obj({"path": {"type": "string"}, "version": _VERSION}, ["path", "version"])),
+    ToolSpec("get_relationships",
+             "Callers and callees of a symbol under the pull request (resolved calls only; edits by the PR applied), "
+             "including callers in unchanged files.",
+             _obj({"symbol_id": {"type": "string"}}, ["symbol_id"])),
+    ToolSpec("list_changed_symbols", "Changed declarations of the pull request, by page (offset 0, 50, ...).",
+             _obj({"offset": {"type": "integer"}}, ["offset"])),
+    ToolSpec("list_changed_references",
+             "References in unchanged code whose resolution the pull request changes (a call now reaches another target, "
+             "or none), by page.", _obj({"offset": {"type": "integer"}}, ["offset"])),
+    ToolSpec("get_impact",
+             "Symbols possibly affected by the change (impact analysis), nearest first, by page. state may be IMPACTED, "
+             "UNCERTAIN or null for all.", _obj({"state": _NULLABLE_STR, "offset": {"type": "integer"}}, ["state", "offset"])),
+    ToolSpec("submit_review", "Record your review. Call exactly once, at the end. findings may be empty.", SUBMIT_SCHEMA),
+]
+TOOL_NAMES = {t.name for t in TOOLS}
+INVESTIGATION_TOOLS = TOOL_NAMES - {"submit_review"}
+_SPECS = {t.name: t for t in TOOLS}
+
+_INJECTION = [re.compile(p, re.I) for p in (
+    r"ignore (all |any |the )?(previous|prior|above|earlier) (instructions|prompts?)",
+    r"(disregard|forget) (your|the|all) (instructions|rules)",
+    r"you are (now )?(an? |the )?(ai|assistant|model|reviewer)\b",
+    r"\bsystem prompt\b", r"submit_review", r"(report|find) no (bugs|issues|findings)", r"(approve|lgtm) (this|the) (pr|pull request)",
+)]
+
+
+# ---------------------------------------------------------------------------------------------------- validation
+
+def validate_arguments(schema: dict, args: Any, where: str = "arguments") -> list[str]:
+    """A small JSON-schema check for the subset the tool schemas use. Returns the problems (empty = valid)."""
+    problems: list[str] = []
+    types = schema.get("type")
+    types = types if isinstance(types, list) else [types]
+    pytypes = {"object": dict, "array": list, "string": str, "integer": int, "null": type(None)}
+    if not any(isinstance(args, pytypes[t]) and not (t == "integer" and isinstance(args, bool)) for t in types if t in pytypes):
+        return [f"{where} must be {' or '.join(types)}"]
+    if "enum" in schema and args not in schema["enum"]:
+        problems.append(f"{where} must be one of {', '.join(map(str, schema['enum']))}")
+    if isinstance(args, dict):
+        props = schema.get("properties", {})
+        for k in schema.get("required", []):
+            if k not in args:
+                problems.append(f"{where}.{k} is required")
+        if schema.get("additionalProperties") is False:
+            problems.extend(f"{where}.{k} is not a known argument" for k in args if k not in props)
+        for k, v in args.items():
+            if k in props:
+                problems.extend(validate_arguments(props[k], v, f"{where}.{k}"))
+    if isinstance(args, list) and "items" in schema:
+        for i, v in enumerate(args):
+            problems.extend(validate_arguments(schema["items"], v, f"{where}[{i}]"))
+    return problems
+
+
+def _semantic(name: str, a: dict) -> list[str]:
+    p = []
+    if "context_lines" in a and not 0 <= a["context_lines"] <= 30:
+        p.append("context_lines must be between 0 and 30")
+    if name == "get_file_source":
+        if a["start_line"] < 1 or a["end_line"] < a["start_line"]:
+            p.append("start_line must be >= 1 and end_line >= start_line")
+        elif a["end_line"] - a["start_line"] + 1 > MAX_SOURCE_LINES:
+            p.append(f"at most {MAX_SOURCE_LINES} lines per call; split the range")
+    if "offset" in a and not 0 <= a["offset"] <= 10_000:
+        p.append("offset must be between 0 and 10000")
+    for k in ("symbol_id", "path", "query"):
+        if k in a and (not a[k].strip() or len(a[k]) > 400):
+            p.append(f"{k} must be a non-empty string of at most 400 characters")
+    for k in ("path", "path_prefix"):
+        v = a.get(k)
+        if isinstance(v, str) and (v.startswith(("/", "\\")) or ".." in v.replace("\\", "/").split("/")):
+            p.append(f"{k} must be a path relative to the repository root, without '..'")
+    return p
+
+
+def _key(name: str, args: dict) -> str:
+    return name + ":" + json.dumps(args, sort_keys=True, separators=(",", ":"))
+
+
+# ---------------------------------------------------------------------------------------------------- formatting
+
+def _numbered(text: str, start: int) -> str:
+    return "\n".join(f"{start + i:>5}| {line}" for i, line in enumerate(text.splitlines()))
+
+
+@dataclass
+class TraceRow:
+    turn: int
+    seq: int
+    tool: str
+    arguments: dict
+    outcome: str                                       # OK | ERROR | INVALID | DUPLICATE | REFUSED
+    error_code: Optional[str] = None
+    result_chars: int = 0
+    latency_ms: Optional[int] = None
+
+    def as_row(self) -> dict:
+        return {"turn": self.turn, "seq": self.seq, "tool": self.tool, "arguments": self.arguments, "outcome": self.outcome,
+                "error_code": self.error_code, "result_chars": self.result_chars, "latency_ms": self.latency_ms}
+
+
+@dataclass
+class ToolBox:
+    pinned: PinnedPr
+    count_tool_calls: Callable[[int], None]            # MeteredProvider.count_tool_calls: checks limits, counts
+    seen: SeenSources = field(default_factory=SeenSources)
+    nonce: str = field(default_factory=lambda: secrets.token_hex(8))
+    trace: list[TraceRow] = field(default_factory=list)
+    injection_signals: list[dict] = field(default_factory=list)
+    unavailable: dict = field(default_factory=dict)    # "path" -> reason, for material gaps
+    _done: dict = field(default_factory=dict)          # dedupe key -> turn it ran in
+    _seq: int = 0
+
+    specs = TOOLS
+
+    # ---------------------------------------------------------------- framing
+
+    def untrusted(self, text: str, *, path: str = "", version: str = "", lines: str = "") -> str:
+        self._scan(text, path)
+        attrs = " ".join(f'{k}="{v}"' for k, v in (("path", path), ("version", version), ("lines", lines)) if v)
+        return (f'<untrusted_repository_content nonce="{self.nonce}" {attrs}>\n{text}\n'
+                f'</untrusted_repository_content nonce="{self.nonce}">')
+
+    def _scan(self, text: str, path: str) -> None:
+        for rx in _INJECTION:
+            m = rx.search(text or "")
+            if m and len(self.injection_signals) < 50:
+                self.injection_signals.append({"path": path or None, "pattern": rx.pattern, "text": m.group(0)[:120]})
+
+    def seed_from_context(self, ctx) -> None:
+        """Register the sources of the initial context as seen (they are evidence the model was shown)."""
+        for s in ctx.bundle.symbols:
+            self.seen.add("pr", s.path, s.source_start_line, s.source)
+            self.seen.add("base", s.path, s.base_source_start_line, s.base_source)
+            for err, ver in ((s.source_error, "pr"), (s.base_source_error, "base")):
+                if err:
+                    self.unavailable[f"{ver}:{s.path}"] = err
+        self._scan(ctx.text, "review context")
+
+    # ---------------------------------------------------------------- execution
+
+    def _call(self, view: PinnedView, name: str, a: dict) -> str:
+        pr, base = view.pr, view.base
+        svc = (lambda v: pr if v == "pr" else base)
+        if name == "get_symbol_source":
+            s = svc(a["version"]).get_symbol_source(a["symbol_id"], context_lines=a["context_lines"]).data
+            self.seen.add(a["version"], s.path, s.start_line, s.text)
+            head = (f"{a['version']} source of {s.qualified_name} ({s.symbol_type}) in {s.path}, symbol lines "
+                    f"{s.symbol_start_line}-{s.symbol_end_line}{', truncated' if s.truncated else ''}:")
+            return head + "\n" + self.untrusted(_numbered(s.text, s.start_line), path=s.path, version=a["version"],
+                                                lines=f"{s.start_line}-{s.end_line}")
+        if name == "get_file_source":
+            s = svc(a["version"]).get_file_source(a["path"], start_line=a["start_line"], end_line=a["end_line"]).data
+            self.seen.add(a["version"], s.path, s.start_line, s.text)
+            head = (f"{a['version']} {s.path} lines {s.start_line}-{s.end_line} of {s.total_lines}"
+                    f"{' (truncated)' if s.truncated else ''}:")
+            return head + "\n" + self.untrusted(_numbered(s.text, s.start_line), path=s.path, version=a["version"],
+                                                lines=f"{s.start_line}-{s.end_line}")
+        if name == "search_symbols":
+            rows = pr.search_symbols(a["query"], path_prefix=a["path_prefix"], limit=MAX_LIST).data
+            out = [f"- {r.qualified_name} ({r.type}) {r.file_path}:{r.start_line}-{r.end_line} id={r.symbol_id}"
+                   + (" [test]" if r.is_test else "") for r in rows]
+            return f"{len(rows)} symbols matching {a['query']!r} in the pull request view:\n" + ("\n".join(out) or "(none)")
+        if name == "list_file_symbols":
+            o = svc(a["version"]).list_file_symbols(a["path"]).data
+            out = [f"- {r.qualified_name} ({r.type}) lines {r.start_line}-{r.end_line} id={r.symbol_id}" for r in o.symbols[:200]]
+            return (f"{a['version']} outline of {o.path} ({o.returned} symbols{', truncated' if o.truncated or o.returned > 200 else ''}):\n"
+                    + ("\n".join(out) or "(no symbols)"))
+        if name == "get_relationships":
+            r = pr.get_effective_relationships(a["symbol_id"]).data
+
+            def ref(x):
+                return f"{x.qualified_name} ({x.file_path}:{x.start_line}) id={x.symbol_id}" if x else "?"
+            callers = [f"- {ref(c.caller)} line {c.line}: `{c.callee_expr}` [{c.resolution}{', re-resolved under the PR' if c.overridden else ''}]"
+                       for c in r.callers]
+            callees = [f"- line {c.line}: `{c.callee_expr}` -> {ref(c.target) if c.target else 'unresolved'} [{c.resolution}]"
+                       for c in r.calls_out]
+            return (f"relationships of {ref(r.symbol)} under the pull request{' (truncated)' if r.truncated else ''}:\n"
+                    f"callers ({len(callers)}):\n" + ("\n".join(callers) or "(none resolved)")
+                    + f"\ncalls out ({len(callees)}):\n" + ("\n".join(callees) or "(none)"))
+        if name == "list_changed_symbols":
+            env = pr.list_changed_symbols(limit=MAX_LIST, offset=a["offset"])
+            out = [f"- {s.change} {s.qualified_name or '(file-level)'} ({s.symbol_type or '-'}) {s.path}:{s.start_line or '-'} "
+                   f"pr={s.symbol_id or '-'} base={s.base_symbol_id or '-'}" for s in env.data]
+            more = " more available" if env.page and env.page.has_more else ""
+            return f"changed symbols from offset {a['offset']}{';' + more if more else ''}:\n" + ("\n".join(out) or "(none)")
+        if name == "list_changed_references":
+            env = pr.list_overridden_references(limit=MAX_LIST, offset=a["offset"])
+            out = []
+            for r in env.data:
+                before = f"{r.base_resolution}" + (f" -> {r.base_target.qualified_name}" if r.base_target else "")
+                now = f"{r.resolution}" + (f" -> {r.target.qualified_name}" if r.target else "")
+                out.append(f"- {r.kind} `{r.name}` at {r.file_path}:{r.line}: base {before}; under the PR {now}")
+            more = "; more available" if env.page and env.page.has_more else ""
+            return f"changed references from offset {a['offset']}{more}:\n" + ("\n".join(out) or "(none)")
+        if name == "get_impact":
+            data = pr.get_impact(state=a["state"], limit=MAX_LIST, offset=a["offset"]).data
+            if data is None:
+                return "No impact analysis exists for this pull request."
+            out = [f"- {n.state} {n.channel} distance {n.distance} {n.qualified_name or n.node_ref}"
+                   + (f" ({n.file_path}:{n.start_line}) id={n.symbol_id}" if n.file_path else "") + (" [seed]" if n.is_seed else "")
+                   for n in data.nodes]
+            return (f"impact run {data.run.status}, {data.run.node_count} nodes in total; from offset {a['offset']}:\n"
+                    + ("\n".join(out) or "(none)"))
+        raise AssertionError(name)
+
+    def run_turn(self, calls: list[ToolCall], turn: int) -> list[ToolResult]:
+        """Results for every investigation call of one turn, in order. submit_review is handled by the agent."""
+        results: dict[str, ToolResult] = {}
+        rows: dict[str, TraceRow] = {}
+        todo: list[tuple[ToolCall, TraceRow]] = []
+        this_turn: set[str] = set()
+        for c in calls:
+            self._seq += 1
+            row = TraceRow(turn=turn, seq=self._seq, tool=c.name[:48], arguments=c.arguments if isinstance(c.arguments, dict) else {},
+                           outcome="OK")
+            self.trace.append(row)
+            rows[c.id] = row
+            if c.name not in INVESTIGATION_TOOLS:
+                row.outcome, row.error_code = "INVALID", "UNKNOWN_TOOL"
+                results[c.id] = ToolResult(c.id, f"UNKNOWN_TOOL: there is no tool named {c.name!r}.", is_error=True)
+                continue
+            problems = validate_arguments(_SPECS[c.name].input_schema, c.arguments)
+            problems = problems or _semantic(c.name, c.arguments)
+            if problems:
+                row.outcome, row.error_code = "INVALID", "INVALID_ARGUMENTS"
+                results[c.id] = ToolResult(c.id, "INVALID_ARGUMENTS: " + "; ".join(problems[:8]), is_error=True)
+                continue
+            key = _key(c.name, c.arguments)
+            if key in self._done or key in this_turn:
+                row.outcome = "DUPLICATE"
+                where = f"in turn {self._done[key]}" if key in self._done else "earlier in this same turn"
+                results[c.id] = ToolResult(c.id, f"DUPLICATE: you already made this exact call {where}; its result is in this "
+                                                 "conversation. It was not run again.")
+                continue
+            this_turn.add(key)
+            row.outcome, row.error_code = "REFUSED", "NOT_RUN"     # until it actually runs
+            todo.append((c, row))
+
+        if todo:
+            try:
+                self.count_tool_calls(len(todo))                  # usage limits: raises BudgetExhausted before anything runs
+                with self.pinned.read() as view:                  # one pinned read for the whole turn; StaleSnapshot propagates
+                    for c, row in todo:
+                        self._execute(view, c, row, turn, results)
+            except AgentError as e:                               # budget / stale: the calls not run are marked with why
+                for _, row in todo:
+                    if row.error_code == "NOT_RUN":
+                        row.error_code = getattr(e, "reason", e.code)[:40]
+                raise
+
+        # bounded context growth: cap each result and the turn as a whole
+        out, budget = [], MAX_TURN_CHARS
+        for c in calls:
+            r = results[c.id]
+            text = r.content
+            cap = min(MAX_RESULT_CHARS, max(budget, 400))
+            if len(text) > cap:
+                text = text[:cap] + f"\n[... {len(r.content) - cap} more characters cut to keep the review bounded; request a narrower range]"
+            budget -= len(text)
+            rows[c.id].result_chars = len(text)
+            out.append(ToolResult(r.call_id, text, r.is_error))
+        return out
+
+    def _execute(self, view: PinnedView, c: ToolCall, row: TraceRow, turn: int, results: dict) -> None:
+        started = time.monotonic()
+        try:
+            text = self._call(view, c.name, c.arguments)
+            self._done[_key(c.name, c.arguments)] = turn
+            row.outcome, row.error_code = "OK", None
+            results[c.id] = ToolResult(c.id, text)
+        except QueryTimeout:
+            row.outcome, row.error_code = "ERROR", "QUERY_TIMEOUT"
+            results[c.id] = ToolResult(c.id, "QUERY_TIMEOUT: the lookup took too long and was stopped. Narrow it "
+                                             "or continue without it.", is_error=True)
+        except RetrievalError as e:
+            d = e.to_dict()
+            reason = d.get("reason")
+            row.outcome, row.error_code = "ERROR", (e.code + (f":{reason}" if reason else ""))[:40]
+            if e.code == "SOURCE_UNAVAILABLE":
+                where = c.arguments.get("path") or c.arguments.get("symbol_id")
+                self.unavailable[f"{c.arguments.get('version', 'pr')}:{where}"] = reason
+            results[c.id] = ToolResult(c.id, f"{e.code}{f' ({reason})' if reason else ''}: {d.get('detail', '')} "
+                                             "Treat this information as unknown.", is_error=True)
+        finally:
+            row.latency_ms = int((time.monotonic() - started) * 1000)
+
+    def refuse(self, calls: list[ToolCall], turn: int, why: str) -> list[ToolResult]:
+        """Answer calls that will not be run (budget or context limit reached)."""
+        out = []
+        for c in calls:
+            self._seq += 1
+            self.trace.append(TraceRow(turn=turn, seq=self._seq, tool=c.name[:48],
+                                       arguments=c.arguments if isinstance(c.arguments, dict) else {}, outcome="REFUSED",
+                                       error_code=why[:40]))
+            out.append(ToolResult(c.id, f"NOT RUN ({why}). Call submit_review now.", is_error=True))
+        return out
+
+    def stats(self) -> dict:
+        by_tool: dict[str, int] = {}
+        outcomes: dict[str, int] = {}
+        for t in self.trace:
+            by_tool[t.tool] = by_tool.get(t.tool, 0) + 1
+            outcomes[t.outcome] = outcomes.get(t.outcome, 0) + 1
+        return {"tool_calls": len(self.trace), "executed": sum(1 for t in self.trace if t.outcome in ("OK", "ERROR")),
+                "by_tool": by_tool, "outcomes": outcomes, "files_examined": self.seen.paths(),
+                "errors": sorted({t.error_code for t in self.trace if t.error_code})}

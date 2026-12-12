@@ -31,6 +31,8 @@ describe("dashboard agent usage", () => {
         remaining: {}, review_statuses: statuses,
         by_agent: [{ agent: "LOGIC", runs: 5, tokens: 2000, cost_usd: "0.050000", llm_calls: 4, tool_calls: 9,
           cost_unknown_calls: 0, avg_wall_ms: null, statuses }],
+        needs_attention: [{ review_id: "r-9", pr_number: 1, status: "INCOMPLETE", status_reason: "STALE_SNAPSHOT", error: null,
+          finished_at: null, created_at: "2026-12-12T10:00:00+00:00", repository_id: 991361111, repository: "acme/corbett" }],
       } }),
     });
     renderDashboard();
@@ -41,6 +43,10 @@ describe("dashboard agent usage", () => {
     expect(within(section).getAllByText("Running").length).toBeGreaterThan(0);
     expect(within(section).getByText("Logic")).toBeInTheDocument();
     expect(await screen.findByText("Completed review runs this month (UTC)")).toBeInTheDocument();
+    const attention = within(section).getByRole("region", { name: /Reviews that did not complete/ });
+    expect(within(attention).getByRole("link", { name: "acme/corbett #1" })).toHaveAttribute("href", "/projects/991361111/reviews/r-9");
+    expect(within(attention).getByText(/changed while the review ran/)).toBeInTheDocument();
+    expect(within(attention).getByText("STALE_SNAPSHOT")).toBeInTheDocument();
   });
 
   it("keeps review metrics unavailable when the backend does not record usage", async () => {

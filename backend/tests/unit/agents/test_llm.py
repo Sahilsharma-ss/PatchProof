@@ -130,6 +130,19 @@ class TestClaudeAdapter(unittest.TestCase):
         self.assertEqual(turn.request_id, "req_1")
         self.assertEqual(turn.model, "claude-opus-5-5")
 
+    def test_note_is_a_text_block_after_the_tool_results(self):
+        first = [{"type": "tool_use", "id": "tu_1", "name": "get_symbol", "input": {"symbol_id": "s1"}}]
+        wire = Wire((200, message(first, stop="tool_use")), (200, message([{"type": "text", "text": "done"}])))
+        session = provider(wire).start_session(system="s", tools=[TOOL])
+        session.send("go", note="first note")
+        session.send([ToolResult("tu_1", "def f(): pass")], note="Budget nearly used: submit now.")
+        self.assertEqual(wire.body(0)["messages"][0]["content"],
+                         [{"type": "text", "text": "go"}, {"type": "text", "text": "first note"}])
+        last = wire.body(1)["messages"][-1]["content"]
+        self.assertEqual([b["type"] for b in last], ["tool_result", "text"])          # tool results first, as the API requires
+        self.assertEqual(last[0]["content"], "def f(): pass")                          # the note is not inside the tool result
+        self.assertEqual(last[1]["text"], "Budget nearly used: submit now.")
+
     def test_assistant_content_is_replayed_unchanged_and_tool_results_follow(self):
         first = [{"type": "thinking", "thinking": "", "signature": "sig-xyz"},
                  {"type": "tool_use", "id": "tu_1", "name": "get_symbol", "input": {"symbol_id": "s1"}}]

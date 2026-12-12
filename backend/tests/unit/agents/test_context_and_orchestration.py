@@ -208,11 +208,14 @@ class TestOrchestrator(OrchestratorCase):
             orch.ReviewOrchestrator(limits=unlimited()).run(self.access, 3, [], trigger="CRON")
 
     def test_repository_window_already_used_up_refuses_before_pinning(self):
+        from app.agents.core.errors import BudgetExhausted
         store = mock.Mock()
         store.create_review.return_value = uuid.uuid4()
-        from app.agents.usage.guard import Consumption
-        store.window_consumption.return_value = Consumption(cost_usd=Decimal("30"))
-        result, _ = self.run_review([EchoAgent("A")], [], limits=unlimited(repository=LimitSet(cost_usd=Decimal("25"))), store=store)
+        budget = mock.Mock()
+        budget.check_available.side_effect = BudgetExhausted("repository", "cost_usd", limit=25, consumed=30, requested=0)
+        with mock.patch.object(orch, "DbBudget", return_value=budget):
+            result, _ = self.run_review([EchoAgent("A")], [], limits=unlimited(repository=LimitSet(cost_usd=Decimal("25"))),
+                                        store=store)
         self.assertEqual((result.status, result.reason), (RunStatus.BUDGET_EXHAUSTED, "REPOSITORY_COST_USD"))
         self.pin.assert_not_called()
         store.finish_review.assert_called_once()
@@ -221,9 +224,8 @@ class TestOrchestrator(OrchestratorCase):
         store = mock.Mock()
         store.create_review.return_value = uuid.uuid4()
         store.create_run.return_value = uuid.uuid4()
-        from app.agents.usage.guard import Consumption
-        store.window_consumption.return_value = Consumption()
         store.set_context_stats.side_effect = RuntimeError("db hiccup")
-        result, _ = self.run_review([EchoAgent("A")], [scripted_turn("x")], store=store)
+        with mock.patch.object(orch, "DbBudget"):
+            result, _ = self.run_review([EchoAgent("A")], [scripted_turn("x")], store=store)
         self.assertEqual(result.status, RunStatus.COMPLETED)
         self.assertTrue(result.persisted)

@@ -16,7 +16,7 @@ import json
 import os
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Mapping, Optional
+from typing import Mapping, Optional, Sequence
 
 from app.agents.core.errors import ConfigurationError
 
@@ -85,10 +85,47 @@ class PriceBook:
                  + p.cache_read * usage.cache_read_tokens + p.cache_write * usage.cache_write_tokens)
         return (total / MILLION).quantize(Decimal("0.000001"))
 
-    def worst_case_cost(self, model: str, input_tokens: int, output_tokens: int) -> Optional[Decimal]:
-        """Upper bound for a call: every input token billed as a cache write (the dearest input class) and the full output."""
-        p = self.price(model)
+    def ceiling(self, model: str, fallback_models: Optional[Sequence[str]] = None) -> Optional[Price]:
+        """
+        The dearest price a call to `model` can be billed at, given where the provider may route it:
+          fallback_models None      no fallback: the model's own price
+          fallback_models ()        the provider chooses (server-side "default" routing): every priced model is a candidate
+          fallback_models (m, ...)  the model or any of the named ones
+        None when the model itself, or a named fallback, has no price (a cost limit then cannot be enforced).
+        """
+        own = self.price(model)
+        if own is None:
+            return None
+        if fallback_models is None:
+            return own
+        candidates = list(self._prices.values()) if len(fallback_models) == 0 else [self.price(m) for m in fallback_models]
+        if any(c is None for c in candidates):
+            return None
+        return Price(*(max([getattr(own, f)] + [getattr(c, f) for c in candidates]) for f in ("input", "output", "cache_read",
+                                                                                              "cache_write")))
+
+    def worst_case_cost(self, model: str, input_tokens: int, output_tokens: int,
+                        fallback_models: Optional[Sequence[str]] = None) -> Optional[Decimal]:
+        """Upper bound for a call: every input token at the dearest input class and the full output, at the ceiling price
+        of every model the call may be served by (so a refusal fallback to a dearer model cannot pass a cost limit)."""
+        p = self.ceiling(model, fallback_models)
         if p is None:
             return None
         dearest_input = max(p.input, p.cache_write)
         return ((dearest_input * input_tokens + p.output * output_tokens) / MILLION).quantize(Decimal("0.000001"))
+
+    def served_cost(self, requested: str, served: str, usage: Usage,
+                    fallback_models: Optional[Sequence[str]] = None) -> tuple[Optional[Decimal], bool]:
+        """
+        Cost of a finished call. Priced at the model that answered; when that model has no price (an unexpected fallback
+        target), priced at the ceiling the call was reserved at, never left uncounted. Returns (cost, priced_at_ceiling).
+        """
+        cost = self.cost(served, usage)
+        if cost is not None:
+            return cost, False
+        ceiling = self.ceiling(requested, fallback_models)
+        if ceiling is None:
+            return None, False
+        total = (ceiling.input * usage.input_tokens + ceiling.output * usage.output_tokens
+                 + ceiling.cache_read * usage.cache_read_tokens + ceiling.cache_write * usage.cache_write_tokens)
+        return (total / MILLION).quantize(Decimal("0.000001")), True

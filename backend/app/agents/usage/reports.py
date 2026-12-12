@@ -16,7 +16,7 @@ from app.agents.core.contracts import RunStatus
 
 from .guard import remaining
 from .limits import Limits, Scope, window_start
-from .store import query_consumption, tables_available
+from .store import query_consumption, tables_available, tool_trace_available
 
 STATUSES = [s.value for s in RunStatus]
 MAX_PAGE = 100
@@ -116,7 +116,32 @@ def user_usage(db: Session, user_id, limits: Limits, *, now: Optional[datetime] 
         "consumed": consumed.as_dict(), "limits": ls.as_dict(), "remaining": remaining(ls, consumed),
         "review_statuses": _status_counts(db, [AgentReview.triggered_by_user_id == user_id, AgentReview.created_at >= since]),
         "by_agent": _by_agent(db, [AgentRun.review_id.in_(mine), AgentRun.created_at >= since]),
+        "needs_attention": _needs_attention(db, user_id, since),
     }
+
+
+ATTENTION_LIMIT = 5
+_NOT_COMPLETED = (RunStatus.INCOMPLETE.value, RunStatus.BUDGET_EXHAUSTED.value, RunStatus.FAILED.value)
+
+
+def _needs_attention(db: Session, user_id, since) -> list[dict]:
+    """The user's latest reviews in the window that ended without completing, with why. Only repositories the user is still
+    linked to (a link that is not revoked) are listed; opening one goes through the full repository authorization."""
+    from database.models import AgentReview
+    from database.models.repository import Repository
+    from database.models.user_repository import UserRepository
+    v = AgentReview
+    rows = db.execute(
+        select(v.review_id, v.pr_number, v.status, v.status_reason, v.error, v.finished_at, v.created_at,
+               Repository.github_repo_id, Repository.full_name)
+        .join(Repository, Repository.repo_id == v.repo_id)
+        .join(UserRepository, (UserRepository.repo_id == v.repo_id) & (UserRepository.user_id == user_id)
+              & UserRepository.revoked_at.is_(None))
+        .where(v.triggered_by_user_id == user_id, v.created_at >= since, v.status.in_(_NOT_COMPLETED))
+        .order_by(v.created_at.desc()).limit(ATTENTION_LIMIT)).all()
+    return [{"review_id": str(r[0]), "pr_number": r[1], "status": r[2], "status_reason": r[3], "error": (r[4] or "")[:300] or None,
+             "finished_at": r[5].isoformat() if r[5] else None, "created_at": r[6].isoformat() if r[6] else None,
+             "repository_id": r[7], "repository": r[8]} for r in rows]
 
 
 def _review_dict(v, runs) -> dict:
@@ -131,10 +156,18 @@ def _review_dict(v, runs) -> dict:
         "runs": [{
             "run_id": str(r.run_id), "agent": r.agent, "seq": r.seq, "status": r.status, "status_reason": r.status_reason,
             "provider": r.provider, "model": r.model, "prompt_version": r.prompt_version, "wall_ms": r.wall_ms,
-            "summary": r.summary, "error": r.error,
+            "summary": r.summary, "error": r.error, **_result_brief(r.result),
             **_usage_row(_tokens(r), r.cost_usd, r.llm_calls, r.tool_calls, r.cost_unknown_calls),
         } for r in runs],
     }
+
+
+def _result_brief(result) -> dict:
+    """Counts from an agent's stored result (the Logic Agent's shape), for list views. Absent keys stay None."""
+    if not isinstance(result, dict):
+        return {"findings": None, "stopped_early": None}
+    f = result.get("findings")
+    return {"findings": len(f) if isinstance(f, list) else None, "stopped_early": result.get("stopped_early")}
 
 
 def list_reviews(db: Session, repo_id, *, pr_number: Optional[int] = None, status: Optional[str] = None,
@@ -161,3 +194,32 @@ def list_reviews(db: Session, repo_id, *, pr_number: Optional[int] = None, statu
             runs.setdefault(r.review_id, []).append(r)
     return {"available": True, "total": int(total), "limit": limit, "offset": offset,
             "items": [_review_dict(v, runs.get(v.review_id, [])) for v in reviews]}
+
+
+TRACE_LIMIT = 500
+
+
+def review_detail(db: Session, repo_id, review_id) -> Optional[dict]:
+    """One review of one repository with each run's stored result and tool-call trace. None when it is not that repository's."""
+    if not tables_available(db):
+        return unavailable("review")
+    from database.models import AgentReview, AgentRun
+    v = db.execute(select(AgentReview).where(AgentReview.review_id == review_id, AgentReview.repo_id == repo_id)).scalar_one_or_none()
+    if v is None:
+        return None
+    runs = db.execute(select(AgentRun).where(AgentRun.review_id == v.review_id).order_by(AgentRun.seq)).scalars().all()
+    out = {"available": True, **_review_dict(v, runs)}
+    has_trace = tool_trace_available(db)
+    traces: dict = {}
+    if has_trace and runs:
+        from database.models import AgentToolCall
+        t = AgentToolCall
+        for row in db.execute(select(t).where(t.review_id == v.review_id).order_by(t.run_id, t.seq).limit(TRACE_LIMIT)).scalars():
+            traces.setdefault(row.run_id, []).append({
+                "turn": row.turn, "seq": row.seq, "tool": row.tool, "arguments": row.arguments, "outcome": row.outcome,
+                "error_code": row.error_code, "result_chars": row.result_chars, "latency_ms": row.latency_ms})
+    for item, r in zip(out["runs"], runs):
+        item["result"] = r.result
+        item["tool_trace"] = traces.get(r.run_id, []) if has_trace else None
+    out["tool_trace_available"] = has_trace
+    return out

@@ -1,8 +1,9 @@
+import { Link } from "react-router-dom";
 import { CircleSlash, Clock, Loader2, Wallet } from "lucide-react";
 
 import { StatusBadge } from "../common/StatusBadge";
 import { nf } from "../../utils/format";
-import { REVIEW_STATUSES, agentLabel, usd } from "../../utils/usage";
+import { REVIEW_STATUSES, agentLabel, reasonText, usd } from "../../utils/usage";
 
 /**
  * Agent usage building blocks. Every number shown comes from the usage API (recorded LLM and tool calls); a missing
@@ -22,6 +23,18 @@ const STATUS_STYLE = {
 export function ReviewStatusBadge({ status }) {
   const s = STATUS_STYLE[status] || { tone: "neutral", label: status || "Unknown", icon: CircleSlash };
   return <StatusBadge tone={s.tone} icon={s.icon} spinning={s.spinning}>{s.label}</StatusBadge>;
+}
+
+/** Status badge with the stored reason code and, when it is known, what it means. Used wherever a review or run is listed. */
+export function StatusWithReason({ status, reason, compact = false }) {
+  const text = reasonText(reason);
+  return (
+    <div>
+      <ReviewStatusBadge status={status} />
+      {reason && <div className="mt-0.5 font-mono text-xs text-subtle">{reason}</div>}
+      {text && !compact && <div className="mt-0.5 max-w-xs text-xs text-muted">{text}</div>}
+    </div>
+  );
 }
 
 const DIMENSIONS = [
@@ -138,11 +151,31 @@ export function PrUsageTable({ rows }) {
               <td className={td}>{usd(r.cost_usd)}</td>
               <td className={td}>{nf.format(r.llm_calls)}</td>
               <td className={td}>{nf.format(r.tool_calls)}</td>
-              <td className="px-3 py-2"><ReviewStatusBadge status={r.last_status} /></td>
+              <td className="px-3 py-2"><StatusWithReason status={r.last_status} reason={r.last_status_reason} compact /></td>
             </tr>
           ))}
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Reviews that ended without completing (dashboard), each with why and a link to its report. */
+export function AttentionList({ items }) {
+  if (!items?.length) return <p className="text-sm text-subtle">Every review you started in this window completed.</p>;
+  return (
+    <ul className="divide-y divide-line">
+      {items.map((a) => (
+        <li key={a.review_id} className="flex flex-wrap items-start justify-between gap-3 py-2.5 text-sm">
+          <div className="min-w-0">
+            <Link to={`/projects/${a.repository_id}/reviews/${a.review_id}`} className="font-medium hover:underline">
+              {a.repository} #{a.pr_number}
+            </Link>
+            <p className="text-xs text-muted">{reasonText(a.status_reason) || a.error || "Stopped before completing."}</p>
+          </div>
+          <StatusWithReason status={a.status} reason={a.status_reason} compact />
+        </li>
+      ))}
+    </ul>
   );
 }

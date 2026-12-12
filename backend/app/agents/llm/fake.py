@@ -43,9 +43,9 @@ class ScriptedSession(LLMSession):
     def estimate_next_input_tokens(self, message: Message) -> int:
         return static_prefix_tokens(self._system, self._tools) + int(message_chars(message) / 3.5) + self._p.history_tokens_per_turn * self._history
 
-    def send(self, message: Message, *, max_tokens: Optional[int] = None) -> LLMTurn:
+    def send(self, message: Message, *, max_tokens: Optional[int] = None, note: Optional[str] = None) -> LLMTurn:
         req = ScriptedRequest(system=self._system, tools=self._tools, message=message, max_tokens=max_tokens or self._p.max_tokens,
-                              history_len=self._history)
+                              history_len=self._history, note=note)
         self._p.requests.append(req)
         if not self._p.script:
             raise ScriptExhausted("the scripted provider has no more turns")
@@ -61,7 +61,8 @@ class ScriptedProvider(LLMProvider):
     name = "scripted"
 
     def __init__(self, script: Sequence[ScriptItem], *, model: str = "scripted-model", max_tokens: int = 4000,
-                 history_tokens_per_turn: int = 0):
+                 history_tokens_per_turn: int = 0, fallback_models: Optional[tuple] = None):
+        self.fallback_models = fallback_models
         self.script = list(script)
         self.model = model
         self.max_tokens = max_tokens

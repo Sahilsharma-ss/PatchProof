@@ -1,0 +1,174 @@
+import { useState } from "react";
+import { AlertTriangle, FileSearch, ListTree, ShieldAlert } from "lucide-react";
+
+import { StatusBadge } from "../common/StatusBadge";
+import { nf } from "../../utils/format";
+import { reasonText } from "../../utils/usage";
+
+/**
+ * What one agent run produced, from its stored `result` and `tool_trace` (GET /reviews/{id}). Agents that do not use the
+ * Logic Agent's result shape simply show fewer sections: every section checks that its data is there.
+ * Repository text (quotes, titles written by the model) is rendered as plain text, never as HTML.
+ */
+
+const SEVERITY_TONE = { critical: "danger", high: "danger", medium: "warning", low: "neutral" };
+
+function Evidence({ items }) {
+  return (
+    <ul className="mt-2 space-y-2">
+      {items.map((e, i) => (
+        <li key={i}>
+          <div className="text-xs text-muted">
+            <span className="font-mono">{e.path}:{e.start_line}{e.end_line !== e.start_line ? `-${e.end_line}` : ""}</span>{" "}
+            ({e.version === "pr" ? "pull request" : "base"})
+            {e.verified_lines ? " · quote checked" : ""}
+          </div>
+          <pre className="mt-1 overflow-x-auto rounded-md bg-surface-2 p-2 font-mono text-xs">{e.quote}</pre>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function Findings({ findings }) {
+  if (!findings.length) {
+    return <p className="text-sm text-muted">No suspected logic bug was reported for this pull request.</p>;
+  }
+  return (
+    <ol className="space-y-4">
+      {findings.map((f) => (
+        <li key={f.id} className="rounded-lg border border-line p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge tone={SEVERITY_TONE[f.severity] || "neutral"}>{f.severity}</StatusBadge>
+            <StatusBadge tone="ai">{f.status === "SUSPECTED" ? "Suspected (not executed)" : f.status}</StatusBadge>
+            <span className="text-xs text-muted">{f.category.replace(/_/g, " ")} · {f.pr_relation === "introduced"
+              ? "introduced by this PR" : "exposed by this PR"} · {f.confidence} confidence</span>
+          </div>
+          <h4 className="mt-2 font-medium">{f.title}</h4>
+          <p className="font-mono text-xs text-subtle">{f.symbol} · {f.path}:{f.start_line}</p>
+          <p className="mt-2 text-sm">{f.explanation}</p>
+          <p className="mt-1 text-sm"><span className="text-muted">Trigger: </span>{f.trigger}</p>
+          <Evidence items={f.evidence} />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Investigation({ result }) {
+  const inv = result.investigation || {};
+  const byTool = Object.entries(inv.by_tool || {}).sort((a, b) => b[1] - a[1]);
+  return (
+    <div className="grid gap-4 text-sm sm:grid-cols-2">
+      <div>
+        <h4 className="mb-1 text-xs font-medium text-muted">Investigation</h4>
+        <p>{nf.format(inv.turns || 0)} model turns, {nf.format(inv.executed || 0)} of {nf.format(inv.tool_calls || 0)} tool calls
+          executed{inv.submissions > 1 ? `, ${inv.submissions} submissions` : ""}.</p>
+        {byTool.length > 0 && (
+          <ul className="mt-1 text-xs text-muted">
+            {byTool.map(([t, n]) => <li key={t}><span className="font-mono">{t}</span> × {n}</li>)}
+          </ul>
+        )}
+      </div>
+      <div>
+        <h4 className="mb-1 text-xs font-medium text-muted">Files examined ({(inv.files_examined || []).length})</h4>
+        <ul className="font-mono text-xs">
+          {(inv.files_examined || []).slice(0, 30).map((p) => <li key={p}>{p}</li>)}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function Gaps({ result }) {
+  const unavailable = Object.entries(result.unavailable_sources || {});
+  const injections = result.injection_signals || [];
+  const rejected = result.rejected_findings || [];
+  if (!unavailable.length && !injections.length && !rejected.length && !result.stopped_early) return null;
+  return (
+    <div className="space-y-2 text-sm">
+      {result.stopped_early && (
+        <p className="flex gap-2"><AlertTriangle size={15} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
+          <span>Stopped early ({result.stopped_early}): {reasonText(result.stopped_early) || "the agent was asked to submit early."}</span></p>
+      )}
+      {unavailable.length > 0 && (
+        <p className="flex gap-2"><FileSearch size={15} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
+          <span>Source the agent could not read (treated as unknown): {unavailable.map(([k, v]) => `${k} (${v})`).join(", ")}</span></p>
+      )}
+      {rejected.length > 0 && (
+        <p className="flex gap-2"><AlertTriangle size={15} className="mt-0.5 shrink-0 text-muted" aria-hidden="true" />
+          <span>{rejected.length} proposed finding{rejected.length === 1 ? " was" : "s were"} rejected because the evidence
+            could not be checked: {rejected.map((r) => r.title).join("; ")}</span></p>
+      )}
+      {injections.length > 0 && (
+        <p className="flex gap-2"><ShieldAlert size={15} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
+          <span>Repository content contained {injections.length} instruction-like passage{injections.length === 1 ? "" : "s"} (in{" "}
+            {[...new Set(injections.map((i) => i.path || "context"))].join(", ")}); they were treated as data.</span></p>
+      )}
+    </div>
+  );
+}
+
+const OUTCOME_TONE = { OK: "success", ERROR: "danger", INVALID: "warning", DUPLICATE: "neutral", REFUSED: "warning" };
+
+export function ToolTrace({ rows }) {
+  const [open, setOpen] = useState(false);
+  if (rows === null || rows === undefined) {
+    return <p className="text-xs text-subtle">The tool-call trace is not recorded on this database yet.</p>;
+  }
+  if (!rows.length) return <p className="text-xs text-subtle">No tool calls.</p>;
+  return (
+    <div>
+      <button type="button" className="flex items-center gap-1 text-sm font-medium" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <ListTree size={14} aria-hidden="true" /> {open ? "Hide" : "Show"} tool-call trace ({rows.length})
+      </button>
+      {open && (
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead className="text-left text-muted">
+              <tr><th className="py-1 pr-3 font-medium">Turn</th><th className="py-1 pr-3 font-medium">Tool</th>
+                <th className="py-1 pr-3 font-medium">Arguments</th><th className="py-1 pr-3 font-medium">Outcome</th>
+                <th className="py-1 pr-3 font-medium">Result</th><th className="py-1 pr-3 font-medium">Time</th></tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {rows.map((t) => (
+                <tr key={t.seq} className="align-top">
+                  <td className="py-1 pr-3 tabular-nums">{t.turn}</td>
+                  <td className="py-1 pr-3 font-mono">{t.tool}</td>
+                  <td className="max-w-md break-all py-1 pr-3 font-mono text-subtle">{JSON.stringify(t.arguments)}</td>
+                  <td className="py-1 pr-3"><StatusBadge tone={OUTCOME_TONE[t.outcome] || "neutral"}>{t.outcome}</StatusBadge>
+                    {t.error_code && <div className="mt-0.5 font-mono text-subtle">{t.error_code}</div>}</td>
+                  <td className="py-1 pr-3 tabular-nums">{t.result_chars ? `${nf.format(t.result_chars)} chars` : "—"}</td>
+                  <td className="py-1 pr-3 tabular-nums">{t.latency_ms === null ? "—" : `${t.latency_ms} ms`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Everything a run produced. */
+export function RunReport({ run }) {
+  const r = run.result;
+  return (
+    <div className="space-y-4">
+      {run.error && <p className="break-words font-mono text-xs text-subtle">{run.error}</p>}
+      {r && r.summary && <p className="text-sm">{r.summary}</p>}
+      {r && Array.isArray(r.findings) && (
+        <div>
+          <h4 className="mb-2 text-sm font-medium">
+            Findings{run.status !== "COMPLETED" ? " so far (partial)" : ""}
+          </h4>
+          <Findings findings={r.findings} />
+        </div>
+      )}
+      {r && <Gaps result={r} />}
+      {r && r.investigation && <Investigation result={r} />}
+      {!r && <p className="text-sm text-subtle">This run stored no result.</p>}
+      <ToolTrace rows={run.tool_trace} />
+    </div>
+  );
+}

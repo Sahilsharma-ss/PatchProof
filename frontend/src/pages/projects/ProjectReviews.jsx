@@ -1,11 +1,12 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Bot, ChevronDown, ChevronRight, FlaskConical, GitPullRequest, Gauge } from "lucide-react";
 
 import { Card } from "../../components/common/Card";
 import { EmptyState, ErrorState, Notice, Skeleton } from "../../components/common/feedback";
 import { useProject } from "../../components/layout/ProjectLayout";
 import { Pager } from "../../components/retrieval/Pager";
-import { AgentUsageTable, PrUsageTable, ReviewStatusBadge, StatusCounts, UsageMeters } from "../../components/usage/Usage";
+import { AgentUsageTable, PrUsageTable, StatusCounts, StatusWithReason, UsageMeters } from "../../components/usage/Usage";
 import { REVIEW_STATUSES, agentLabel, usd, windowLabel } from "../../utils/usage";
 import { useRepositoryUsage, useReviews } from "../../hooks/usage";
 import { fullDate, nf, shortSha, timeAgo, durationBetween } from "../../utils/format";
@@ -20,7 +21,7 @@ function Unavailable({ detail }) {
   );
 }
 
-function RunsDetail({ review }) {
+function RunsDetail({ review, repoId }) {
   const stats = review.context_stats;
   return (
     <div className="space-y-3 bg-surface-2 px-4 py-3 text-sm">
@@ -33,21 +34,22 @@ function RunsDetail({ review }) {
               <th className="py-1 pr-3 font-medium">Agent</th><th className="py-1 pr-3 font-medium">Status</th>
               <th className="py-1 pr-3 font-medium">Model</th><th className="py-1 pr-3 font-medium">Tokens</th>
               <th className="py-1 pr-3 font-medium">Cost</th><th className="py-1 pr-3 font-medium">LLM / tool calls</th>
-              <th className="py-1 pr-3 font-medium">Time</th>
+              <th className="py-1 pr-3 font-medium">Findings</th><th className="py-1 pr-3 font-medium">Time</th>
             </tr>
           </thead>
           <tbody>
             {review.runs.map((r) => (
               <tr key={r.run_id} className="align-top">
                 <td className="py-1 pr-3 font-medium">{agentLabel(r.agent)}</td>
-                <td className="py-1 pr-3">
-                  <ReviewStatusBadge status={r.status} />
-                  {r.status_reason && <div className="mt-0.5 font-mono text-xs text-subtle">{r.status_reason}</div>}
-                </td>
+                <td className="py-1 pr-3"><StatusWithReason status={r.status} reason={r.status_reason} /></td>
                 <td className="py-1 pr-3 font-mono text-xs">{r.model || "—"}</td>
                 <td className="py-1 pr-3 tabular-nums">{nf.format(r.tokens)}</td>
                 <td className="py-1 pr-3 tabular-nums">{usd(r.cost_usd)}</td>
                 <td className="py-1 pr-3 tabular-nums">{r.llm_calls} / {r.tool_calls}</td>
+                <td className="py-1 pr-3 tabular-nums">
+                  {r.findings === null || r.findings === undefined ? "—" : r.findings}
+                  {r.stopped_early && <div className="font-mono text-xs text-subtle" title="Stopped early">{r.stopped_early}</div>}
+                </td>
                 <td className="py-1 pr-3 tabular-nums">{r.wall_ms === null ? "—" : `${(r.wall_ms / 1000).toFixed(1)} s`}</td>
               </tr>
             ))}
@@ -62,11 +64,14 @@ function RunsDetail({ review }) {
         </p>
       )}
       {review.error && <p className="break-words font-mono text-xs text-subtle">{review.error}</p>}
+      <Link to={`/projects/${repoId}/reviews/${review.review_id}`} className="inline-block text-sm font-medium text-brand hover:underline">
+        Open review: findings, investigation and tool trace →
+      </Link>
     </div>
   );
 }
 
-function ReviewRow({ review }) {
+function ReviewRow({ review, repoId }) {
   const [open, setOpen] = useState(false);
   const Icon = open ? ChevronDown : ChevronRight;
   return (
@@ -78,10 +83,7 @@ function ReviewRow({ review }) {
             <Icon size={14} aria-hidden="true" /> #{review.pr_number}
           </button>
         </td>
-        <td className="px-3 py-2">
-          <ReviewStatusBadge status={review.status} />
-          {review.status_reason && <div className="mt-0.5 font-mono text-xs text-subtle">{review.status_reason}</div>}
-        </td>
+        <td className="px-3 py-2"><StatusWithReason status={review.status} reason={review.status_reason} /></td>
         <td className="px-3 py-2 font-mono text-xs" title={review.head_sha || ""}>{shortSha(review.head_sha) || "—"}</td>
         <td className="px-3 py-2 text-xs">{review.trigger}</td>
         <td className="px-3 py-2 tabular-nums">{nf.format(review.tokens)}</td>
@@ -94,7 +96,7 @@ function ReviewRow({ review }) {
       </tr>
       {open && (
         <tr>
-          <td colSpan={8} className="p-0"><RunsDetail review={review} /></td>
+          <td colSpan={8} className="p-0"><RunsDetail review={review} repoId={repoId} /></td>
         </tr>
       )}
     </>
@@ -138,7 +140,7 @@ function ReviewList({ repoId }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {items.map((r) => <ReviewRow key={r.review_id} review={r} />)}
+              {items.map((r) => <ReviewRow key={r.review_id} review={r} repoId={repoId} />)}
             </tbody>
           </table>
         </div>

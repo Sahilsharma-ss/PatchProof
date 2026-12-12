@@ -7,7 +7,7 @@ Request shape, per turn:
   * tools with `strict: true`; tool_choice left at `auto` (Opus 5.5 rejects forced tool choice);
   * prompt caching: top-level `cache_control` caches the growing prefix, so every turn after the first re-reads the
     history at the cache-read price;
-  * server-side refusal fallback (`fallbacks: "default"`, beta header) unless LLM_FALLBACK=off; the model that answered is
+  * server-side refusal fallback (`fallbacks: "default"` or a named model, beta header) unless LLM_FALLBACK=off; the model that answered is
     `LLMTurn.model`.
 The assistant content of each response is appended to the transcript unchanged (required for reasoning blocks); the history
 only grows. A failed request leaves the transcript as it was.
@@ -56,10 +56,11 @@ def _tool_param(t: ToolSpec) -> dict:
     return {"name": t.name, "description": t.description, "input_schema": t.input_schema, "strict": True}
 
 
-def _user_content(message: Message) -> Any:
+def _user_content(message: Message, note: Optional[str] = None) -> Any:
     if isinstance(message, str):
-        return message
-    return [{"type": "tool_result", "tool_use_id": r.call_id, "content": r.content, "is_error": bool(r.is_error)} for r in message]
+        return message if not note else [{"type": "text", "text": message}, {"type": "text", "text": note}]
+    blocks = [{"type": "tool_result", "tool_use_id": r.call_id, "content": r.content, "is_error": bool(r.is_error)} for r in message]
+    return blocks + ([{"type": "text", "text": note}] if note else [])
 
 
 class ClaudeSession(LLMSession):
@@ -72,7 +73,7 @@ class ClaudeSession(LLMSession):
 
     def estimate_next_input_tokens(self, message: Message) -> int:
         base = self._last_context_tokens if self._last_context_tokens is not None else static_prefix_tokens(self._system, self._tools)
-        return base + int(message_chars(message) / 3.5) + 16
+        return base + int(message_chars(message) / 3.5) + 64
 
     def _request(self, messages: list[dict], max_tokens: int) -> dict:
         s = self._p.settings
@@ -87,16 +88,16 @@ class ClaudeSession(LLMSession):
         }
         if self._tools:
             req["tools"] = [_tool_param(t) for t in self._tools]
-        if s.fallback == "default":
+        if s.fallback != "off":
             req["betas"] = [FALLBACK_BETA]
-            req["fallbacks"] = "default"
+            req["fallbacks"] = "default" if s.fallback == "default" else [{"model": s.fallback}]
         return req
 
-    def send(self, message: Message, *, max_tokens: Optional[int] = None) -> LLMTurn:
+    def send(self, message: Message, *, max_tokens: Optional[int] = None, note: Optional[str] = None) -> LLMTurn:
         if not isinstance(message, str) and not message:
             raise ValueError("send() needs text or at least one tool result.")
         mt = max_tokens or self._p.settings.max_tokens
-        messages = self._messages + [{"role": "user", "content": _user_content(message)}]
+        messages = self._messages + [{"role": "user", "content": _user_content(message, note)}]
         req = self._request(messages, mt)
         started = time.monotonic()
         try:
@@ -140,6 +141,7 @@ class ClaudeProvider(LLMProvider):
         self.settings = settings
         self.model = settings.model
         self.max_tokens = settings.max_tokens
+        self.fallback_models = settings.fallback_models
         if client is None:
             import anthropic
             client = anthropic.Anthropic(timeout=settings.timeout_s, max_retries=settings.max_retries)

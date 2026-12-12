@@ -32,3 +32,12 @@ export function useReviews(repoId, params) {
     refetchInterval: (q) => (q.state.data?.items?.some((r) => ACTIVE.has(r.status)) ? POLL_MS : false),
   });
 }
+
+export function useReview(repoId, reviewId) {
+  return useQuery({
+    queryKey: ["usage", "review", String(repoId), String(reviewId)],
+    queryFn: ({ signal }) => api.getReview(repoId, reviewId, signal),
+    enabled: !!reviewId,
+    refetchInterval: (q) => (ACTIVE.has(q.state.data?.status) ? POLL_MS : false),
+  });
+}

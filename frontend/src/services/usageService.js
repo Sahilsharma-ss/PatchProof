@@ -8,6 +8,7 @@ import { request } from "./api";
  *   getMyUsage()                 { available, scope:"user", window, since, consumed, limits, remaining, review_statuses, by_agent }
  *   getRepositoryUsage(id)       same + repository, per_review_limits, per_run_limits, by_pr
  *   listReviews(id, params)      { available, total, limit, offset, items: [review with runs] }
+ *   getReview(id, reviewId)      review + each run's `result` (findings, investigation, why it stopped) and `tool_trace`
  */
 function qs(params) {
   const q = new URLSearchParams();
@@ -24,3 +25,4 @@ export const getMyUsage = (signal) => request("/api/usage/me", { signal });
 export const getRepositoryUsage = (id, { prLimit } = {}, signal) => request(`${repo(id)}/usage${qs({ pr_limit: prLimit })}`, { signal });
 export const listReviews = (id, { prNumber, status, limit, offset } = {}, signal) =>
   request(`${repo(id)}/reviews${qs({ pr_number: prNumber, status, limit, offset })}`, { signal });
+export const getReview = (id, reviewId, signal) => request(`${repo(id)}/reviews/${encodeURIComponent(reviewId)}`, { signal });

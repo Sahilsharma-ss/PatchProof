@@ -124,9 +124,10 @@ def message_chars(message: Message) -> int:
 
 class LLMSession(ABC):
     @abstractmethod
-    def send(self, message: Message, *, max_tokens: Optional[int] = None) -> LLMTurn:
+    def send(self, message: Message, *, max_tokens: Optional[int] = None, note: Optional[str] = None) -> LLMTurn:
         """Append `message` (user text or the results of the previous turn's tool calls) and return the next turn.
-        On LLMError the transcript is unchanged, so the same message can be sent again."""
+        `note` is an instruction from PatchProof itself sent after tool results as plain text (never inside a result, which
+        the model treats as untrusted data). On LLMError the transcript is unchanged, so the same message can be sent again."""
 
     @abstractmethod
     def estimate_next_input_tokens(self, message: Message) -> int:
@@ -137,6 +138,7 @@ class LLMProvider(ABC):
     name: str
     model: str
     max_tokens: int
+    fallback_models: Optional[tuple] = None         # where the provider may route a call: None none, () its choice, (m,) named
 
     @abstractmethod
     def start_session(self, *, system: str, tools: Sequence[ToolSpec] = ()) -> LLMSession: ...
@@ -155,4 +157,5 @@ class ScriptedRequest:
     message: Message
     max_tokens: int
     history_len: int = 0
+    note: Optional[str] = None
     extra: dict = field(default_factory=dict)
