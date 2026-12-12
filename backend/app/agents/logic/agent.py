@@ -82,6 +82,7 @@ class LogicAgent:
             "findings": [f.to_dict() for f in (st.findings or [])],
             "rejected_findings": [r.to_dict() for r in (st.rejected or [])],
             "investigation": {"turns": st.turn, "submissions": st.submissions, **box.stats()},
+            "seen": box.seen.spans(),                           # source shown to the model, for coverage (L3)
             "unavailable_sources": dict(sorted(box.unavailable.items())),
             "injection_signals": box.injection_signals,
             "stopped_early": st.final_mode,

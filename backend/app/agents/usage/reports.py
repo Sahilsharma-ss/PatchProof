@@ -16,6 +16,8 @@ from app.agents.core.contracts import RunStatus
 
 from .guard import remaining
 from .limits import Limits, Scope, window_start
+from app.agents.findings.store import findings_available
+
 from .store import query_consumption, tables_available, tool_trace_available
 
 STATUSES = [s.value for s in RunStatus]
@@ -117,6 +119,7 @@ def user_usage(db: Session, user_id, limits: Limits, *, now: Optional[datetime] 
         "review_statuses": _status_counts(db, [AgentReview.triggered_by_user_id == user_id, AgentReview.created_at >= since]),
         "by_agent": _by_agent(db, [AgentRun.review_id.in_(mine), AgentRun.created_at >= since]),
         "needs_attention": _needs_attention(db, user_id, since),
+        "findings": _finding_counts(db, user_id),
     }
 
 
@@ -144,6 +147,21 @@ def _needs_attention(db: Session, user_id, since) -> list[dict]:
              "repository_id": r[7], "repository": r[8]} for r in rows]
 
 
+def _finding_counts(db: Session, user_id) -> Optional[dict]:
+    """Stored findings by status in the repositories the user is linked to (all time). None when 0017 is not applied."""
+    if not findings_available(db):
+        return None
+    from database.models import AgentFinding as F
+    from database.models.user_repository import UserRepository
+    rows = db.execute(
+        select(F.status, func.count())
+        .join(UserRepository, (UserRepository.repo_id == F.repo_id) & (UserRepository.user_id == user_id)
+              & UserRepository.revoked_at.is_(None))
+        .group_by(F.status)).all()
+    got = dict(rows)
+    return {s: int(got.get(s, 0)) for s in FINDING_STATUSES}
+
+
 def _review_dict(v, runs) -> dict:
     return {
         "review_id": str(v.review_id), "pr_number": v.pr_number, "status": v.status, "status_reason": v.status_reason,
@@ -166,6 +184,10 @@ def _result_brief(result) -> dict:
     """Counts from an agent's stored result (the Logic Agent's shape), for list views. Absent keys stay None."""
     if not isinstance(result, dict):
         return {"findings": None, "stopped_early": None}
+    v = result.get("validation")
+    if isinstance(v, dict) and v.get("status") in ("CHECKED", "NOT_RUN"):         # validated at the pins (L3)
+        return {"findings": int(v.get("suspected") or 0), "rejected_findings": int(v.get("rejected_evidence") or 0),
+                "stopped_early": result.get("stopped_early")}
     f = result.get("findings")
     return {"findings": len(f) if isinstance(f, list) else None, "stopped_early": result.get("stopped_early")}
 
@@ -218,8 +240,62 @@ def review_detail(db: Session, repo_id, review_id) -> Optional[dict]:
             traces.setdefault(row.run_id, []).append({
                 "turn": row.turn, "seq": row.seq, "tool": row.tool, "arguments": row.arguments, "outcome": row.outcome,
                 "error_code": row.error_code, "result_chars": row.result_chars, "latency_ms": row.latency_ms})
+    stored = findings_available(db)
+    by_run: dict = {}
+    if stored and runs:
+        from database.models import AgentFinding
+        for row in db.execute(select(AgentFinding).where(AgentFinding.review_id == v.review_id)
+                              .order_by(AgentFinding.run_id, AgentFinding.seq)).scalars():
+            by_run.setdefault(row.run_id, []).append(finding_dict(row))
     for item, r in zip(out["runs"], runs):
         item["result"] = r.result
         item["tool_trace"] = traces.get(r.run_id, []) if has_trace else None
+        if stored:
+            item["findings"] = by_run.get(r.run_id, [])
+        else:                                       # 0017 not applied: the validated findings kept in the run's result, if any
+            vf = r.result.get("validated_findings") if isinstance(r.result, dict) else None
+            item["findings"] = vf if isinstance(vf, list) else None
     out["tool_trace_available"] = has_trace
+    out["findings_available"] = stored
     return out
+
+
+FINDING_STATUSES = ("SUSPECTED", "REJECTED_EVIDENCE", "VERIFIED")
+SEVERITIES = ("critical", "high", "medium", "low")
+
+
+def finding_dict(f) -> dict:
+    return {"finding_id": str(f.finding_id), "run_id": str(f.run_id), "review_id": str(f.review_id), "pr_number": f.pr_number,
+            "head_sha": f.head_sha, "agent": f.agent, "seq": f.seq, "local_id": f.local_id, "status": f.status,
+            "category": f.category, "severity": f.severity, "confidence": f.confidence, "pr_relation": f.pr_relation,
+            "title": f.title, "explanation": f.explanation, "trigger": f.trigger_example, "symbol": f.symbol, "path": f.path,
+            "start_line": f.start_line, "end_line": f.end_line, "version": f.version, "evidence": f.evidence,
+            "affected_symbols": f.affected_symbols, "rejection_reasons": f.rejection_reasons, "merged_from": f.merged_from,
+            "merged_titles": f.merged_titles, "created_at": f.created_at.isoformat() if f.created_at else None}
+
+
+def list_findings(db: Session, repo_id, *, status: Optional[str] = "SUSPECTED", severity: Optional[str] = None,
+                  pr_number: Optional[int] = None, limit: int = 50, offset: int = 0) -> dict:
+    """Stored findings of one repository, newest review first. Defaults to SUSPECTED: rejected ones are records, not findings."""
+    if status is not None and status not in FINDING_STATUSES:
+        raise ValueError(f"status must be one of {', '.join(FINDING_STATUSES)}")
+    if severity is not None and severity not in SEVERITIES:
+        raise ValueError(f"severity must be one of {', '.join(SEVERITIES)}")
+    if not tables_available(db) or not findings_available(db):
+        return unavailable("findings")
+    from database.models import AgentFinding as F
+    limit, offset = min(max(int(limit), 1), MAX_PAGE), max(int(offset), 0)
+    where = [F.repo_id == repo_id]
+    if status is not None:
+        where.append(F.status == status)
+    if severity is not None:
+        where.append(F.severity == severity)
+    if pr_number is not None:
+        where.append(F.pr_number == pr_number)
+    total = db.execute(select(func.count()).select_from(F).where(*where)).scalar()
+    rows = db.execute(select(F).where(*where).order_by(F.created_at.desc(), F.review_id, F.seq)
+                      .limit(limit).offset(offset)).scalars().all()
+    counts = dict(db.execute(select(F.status, func.count()).where(F.repo_id == repo_id).group_by(F.status)).all())
+    return {"available": True, "total": int(total), "limit": limit, "offset": offset,
+            "counts": {s: int(counts.get(s, 0)) for s in FINDING_STATUSES},
+            "findings": [finding_dict(r) for r in rows]}

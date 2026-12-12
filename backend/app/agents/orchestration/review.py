@@ -31,6 +31,7 @@ from app.agents.context.builder import InitialContext, build_initial_context
 from app.agents.context.pinned import PinnedPr
 from app.agents.core.contracts import Agent, AgentOutcome, AgentRunContext, RunStatus
 from app.agents.core.errors import AgentError, BudgetExhausted, ConfigurationError, StaleSnapshot
+from app.agents.findings import apply_to_result, has_findings, process_findings, record_findings, summary_text
 from app.agents.llm.base import LLMError, LLMProvider
 from app.agents.llm.pricing import PriceBook
 from app.agents.usage.guard import Consumption, UsageGuard
@@ -235,7 +236,32 @@ class ReviewOrchestrator:
             logger.exception("review %s: agent %s crashed", review_id, agent.name)
             outcome = AgentOutcome(RunStatus.FAILED, "INTERNAL_ERROR", error=_text(e))
 
+        self._findings(agent.name, outcome, pinned, context, run_id=run_id, review_id=review_id, access=access,
+                       pr_number=pr_number, persisted=run_budget is not None)
         wall_ms = int((self._clock() - started) * 1000)
         self._safe("finish_run", self.store.finish_run if self.store else None, run_id, outcome.status,
                    reason=outcome.reason, summary=outcome.summary, result=outcome.result, error=outcome.error, wall_ms=wall_ms)
         return outcome, stops_review
+
+    def _findings(self, agent: str, outcome: AgentOutcome, pinned: PinnedPr, context: InitialContext, *, run_id, review_id,
+                  access: RepoAccess, pr_number: int, persisted: bool) -> None:
+        """
+        L3: validate the run's findings (complete or partial) at the pins, deduplicate, add coverage, store them. Runs after the
+        agent and outside its budgets (no LLM call). A failure here is logged and recorded in the result; it never changes how
+        the run ended.
+        """
+        if not has_findings(outcome.result):
+            return
+        try:
+            report = process_findings(pinned, context, agent, outcome.result)
+        except Exception as e:                              # noqa: BLE001
+            logger.exception("review %s: findings validation of %s failed", review_id, agent)
+            outcome.result["validation"] = {"status": "FAILED", "reason": "INTERNAL_ERROR", "error": _text(e)}
+            return
+        apply_to_result(outcome.result, report)
+        if outcome.summary is not None and outcome.result.get("summary") is not None:
+            outcome.summary = summary_text(report)
+        if persisted:
+            self._safe("record_findings", record_findings, self.store, run_id=run_id, review_id=review_id,
+                       repo_id=access.repo_id, pr_number=pr_number, head_sha=pinned.pins.head_sha, agent=agent,
+                       records=report.records)

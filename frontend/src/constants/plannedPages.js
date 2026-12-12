@@ -30,11 +30,6 @@ export const PLANNED = {
     summary: "Details of one scan: counts, language distribution, parse errors and skipped files.",
     needs: [["GET", "/api/projects/{id}/scans/{scanId}", "Scan metadata, per-file results, errors"]],
   },
-  findings: {
-    title: "Findings",
-    summary: "All findings across review runs, filterable by severity, verification status and category.",
-    needs: [["GET", "/api/projects/{id}/findings", "Paginated findings with filters"]],
-  },
   knowledgeBase: {
     title: "Knowledge Base",
     summary: "Explore files, symbols, parameters, imports and calls stored for this repository.",

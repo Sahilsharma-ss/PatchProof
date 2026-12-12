@@ -41,3 +41,11 @@ export function useReview(repoId, reviewId) {
     refetchInterval: (q) => (ACTIVE.has(q.state.data?.status) ? POLL_MS : false),
   });
 }
+
+export function useFindings(repoId, params) {
+  return useQuery({
+    queryKey: ["usage", "findings", String(repoId), params],
+    queryFn: ({ signal }) => api.listFindings(repoId, params, signal),
+    placeholderData: keepPreviousData,
+  });
+}

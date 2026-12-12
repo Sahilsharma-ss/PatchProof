@@ -43,3 +43,12 @@ export function reasonText(code) {
   if (m) return `The ${DIMS[m[2]]} limit for ${SCOPES[m[1]]} was reached; partial results were kept.`;
   return null;
 }
+
+/** The validated findings of a run: stored rows, else those kept in the result, else the agent's own list (older runs). */
+export function runFindings(run) {
+  const r = run.result;
+  if (Array.isArray(run.findings)) return { list: run.findings, validated: true };
+  if (r && Array.isArray(r.validated_findings)) return { list: r.validated_findings, validated: true };
+  if (r && Array.isArray(r.findings)) return { list: r.findings, validated: false };
+  return null;
+}

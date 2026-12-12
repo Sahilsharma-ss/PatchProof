@@ -37,6 +37,20 @@ class SeenSources:
     def paths(self) -> list[str]:
         return sorted({p for _, p in self._blocks})
 
+    def spans(self, max_paths: int = 500) -> dict:
+        """{version: {path: [[first, last], ...]}}: merged line ranges shown, for coverage (bounded, JSON-serializable)."""
+        out: dict = {}
+        for (version, path), blocks in sorted(self._blocks.items())[:max_paths]:
+            ranges = sorted((s, s + max(len(lines), 1) - 1) for s, lines in blocks)
+            merged: list[list[int]] = []
+            for a, b in ranges:
+                if merged and a <= merged[-1][1] + 1:
+                    merged[-1][1] = max(merged[-1][1], b)
+                else:
+                    merged.append([a, b])
+            out.setdefault(version, {})[path] = merged
+        return out
+
     def locate(self, version: str, path: str, quote: str) -> Optional[tuple[int, int]]:
         """(first, last) line numbers where the quote's non-blank lines occur consecutively, or None."""
         want = [_norm(x) for x in quote.splitlines() if _norm(x)]

@@ -32,6 +32,7 @@ class InitialContext:
     rendered_symbols: int = 0                 # symbols that made it into the text with their source
     compacted_symbols: list[str] = field(default_factory=list)   # in the text without source (budget)
     dropped_symbols: list[str] = field(default_factory=list)     # not in the text at all (budget)
+    source_shown: Optional[list[int]] = None  # indexes into bundle.symbols whose source is in the text; None: not rendered
 
     def stats(self) -> dict:
         b = self.bundle

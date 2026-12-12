@@ -3,7 +3,7 @@ import { AlertTriangle, FileSearch, ListTree, ShieldAlert } from "lucide-react";
 
 import { StatusBadge } from "../common/StatusBadge";
 import { nf } from "../../utils/format";
-import { reasonText } from "../../utils/usage";
+import { reasonText, runFindings } from "../../utils/usage";
 
 /**
  * What one agent run produced, from its stored `result` and `tool_trace` (GET /reviews/{id}). Agents that do not use the
@@ -13,15 +13,25 @@ import { reasonText } from "../../utils/usage";
 
 const SEVERITY_TONE = { critical: "danger", high: "danger", medium: "warning", low: "neutral" };
 
+const STATUS_LABEL = {
+  SUSPECTED: "Suspected (not executed)",
+  REJECTED_EVIDENCE: "Rejected: evidence",
+  VERIFIED: "Verified",
+};
+
+const lines = (a, b) => (b && b !== a ? `${a}-${b}` : `${a}`);
+
 function Evidence({ items }) {
   return (
     <ul className="mt-2 space-y-2">
       {items.map((e, i) => (
         <li key={i}>
           <div className="text-xs text-muted">
-            <span className="font-mono">{e.path}:{e.start_line}{e.end_line !== e.start_line ? `-${e.end_line}` : ""}</span>{" "}
+            <span className="font-mono">{e.path}:{lines(e.start_line, e.end_line)}</span>{" "}
             ({e.version === "pr" ? "pull request" : "base"})
-            {e.verified_lines ? " · quote checked" : ""}
+            {e.valid === true && e.verified_lines && ` · confirmed at lines ${lines(e.verified_lines[0], e.verified_lines[1])}`}
+            {e.valid === undefined && e.verified_lines ? " · quote checked" : ""}
+            {e.valid === false && <span className="text-warning"> · not confirmed: {e.problem}</span>}
           </div>
           <pre className="mt-1 overflow-x-auto rounded-md bg-surface-2 p-2 font-mono text-xs">{e.quote}</pre>
         </li>
@@ -30,28 +40,84 @@ function Evidence({ items }) {
   );
 }
 
+function FindingCard({ f }) {
+  const merged = (f.merged_titles || []).length > 1;
+  return (
+    <li className="rounded-lg border border-line p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <StatusBadge tone={SEVERITY_TONE[f.severity] || "neutral"}>{f.severity}</StatusBadge>
+        <StatusBadge tone={f.status === "SUSPECTED" ? "ai" : "warning"}>{STATUS_LABEL[f.status] || f.status}</StatusBadge>
+        <span className="text-xs text-muted">{(f.category || "").replace(/_/g, " ")}
+          {f.pr_relation && ` · ${f.pr_relation === "introduced" ? "introduced by this PR" : "exposed by this PR"}`}
+          {f.confidence && ` · ${f.confidence} confidence`}</span>
+      </div>
+      <h4 className="mt-2 font-medium">{f.title}</h4>
+      <p className="font-mono text-xs text-subtle">
+        {f.symbol ? `${f.symbol} · ` : ""}{f.path}:{lines(f.start_line, f.end_line)}{f.version === "base" ? " (base)" : ""}
+      </p>
+      {merged && (
+        <p className="mt-1 text-xs text-muted">Merged from {f.merged_titles.length} reports: {f.merged_titles.join("; ")}</p>
+      )}
+      {(f.rejection_reasons || []).length > 0 && (
+        <ul className="mt-2 list-disc pl-5 text-xs text-warning">
+          {f.rejection_reasons.map((r, i) => <li key={i}>{r}</li>)}
+        </ul>
+      )}
+      {f.explanation && <p className="mt-2 text-sm">{f.explanation}</p>}
+      {f.trigger && <p className="mt-1 text-sm"><span className="text-muted">Trigger: </span>{f.trigger}</p>}
+      {(f.affected_symbols || []).length > 0 && (
+        <p className="mt-1 text-xs text-muted">Affected symbols:{" "}
+          <span className="font-mono">{f.affected_symbols.map((s) => s.qualified_name).join(", ")}</span></p>
+      )}
+      <Evidence items={f.evidence || []} />
+    </li>
+  );
+}
+
+const keyOf = (f, i) => f.finding_id || f.local_id || f.id || i;
+
 export function Findings({ findings }) {
   if (!findings.length) {
     return <p className="text-sm text-muted">No suspected logic bug was reported for this pull request.</p>;
   }
+  return <ol className="space-y-4">{findings.map((f, i) => <FindingCard key={keyOf(f, i)} f={f} />)}</ol>;
+}
+
+function RejectedFindings({ findings }) {
+  const [open, setOpen] = useState(false);
+  if (!findings.length) return null;
   return (
-    <ol className="space-y-4">
-      {findings.map((f) => (
-        <li key={f.id} className="rounded-lg border border-line p-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge tone={SEVERITY_TONE[f.severity] || "neutral"}>{f.severity}</StatusBadge>
-            <StatusBadge tone="ai">{f.status === "SUSPECTED" ? "Suspected (not executed)" : f.status}</StatusBadge>
-            <span className="text-xs text-muted">{f.category.replace(/_/g, " ")} · {f.pr_relation === "introduced"
-              ? "introduced by this PR" : "exposed by this PR"} · {f.confidence} confidence</span>
-          </div>
-          <h4 className="mt-2 font-medium">{f.title}</h4>
-          <p className="font-mono text-xs text-subtle">{f.symbol} · {f.path}:{f.start_line}</p>
-          <p className="mt-2 text-sm">{f.explanation}</p>
-          <p className="mt-1 text-sm"><span className="text-muted">Trigger: </span>{f.trigger}</p>
-          <Evidence items={f.evidence} />
-        </li>
-      ))}
-    </ol>
+    <div>
+      <button type="button" className="flex items-center gap-1 text-sm font-medium" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <AlertTriangle size={14} className="text-warning" aria-hidden="true" />
+        {open ? "Hide" : "Show"} {findings.length} rejected finding{findings.length === 1 ? "" : "s"} (evidence not confirmed)
+      </button>
+      {open && <ol className="mt-2 space-y-4">{findings.map((f, i) => <FindingCard key={keyOf(f, i)} f={f} />)}</ol>}
+    </div>
+  );
+}
+
+export function Coverage({ coverage }) {
+  if (!coverage || !coverage.available) return null;
+  const missing = coverage.symbols_not_reviewed || [];
+  return (
+    <div className="text-sm">
+      <h4 className="mb-1 text-xs font-medium text-muted">Coverage</h4>
+      <p>
+        {nf.format(coverage.reviewed)} of {nf.format(coverage.symbols_total)} changed symbols had their source in front of the
+        agent{coverage.not_reviewed ? `; ${nf.format(coverage.not_reviewed)} were not looked at` : ""}.
+      </p>
+      {coverage.not_looked_up > 0 && (
+        <p className="text-xs text-muted">{nf.format(coverage.not_looked_up)} {coverage.not_looked_up_reason}.</p>
+      )}
+      {missing.length > 0 && (
+        <ul className="mt-1 text-xs text-muted">
+          {missing.slice(0, 20).map((s, i) => (
+            <li key={i}><span className="font-mono">{s.qualified_name || s.path}</span> ({s.change}): {s.reason}</li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -83,7 +149,7 @@ function Investigation({ result }) {
 function Gaps({ result }) {
   const unavailable = Object.entries(result.unavailable_sources || {});
   const injections = result.injection_signals || [];
-  const rejected = result.rejected_findings || [];
+  const rejected = result.validation ? [] : result.rejected_findings || [];   // validated runs list them with reasons
   if (!unavailable.length && !injections.length && !rejected.length && !result.stopped_early) return null;
   return (
     <div className="space-y-2 text-sm">
@@ -153,18 +219,25 @@ export function ToolTrace({ rows }) {
 /** Everything a run produced. */
 export function RunReport({ run }) {
   const r = run.result;
+  const found = runFindings(run);
   return (
     <div className="space-y-4">
       {run.error && <p className="break-words font-mono text-xs text-subtle">{run.error}</p>}
       {r && r.summary && <p className="text-sm">{r.summary}</p>}
-      {r && Array.isArray(r.findings) && (
-        <div>
-          <h4 className="mb-2 text-sm font-medium">
+      {found && (
+        <div className="space-y-3">
+          <h4 className="text-sm font-medium">
             Findings{run.status !== "COMPLETED" ? " so far (partial)" : ""}
           </h4>
-          <Findings findings={r.findings} />
+          {found.validated && r?.validation?.status === "NOT_RUN" && (
+            <p className="text-xs text-warning">The findings could not be re-checked at the pinned commit
+              ({r.validation.reason}); none is reported as suspected.</p>
+          )}
+          <Findings findings={found.validated ? found.list.filter((f) => f.status !== "REJECTED_EVIDENCE") : found.list} />
+          {found.validated && <RejectedFindings findings={found.list.filter((f) => f.status === "REJECTED_EVIDENCE")} />}
         </div>
       )}
+      {r && <Coverage coverage={r.coverage} />}
       {r && <Gaps result={r} />}
       {r && r.investigation && <Investigation result={r} />}
       {!r && <p className="text-sm text-subtle">This run stored no result.</p>}

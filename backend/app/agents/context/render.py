@@ -131,7 +131,7 @@ def render_context(ctx: InitialContext) -> str:
     used = sum(estimate_tokens(p) for p in parts)
     reserve = 400                                                  # room for the closing "not included" section
 
-    blocks, compacted, dropped, full = [], [], [], 0
+    blocks, compacted, dropped, full, shown = [], [], [], 0, []
     for i, s in enumerate(b.symbols, 1):
         name = f"{s.change} {s.qualified_name or s.path}"
         for with_source in (True, False):
@@ -142,6 +142,7 @@ def render_context(ctx: InitialContext) -> str:
                 used += cost
                 if with_source:
                     full += 1
+                    shown.append(i - 1)
                 else:
                     compacted.append(name)
                 break
@@ -179,4 +180,5 @@ def render_context(ctx: InitialContext) -> str:
     ctx.text = "\n\n".join(parts) + "\n"
     ctx.tokens_estimate = estimate_tokens(ctx.text)
     ctx.rendered_symbols, ctx.compacted_symbols, ctx.dropped_symbols = full, compacted, dropped
+    ctx.source_shown = shown
     return ctx.text

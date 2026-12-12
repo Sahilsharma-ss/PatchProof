@@ -74,8 +74,8 @@ export default function ReviewDetail() {
         <StatusWithReason status={v.status} reason={v.status_reason} />
       </header>
       <p className="text-sm text-muted">
-        Findings are <strong>suspected</strong>: each is backed by quoted source the agent was shown, but nothing has been
-        executed. Total for this review: {nf.format(v.tokens)} tokens, {usd(v.cost_usd)}, {v.llm_calls} LLM calls,
+        Findings are <strong>suspected</strong>: the code each one quotes was re-read at the pinned commit and says what was
+        quoted, but nothing has been executed. Findings whose evidence could not be confirmed are kept as rejected. Total for this review: {nf.format(v.tokens)} tokens, {usd(v.cost_usd)}, {v.llm_calls} LLM calls,
         {" "}{v.tool_calls} tool calls.
       </p>
       {v.runs.length === 0 ? (

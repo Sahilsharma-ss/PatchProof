@@ -82,7 +82,7 @@ def test_tables_exist_on_the_test_database(prw):
         assert tables_available(s)
         rls = dict(s.execute(text("SELECT relname, relrowsecurity FROM pg_class WHERE relname LIKE 'agent_%' AND relkind='r'")).all())
     assert rls == {"agent_reviews": True, "agent_runs": True, "agent_llm_calls": True, "agent_budget_reservations": True,
-                   "agent_tool_calls": True}
+                   "agent_tool_calls": True, "agent_findings": True}
 
 
 def test_store_round_trip_counters_and_window_consumption(prw):

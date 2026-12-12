@@ -48,6 +48,7 @@ function RunsDetail({ review, repoId }) {
                 <td className="py-1 pr-3 tabular-nums">{r.llm_calls} / {r.tool_calls}</td>
                 <td className="py-1 pr-3 tabular-nums">
                   {r.findings === null || r.findings === undefined ? "—" : r.findings}
+                  {r.rejected_findings > 0 && <span className="text-xs text-subtle"> (+{r.rejected_findings} rejected)</span>}
                   {r.stopped_early && <div className="font-mono text-xs text-subtle" title="Stopped early">{r.stopped_early}</div>}
                 </td>
                 <td className="py-1 pr-3 tabular-nums">{r.wall_ms === null ? "—" : `${(r.wall_ms / 1000).toFixed(1)} s`}</td>

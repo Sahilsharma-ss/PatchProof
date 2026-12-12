@@ -79,6 +79,45 @@ describe("review detail page", () => {
     expect(within(card).getByText(/instruction-like passage .*evil.py.*treated as data/)).toBeInTheDocument();
   });
 
+  it("shows validated findings: confirmed evidence, merged reports, rejected ones on request, and coverage", async () => {
+    const checked = { ...finding, local_id: "L1+L2", finding_id: "f-1", merged_from: ["L1", "L2"],
+      merged_titles: ["checkout() still passes a percentage", "Unit mismatch at the call site"],
+      affected_symbols: [{ symbol_id: "s1", qualified_name: "shop.checkout", version: "pr" }], rejection_reasons: [],
+      evidence: [{ ...evidence[0], valid: true, problem: null }, { ...evidence[1], valid: true, problem: null }] };
+    const rejected = { ...finding, local_id: "L3", finding_id: "f-2", title: "Call site past the end", status: "REJECTED_EVIDENCE",
+      rejection_reasons: ["location: lines 5-45 are outside checkout.py (pr), which has 5 lines"], merged_titles: [],
+      evidence: [{ ...evidence[0], valid: false, problem: "the quote is not in checkout.py (pr) at lines 5-5", verified_lines: null }] };
+    const coverage = { available: true, symbols_total: 4, reviewed: 2, not_reviewed: 2, not_looked_up: 1,
+      not_looked_up_reason: "not looked up when the context was built",
+      symbols_reviewed: [], symbols_not_reviewed: [{ qualified_name: "paginate", path: "p.py", change: "ADDED",
+        reason: "left out of the initial context by the token budget and not fetched" }] };
+    const result = { ...run().result, validation: { status: "CHECKED", suspected: 1, rejected_evidence: 1 }, coverage,
+      rejected_findings: [{ title: "Invented", reasons: ["x"], raw: {} }] };
+    show(review({ findings_available: true, runs: [run({ findings: [checked, rejected], result })] }));
+    const card = await screen.findByRole("region", { name: /Logic agent/ });
+    expect(within(card).getAllByText(/confirmed at lines 5/).length).toBeGreaterThan(0);
+    expect(within(card).getByText(/Merged from 2 reports/)).toBeInTheDocument();
+    expect(within(card).getByText("shop.checkout")).toBeInTheDocument();
+    expect(within(card).queryByText("Call site past the end")).not.toBeInTheDocument();
+    expect(within(card).queryByText(/proposed finding was rejected/)).not.toBeInTheDocument();   // listed with reasons instead
+    await userEvent.click(within(card).getByRole("button", { name: /Show 1 rejected finding/ }));
+    expect(within(card).getByText("Call site past the end")).toBeInTheDocument();
+    expect(within(card).getByText(/outside checkout.py \(pr\), which has 5 lines/)).toBeInTheDocument();
+    expect(within(card).getByText(/not confirmed: the quote is not in checkout.py/)).toBeInTheDocument();
+    expect(within(card).getByText(/2 of 4 changed symbols had their source in front of the agent; 2 were not looked at/))
+      .toBeInTheDocument();
+    expect(within(card).getByText(/paginate/)).toBeInTheDocument();
+  });
+
+  it("says so when the findings could not be re-checked at the pinned commit", async () => {
+    const result = { ...run().result, validation: { status: "NOT_RUN", reason: "STALE_SNAPSHOT" },
+      validated_findings: [{ ...finding, status: "REJECTED_EVIDENCE", rejection_reasons: ["could not be validated"] }] };
+    show(review({ findings_available: false, runs: [run({ findings: null, result })] }));
+    const card = await screen.findByRole("region", { name: /Logic agent/ });
+    expect(within(card).getByText(/could not be re-checked at the pinned commit/)).toBeInTheDocument();
+    expect(within(card).getByText(/No suspected logic bug was reported/)).toBeInTheDocument();
+  });
+
   it("says when the trace is not recorded on this database instead of showing an empty list", async () => {
     show(review({ tool_trace_available: false, runs: [run({ tool_trace: null })] }));
     expect(await screen.findByText(/tool-call trace is not recorded on this database/)).toBeInTheDocument();

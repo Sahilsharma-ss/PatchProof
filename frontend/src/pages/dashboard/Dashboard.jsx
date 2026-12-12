@@ -65,11 +65,13 @@ export default function Dashboard() {
           <MetricCard label="Active pull requests" icon={GitPullRequest} />
           <MetricCard label={u ? `Completed review runs ${windowLabel(u)}` : "Completed review runs"} icon={FlaskConical}
             value={u ? u.review_statuses.COMPLETED : undefined} loading={usage.isPending} />
+          <MetricCard label="Suspected findings" icon={ShieldAlert} value={u?.findings ? u.findings.SUSPECTED : undefined}
+            loading={usage.isPending} hint={u?.findings ? "Evidence confirmed at the pinned commit; not executed" : undefined} />
           <MetricCard label="Verified findings" icon={Bug} />
-          <MetricCard label="Unresolved critical findings" icon={ShieldAlert} />
         </div>
         <p className="mt-2 text-xs text-subtle">
-          Pull request and finding metrics appear once those features are available in the backend.
+          Verified findings need execution-based verification, which is not built yet. Pull request metrics appear once
+          that feature is available in the backend.
         </p>
       </section>
 

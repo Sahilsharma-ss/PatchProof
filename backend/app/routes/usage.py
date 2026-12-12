@@ -69,3 +69,15 @@ def repository_review(review_id: uuid.UUID, access: RepoAccess = Depends(get_acc
     if detail is None:
         raise HTTPException(status_code=404, detail="Review not found.")
     return detail
+
+
+@router.get("/api/repositories/{repository_id}/findings", response_model=dict)
+def repository_findings(status: Optional[str] = Query("SUSPECTED"), severity: Optional[str] = Query(None),
+                        pr_number: Optional[int] = Query(None, ge=1), limit: int = Query(50, ge=1, le=reports.MAX_PAGE),
+                        offset: int = Query(0, ge=0), access: RepoAccess = Depends(get_access), db: Session = Depends(get_db)):
+    """Validated findings of one repository (L3). `status=ALL` lists every status, rejected records included."""
+    try:
+        return reports.list_findings(db, access.repo_id, status=None if status == "ALL" else status, severity=severity,
+                                     pr_number=pr_number, limit=limit, offset=offset)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))

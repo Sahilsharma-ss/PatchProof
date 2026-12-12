@@ -8,7 +8,9 @@ import { request } from "./api";
  *   getMyUsage()                 { available, scope:"user", window, since, consumed, limits, remaining, review_statuses, by_agent }
  *   getRepositoryUsage(id)       same + repository, per_review_limits, per_run_limits, by_pr
  *   listReviews(id, params)      { available, total, limit, offset, items: [review with runs] }
- *   getReview(id, reviewId)      review + each run's `result` (findings, investigation, why it stopped) and `tool_trace`
+ *   getReview(id, reviewId)      review + each run's `result` (findings, investigation, why it stopped), `tool_trace` and
+ *                                validated `findings` (null when the findings table does not exist)
+ *   listFindings(id, params)     { available, total, limit, offset, counts:{SUSPECTED,REJECTED_EVIDENCE,VERIFIED}, findings }
  */
 function qs(params) {
   const q = new URLSearchParams();
@@ -26,3 +28,5 @@ export const getRepositoryUsage = (id, { prLimit } = {}, signal) => request(`${r
 export const listReviews = (id, { prNumber, status, limit, offset } = {}, signal) =>
   request(`${repo(id)}/reviews${qs({ pr_number: prNumber, status, limit, offset })}`, { signal });
 export const getReview = (id, reviewId, signal) => request(`${repo(id)}/reviews/${encodeURIComponent(reviewId)}`, { signal });
+export const listFindings = (id, { status, severity, prNumber, limit, offset } = {}, signal) =>
+  request(`${repo(id)}/findings${qs({ status, severity, pr_number: prNumber, limit, offset })}`, { signal });

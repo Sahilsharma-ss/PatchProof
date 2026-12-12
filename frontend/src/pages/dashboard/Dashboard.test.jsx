@@ -33,6 +33,7 @@ describe("dashboard agent usage", () => {
           cost_unknown_calls: 0, avg_wall_ms: null, statuses }],
         needs_attention: [{ review_id: "r-9", pr_number: 1, status: "INCOMPLETE", status_reason: "STALE_SNAPSHOT", error: null,
           finished_at: null, created_at: "2026-12-12T10:00:00+00:00", repository_id: 991361111, repository: "acme/corbett" }],
+        findings: { SUSPECTED: 3, REJECTED_EVIDENCE: 2, VERIFIED: 0 },
       } }),
     });
     renderDashboard();
@@ -47,6 +48,11 @@ describe("dashboard agent usage", () => {
     expect(within(attention).getByRole("link", { name: "acme/corbett #1" })).toHaveAttribute("href", "/projects/991361111/reviews/r-9");
     expect(within(attention).getByText(/changed while the review ran/)).toBeInTheDocument();
     expect(within(attention).getByText("STALE_SNAPSHOT")).toBeInTheDocument();
+    const suspected = screen.getByText("Suspected findings").closest("div").parentElement;
+    expect(within(suspected).getByText("3")).toBeInTheDocument();
+    expect(within(suspected).getByText(/not executed/)).toBeInTheDocument();
+    const verified = screen.getByText("Verified findings").closest("div").parentElement;
+    expect(within(verified).getByText("Not available yet")).toBeInTheDocument();     // nothing produces VERIFIED yet
   });
 
   it("keeps review metrics unavailable when the backend does not record usage", async () => {

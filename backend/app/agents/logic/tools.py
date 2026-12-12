@@ -193,9 +193,11 @@ class ToolBox:
 
     def seed_from_context(self, ctx) -> None:
         """Register the sources of the initial context as seen (they are evidence the model was shown)."""
-        for s in ctx.bundle.symbols:
-            self.seen.add("pr", s.path, s.source_start_line, s.source)
-            self.seen.add("base", s.path, s.base_source_start_line, s.base_source)
+        shown = getattr(ctx, "source_shown", None)
+        for i, s in enumerate(ctx.bundle.symbols):
+            if shown is None or i in shown:            # source the budget left out of the text was never shown
+                self.seen.add("pr", s.path, s.source_start_line, s.source)
+                self.seen.add("base", s.path, s.base_source_start_line, s.base_source)
             for err, ver in ((s.source_error, "pr"), (s.base_source_error, "base")):
                 if err:
                     self.unavailable[f"{ver}:{s.path}"] = err
