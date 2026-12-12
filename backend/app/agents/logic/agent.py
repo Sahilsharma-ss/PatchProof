@@ -210,9 +210,10 @@ class LogicAgent:
             st.findings, st.rejected = accepted, rejected
             lines = [f"- {r.title!r}: " + "; ".join(r.reasons[:4]) for r in rejected]
             results[first.id] = ToolResult(first.id, (
-                f"{len(accepted)} finding(s) accepted, {len(rejected)} rejected because their evidence could not be checked:\n"
-                + "\n".join(lines) + "\nResubmit the complete review (all findings you stand by), with quotes copied exactly from "
-                "source you were shown, or leave a finding out if you cannot support it. Read the source first if needed."),
+                f"{len(accepted)} finding(s) accepted, {len(rejected)} rejected for these problems:\n"
+                + "\n".join(lines) + "\nResubmit the complete review (all findings you stand by) with exactly these problems fixed: "
+                "every required field present, quotes copied exactly from source you were shown. Leave a finding out if you "
+                "cannot support it. Read the source first if needed."),
                 is_error=True)
             return False
         st.summary, st.findings, st.rejected = summary, accepted, rejected

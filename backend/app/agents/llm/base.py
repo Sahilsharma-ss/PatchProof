@@ -76,6 +76,7 @@ class LLMTurn:
     model: str                                      # the model that actually answered (may differ after a fallback)
     latency_ms: int = 0
     request_id: Optional[str] = None
+    retry_wait_ms: int = 0                          # part of latency_ms spent waiting before retries (rate limits, 5xx)
     raw_stop_reason: Optional[str] = None
     refusal_category: Optional[str] = None
 

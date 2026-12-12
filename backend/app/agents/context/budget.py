@@ -7,6 +7,9 @@ Budget of the initial review context, from the environment:
     PATCHPROOF_CONTEXT_MAX_CALLEES            10      resolved callees listed per symbol
     PATCHPROOF_CONTEXT_MAX_IMPACT_NODES       30      nearest impact nodes listed
     PATCHPROOF_CONTEXT_MAX_CHANGED_REFERENCES 10      changed references attached per symbol
+    PATCHPROOF_CONTEXT_MAX_FILES              150     paths of the PR's file tree listed (so the agent need not guess paths)
+    PATCHPROOF_CONTEXT_MAX_CALLER_SOURCES     8       unchanged direct callers of changed symbols shown with their source
+    PATCHPROOF_CONTEXT_MAX_CALLER_LINES       60      longest caller shown whole (longer ones are listed, not shown)
     PATCHPROOF_CONTEXT_SECONDS                60      wall-clock budget for the database reads (remote databases: ~1 s per symbol)
     PATCHPROOF_CONTEXT_STATEMENT_TIMEOUT_MS   15000   per SQL statement while building
 """
@@ -27,6 +30,9 @@ class ContextBudget:
     max_callees: int = 10
     max_impact_nodes: int = 30
     max_changed_references: int = 10
+    max_files: int = 150
+    max_caller_sources: int = 8
+    max_caller_lines: int = 60
     seconds: int = 60
     statement_timeout_ms: int = 15_000
 

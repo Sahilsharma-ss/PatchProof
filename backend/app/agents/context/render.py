@@ -2,7 +2,8 @@
 Render the initial context as the first message of an agent, within `ContextBudget.max_tokens` (estimated).
 
 Order of priority: header and pins, changed files, then each changed symbol in risk order with its before/after source, direct
-callers and changed references, then the impact summary, then an explicit list of what was cut. When a symbol's full block
+callers and changed references, then the source of unchanged direct callers, then the PR's file tree (paths only), then the
+impact summary, then an explicit list of what was cut. The file tree is placed after the changed files in the text. When a symbol's full block
 does not fit, a compact block (identity, ids, callers, no source) is tried; when that does not fit either, the symbol is
 listed only by name in the "not included" section. Nothing is dropped without being named, so the agent knows what to fetch.
 
@@ -16,7 +17,7 @@ from typing import Optional
 from app.agents.llm.base import estimate_tokens
 from app.retrieval.review_context import ReviewSymbol
 
-from .builder import InitialContext
+from .builder import CallerSource, InitialContext
 
 FENCE_LANG = {"python": "python", "javascript": "javascript", "typescript": "typescript", "java": "java", "sql": "sql",
               "html": "html", "css": "css"}
@@ -111,6 +112,32 @@ def _symbol_block(i: int, s: ReviewSymbol, lang_of: dict, *, with_source: bool) 
     return "\n".join(out)
 
 
+def _caller_block(c: CallerSource, lang: str, changed_paths: set) -> str:
+    same = "this file is unchanged, so base is identical" if c.path not in changed_paths else "this symbol is unchanged; its file has other changes"
+    what = "whole file, " if c.whole_file else ""
+    names = ", ".join([c.qualified_name] + c.also)
+    return "\n".join([f"### Caller {names} in {c.path} (calls {', '.join(c.calls) or 'a changed symbol'})",
+                      f"ids: pr={c.symbol_id}",
+                      f"Source (PR, {what}lines {c.start_line}-{c.end_line}; {same}):", _fence(c.text, lang)])
+
+
+def _tree(ctx: InitialContext, changed_paths: set) -> Optional[str]:
+    if not ctx.files:
+        return None
+    total = ctx.summary.files.effective_files
+    lines = [f"## Files in the pull request's view ({len(ctx.files)}{f' of {total}' if ctx.files_more else ''}; "
+             "use list_files for more)" if ctx.files_more else f"## Files in the pull request's view ({len(ctx.files)})"]
+    lines.extend(file_line(f, changed_paths) for f in ctx.files)
+    return "\n".join(lines)
+
+
+def file_line(f, changed_paths: set) -> str:
+    """One file of a listing (also the list_files tool): path (N lines, test, changed)."""
+    tags = [t for t in (f"{f.line_count} lines" if f.line_count is not None else None, "test" if f.is_test else None,
+                        "changed" if f.path in changed_paths else None) if t]
+    return f"- {f.path}" + (f" ({', '.join(tags)})" if tags else "")
+
+
 def _impact(ctx: InitialContext) -> Optional[str]:
     b = ctx.bundle
     if not b.impact_available or not b.impact_nodes:
@@ -150,6 +177,38 @@ def render_context(ctx: InitialContext) -> str:
             dropped.append(name)
     if blocks:
         parts.append(f"## Changed symbols ({len(b.symbols)} looked up of {b.symbols_total}, highest risk first)\n\n" + "\n\n".join(blocks))
+
+    changed_paths = {f.path for f in b.changed_files}
+    lang_by_ext = {f.path: f.language for f in ctx.files}
+    cblocks, cshown, clisted = [], [], []
+    for k, c in enumerate(ctx.callers):
+        block = None
+        if c.text is not None:
+            block = _caller_block(c, FENCE_LANG.get(lang_by_ext.get(c.path) or lang_of.get(c.path) or "", ""), changed_paths)
+            if used + estimate_tokens(block) + reserve > limit:
+                block = None
+        if block:
+            cblocks.append(block)
+            cshown.append(k)
+            used += estimate_tokens(block)
+        elif c.skipped != "SAME_FILE":
+            clisted.append(f"{c.qualified_name} ({c.path}:{c.start_line}) id={c.symbol_id}"
+                           + (f" [{c.skipped.lower().replace('_', ' ')}]" if c.skipped else " [context budget]"))
+    if cblocks or clisted:
+        sect = "## Unchanged callers of changed symbols"
+        if cblocks:
+            sect += "\n\n" + "\n\n".join(cblocks)
+        if clisted:
+            sect += "\n\nNot shown (fetch with get_symbol_source if needed): " + "; ".join(clisted)
+        parts.append(sect)
+    ctx.callers_shown = cshown
+
+    tree = _tree(ctx, changed_paths)
+    if tree and used + estimate_tokens(tree) + reserve <= limit:
+        parts.insert(2, tree)
+        used += estimate_tokens(tree)
+    elif tree:
+        dropped.append("file tree (use list_files)")
 
     if b.unattached_changed_references:
         sect = "## Other references that resolve differently under the PR\n" + "\n".join(_ref_line(r) for r in b.unattached_changed_references)

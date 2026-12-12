@@ -39,6 +39,7 @@ class RecordingSession(LLMSession):
             raise
         entry["response"] = {"text": turn.text, "tool_calls": [asdict(c) for c in turn.tool_calls], "stop": turn.stop.value,
                              "model": turn.model, "usage": asdict(turn.usage), "latency_ms": turn.latency_ms,
+                             "retry_wait_ms": turn.retry_wait_ms,
                              "request_id": turn.request_id, "refusal_category": turn.refusal_category}
         return turn
 

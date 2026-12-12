@@ -86,10 +86,25 @@ class TestSettings(unittest.TestCase):
     def test_factory_builds_gemini_from_the_environment(self):
         import os
         from unittest import mock
-        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": KEY}, clear=False):
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": KEY, "GEMINI_BILLING": "paid"}, clear=False):
             p = factory.create_provider(LLMSettings.from_env({"LLM_PROVIDER": "gemini"}))
         self.assertIsInstance(p, GeminiProvider)
         self.assertEqual((p.name, p.model, p.fallback_models), ("gemini", "gemini-4-hydrogen", None))
+
+    def test_free_tier_is_refused_outside_the_evaluation(self):
+        """Normal backend operation (run_review, the orchestrator) never passes allow_free_tier: even with the free tier and
+        its data-use acknowledgement in the environment, no provider is built, so repository source cannot reach it."""
+        import os
+        from unittest import mock
+        env = {"GEMINI_API_KEY": KEY, "GEMINI_BILLING": "free", "GEMINI_FREE_TIER_DATA_USE_OK": "yes"}
+        settings = LLMSettings.from_env({"LLM_PROVIDER": "gemini"})
+        with mock.patch.dict(os.environ, env, clear=False):
+            with self.assertRaisesRegex(ConfigurationError, "free is refused"):
+                factory.create_provider(settings)
+            p = factory.create_provider(settings, allow_free_tier=True)          # the synthetic evaluation only
+        self.assertEqual(p.gemini.billing, "free")
+        with self.assertRaisesRegex(ConfigurationError, "free is refused"):
+            GeminiProvider(settings, GeminiSettings(api_key=KEY, billing="free"))
 
 
 class TestRequests(unittest.TestCase):
@@ -180,7 +195,7 @@ class TestErrors(unittest.TestCase):
                          "details": [{"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "7s"}]}}
         sleeps = []
         t = provider(Wire((429, err), (200, reply([{"text": "ok"}]))), sleeps, retries=2).start_session(system="S").send("q")
-        self.assertEqual((t.text, sleeps), ("ok", [7.0]))
+        self.assertEqual((t.text, sleeps, t.retry_wait_ms), ("ok", [7.0], 7000))     # waiting is reported apart from latency
 
     def test_a_long_requested_wait_fails_fast(self):
         err = {"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "message": "daily quota",

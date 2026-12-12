@@ -34,6 +34,24 @@ class SeenSources:
             return
         self._blocks.setdefault((version, path), []).append((int(start_line), text.splitlines()))
 
+    def copy(self) -> "SeenSources":
+        c = SeenSources()
+        c._blocks = {k: list(v) for k, v in self._blocks.items()}
+        return c
+
+    def covers(self, version: str, path: str, first: int, last: int, text: Optional[str] = None) -> bool:
+        """True when every line first..last was shown (in one block or several adjacent ones). With `text` (those lines),
+        lines that were not shown but are blank do not count: the blank lines between two shown symbols add nothing."""
+        spans = self.spans().get(version, {}).get(path, [])
+        lines = text.splitlines() if text is not None else None
+        for n in range(first, last + 1):
+            if any(a <= n <= b for a, b in spans):
+                continue
+            if lines is not None and 0 <= n - first < len(lines) and not lines[n - first].strip():
+                continue
+            return False
+        return True
+
     def paths(self) -> list[str]:
         return sorted({p for _, p in self._blocks})
 
@@ -83,10 +101,13 @@ def _enum(obj: dict, key: str, allowed: Iterable[str], problems: list[str]) -> s
     return v
 
 
-def _line(obj: dict, key: str, problems: list[str]) -> int:
+def _line(obj: dict, key: str, problems: list[str], owner: str = "") -> int:
     v = obj.get(key)
+    if v is None:
+        problems.append(f"{owner}{key} is missing")
+        return 0
     if isinstance(v, bool) or not isinstance(v, int) or v < 1:
-        problems.append(f"{key} must be a positive line number")
+        problems.append(f"{owner}{key} must be a positive line number")
         return 0
     return v
 
@@ -100,7 +121,10 @@ def _check_finding(raw: dict, seen: SeenSources) -> tuple[Optional[dict], list[s
     f["severity"] = _enum(raw, "severity", SEVERITIES, p)
     f["confidence"] = _enum(raw, "confidence", CONFIDENCES, p)
     f["pr_relation"] = _enum(raw, "pr_relation", PR_RELATIONS, p)
-    f["start_line"], f["end_line"] = _line(raw, "start_line", p), _line(raw, "end_line", p)
+    # the finding's own range (next to path), not an evidence item's: say so, a model that left it out (L4: gemini-3.5-flash-
+    # lite, bug02) resubmitted the same finding three times when told only "end_line must be a positive line number"
+    own = "the finding's own "
+    f["start_line"], f["end_line"] = _line(raw, "start_line", p, own), _line(raw, "end_line", p, own)
     if f["start_line"] and f["end_line"] and f["end_line"] < f["start_line"]:
         p.append("end_line is before start_line")
     ev_raw = raw.get("evidence")

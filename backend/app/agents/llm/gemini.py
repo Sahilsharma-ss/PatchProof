@@ -170,19 +170,20 @@ class GeminiSession(LLMSession):
             raise ValueError("send() needs text or at least one tool result.")
         mt = max_tokens or self._p.settings.max_tokens
         contents = self._with_user(self._user_parts(message, note))
-        started = time.monotonic()
-        data = self._p.post(self._body(contents, mt))                 # raises LLMError; transcript untouched
+        started, waits = time.monotonic(), []
+        data = self._p.post(self._body(contents, mt), waits=waits)    # raises LLMError; transcript untouched
         latency = int((time.monotonic() - started) * 1000)
-        return self._turn(contents, data, latency)
+        return self._turn(contents, data, latency, retry_wait_ms=int(sum(waits) * 1000))
 
-    def _turn(self, contents: list[dict], data: dict, latency: int) -> LLMTurn:
+    def _turn(self, contents: list[dict], data: dict, latency: int, retry_wait_ms: int = 0) -> LLMTurn:
         um = data.get("usageMetadata") or {}
         prompt, cached = int(um.get("promptTokenCount") or 0), int(um.get("cachedContentTokenCount") or 0)
         out = int(um.get("candidatesTokenCount") or 0) + int(um.get("thoughtsTokenCount") or 0)
         usage = Usage(input_tokens=max(prompt - cached, 0) + int(um.get("toolUsePromptTokenCount") or 0), output_tokens=out,
                       cache_read_tokens=cached, cache_write_tokens=0)
         self._last_context_tokens = int(um.get("totalTokenCount") or 0) or usage.total_tokens
-        common = dict(usage=usage, model=self._p.model, latency_ms=latency, request_id=data.get("responseId"))
+        common = dict(usage=usage, model=self._p.model, latency_ms=latency, request_id=data.get("responseId"),
+                      retry_wait_ms=retry_wait_ms)
 
         candidates = data.get("candidates") or []
         if not candidates:                                           # the prompt itself was blocked
@@ -227,11 +228,16 @@ class GeminiProvider(LLMProvider):
     fallback_models = None                              # no server-side fallback: always the requested model's price
 
     def __init__(self, settings: LLMSettings, gemini: GeminiSettings | None = None, *, client: httpx.Client | None = None,
-                 sleep: Callable[[float], None] = time.sleep):
+                 sleep: Callable[[float], None] = time.sleep, allow_free_tier: bool = False):
         if settings.effort not in THINKING_LEVELS:
             raise ConfigurationError(f"LLM_EFFORT={settings.effort} has no Gemini thinking level.")
         self.settings = settings
         self.gemini = gemini or GeminiSettings.from_env()
+        if self.gemini.billing == "free" and not allow_free_tier:
+            raise ConfigurationError(
+                "GEMINI_BILLING=free is refused here: on the free tier Google may use prompts (repository source) to improve "
+                "its products. Only the synthetic evaluation (scripts/eval_logic_agent.py) may use it; reviews of real "
+                "repositories need GEMINI_BILLING=paid or another provider.")
         self.model = settings.model
         self.max_tokens = settings.max_tokens
         self.client = client or httpx.Client(timeout=settings.timeout_s)
@@ -240,9 +246,11 @@ class GeminiProvider(LLMProvider):
     def start_session(self, *, system: str, tools: Sequence[ToolSpec] = ()) -> GeminiSession:
         return GeminiSession(self, system, tools)
 
-    def post(self, body: dict) -> dict:
+    def post(self, body: dict, *, waits: Optional[list] = None) -> dict:
         """One generateContent call with bounded retries (LLM_MAX_RETRIES) on 408/429/5xx and transport errors, honouring the
-        server's RetryInfo delay up to GEMINI_MAX_RETRY_WAIT_S; a longer requested wait fails fast as LLMRateLimited."""
+        server's RetryInfo delay up to GEMINI_MAX_RETRY_WAIT_S; a longer requested wait fails fast as LLMRateLimited.
+        waits: seconds slept before each retry are appended (so latency can be split into model time and waiting)."""
+        waits = waits if waits is not None else []
         url = f"{BASE_URL}/models/{self.model}:generateContent"
         headers = {"x-goog-api-key": self.gemini.api_key, "Content-Type": "application/json"}
         attempts = self.settings.max_retries + 1
@@ -253,12 +261,14 @@ class GeminiProvider(LLMProvider):
             except httpx.TimeoutException as exc:
                 if last:
                     raise LLMTimeout(f"Gemini request timed out after {self.settings.timeout_s}s") from exc
-                self._sleep(self._backoff(attempt, None))
+                waits.append(self._backoff(attempt, None))
+                self._sleep(waits[-1])
                 continue
             except httpx.TransportError as exc:
                 if last:
                     raise LLMUnavailable(f"Gemini connection failed: {exc.__class__.__name__}") from exc
-                self._sleep(self._backoff(attempt, None))
+                waits.append(self._backoff(attempt, None))
+                self._sleep(waits[-1])
                 continue
             if resp.status_code == 200:
                 try:
@@ -272,6 +282,7 @@ class GeminiProvider(LLMProvider):
             if delay > self.gemini.max_retry_wait_s:
                 raise _map_status(resp.status_code, f"{msg} (retry requested in {delay:.0f}s, more than "
                                                     f"GEMINI_MAX_RETRY_WAIT_S={self.gemini.max_retry_wait_s:.0f})")
+            waits.append(delay)
             self._sleep(delay)
         raise AssertionError("unreachable")
 

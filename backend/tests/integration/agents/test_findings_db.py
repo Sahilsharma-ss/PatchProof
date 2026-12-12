@@ -16,7 +16,7 @@ from app.agents.usage.store import ReviewStore
 from database.models import AgentFinding, AgentReview
 from database.models.repository import Repository
 from tests.integration.agents.test_agent_reviews import access
-from tests.integration.agents.test_logic_agent_db import FRACTION_PR, line_of, orchestrator, scripted_investigation
+from tests.integration.agents.test_logic_agent_db import FRACTION_PR, orchestrator, scripted_investigation, source_line
 
 CALL, NEW, OLD = "    return apply_discount(price, 10)", "    return price * (1 - pct)", "    return price * (1 - pct / 100)"
 
@@ -29,13 +29,16 @@ def mixed_script():
     """Investigate like L2's test, then submit: a valid finding, a duplicate of it, one whose location runs past the end of the
     file (L2 checks quotes, not location ranges, so only L3 catches it) and an invented quote the agent itself refuses. Three
     submissions: the agent asks for corrections twice, then keeps what it could check."""
-    base = scripted_investigation({})
+    seen = {}
+    base = scripted_investigation(seen)
     lines = {}
 
     def submission(req):
         if not lines:
             parts = [r.content for r in req.message]
-            lines.update(call=line_of(parts[1], CALL), new=line_of(parts[2], NEW), old=line_of(parts[3], OLD))
+            ctx = seen["context"]
+            lines.update(call=source_line(parts[1], CALL, ctx), new=source_line(parts[2], NEW, ctx),
+                         old=source_line(parts[3], OLD, ctx))
         n = lines["call"]
         common = {"category": "contract_mismatch", "confidence": "high", "pr_relation": "exposed", "symbol": "checkout",
                   "path": "checkout.py", "explanation": "apply_discount now takes a fraction; checkout() passes 10.",

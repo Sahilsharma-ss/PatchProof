@@ -42,7 +42,26 @@ def line_of(blob: str, code: str) -> int:
     return int(m.group(1))
 
 
+def context_line(context: str, code: str) -> int:
+    """The line number of `code` in a source block of the review context ("... lines S-E...:" then a fenced block)."""
+    for m in re.finditer(r"lines (\d+)-\d+[^\n]*:\n```\w*\n(.*?)```", context, re.S):
+        body = m.group(2).splitlines()
+        if code in body:
+            return int(m.group(1)) + body.index(code)
+    raise AssertionError(f"{code!r} not in the review context")
+
+
+def source_line(part: str, code: str, context: str) -> int:
+    """From a tool result, or from the review context when the tool said the context already showed it."""
+    return context_line(context, code) if part.startswith("ALREADY_SHOWN") else line_of(part, code)
+
+
 def scripted_investigation(capture):
+    def turn1(req):
+        capture["context"] = req.message
+        return scripted_turn(tool_calls=[("list_changed_symbols", {"offset": 0}),
+                                         ("search_symbols", {"query": "checkout", "path_prefix": None})], model="m")
+
     def turn2(req):
         blob = results_text(req)
         capture["listing"] = blob
@@ -62,7 +81,9 @@ def scripted_investigation(capture):
         call = "    return apply_discount(price, 10)"
         # the three file results, in call order: checkout (pr), pricing (pr), pricing (base)
         parts = [r.content for r in req.message]
-        ln_call, ln_new, ln_old = line_of(parts[1], call), line_of(parts[2], new), line_of(parts[3], old)
+        assert parts[1].startswith("ALREADY_SHOWN")        # checkout.py is small and unchanged: the context showed it whole
+        ln_call = source_line(parts[1], call, capture["context"])
+        ln_new, ln_old = source_line(parts[2], new, capture["context"]), source_line(parts[3], old, capture["context"])
         ev = lambda v, p, n, q: {"version": v, "path": p, "start_line": n, "end_line": n, "quote": q}  # noqa: E731
         finding = {"title": "checkout() still passes a percentage to apply_discount", "category": "contract_mismatch",
                    "severity": "high", "confidence": "high", "pr_relation": "exposed", "symbol": "checkout", "path": "checkout.py",
@@ -74,9 +95,7 @@ def scripted_investigation(capture):
         return scripted_turn(tool_calls=[("submit_review", {"summary": "apply_discount changed units; one caller is wrong.",
                                                             "findings": [finding]})], model="m")
 
-    return [scripted_turn(tool_calls=[("list_changed_symbols", {"offset": 0}),
-                                      ("search_symbols", {"query": "checkout", "path_prefix": None})], model="m"),
-            turn2, turn3]
+    return [turn1, turn2, turn3]
 
 
 def orchestrator(w, script, lim=None):

@@ -55,6 +55,11 @@ def _agent(system: str, case):
 QUOTA = "QUOTA_EXHAUSTED"
 
 
+def _prompt_version() -> str:
+    from app.agents.logic import prompts
+    return prompts.PROMPT_VERSION
+
+
 def run_case(case, engine, provider_factory, *, systems=SYSTEMS, repeats=1, limits=None, budget_left=None, traces=None):
     """Build the case once, run every system `repeats` times through the orchestrator (persisted on the test database, so
     limits are enforced as in production), score each run. budget_left: callable -> Decimal or None; stops when <= 0.
@@ -184,7 +189,8 @@ def main(argv=None) -> int:
     results_path = out_dir / f"{stamp}-{safe_model}-results.json"
     stopped = None
     for c in cases:
-        got = run_case(c, engine, create_provider, systems=args.systems, repeats=args.repeats,
+        # the only caller allowed onto a free tier: the corpus is synthetic code written for this evaluation
+        got = run_case(c, engine, lambda: create_provider(allow_free_tier=True), systems=args.systems, repeats=args.repeats,
                        budget_left=lambda: args.max_total_usd - spent[0], traces=traces)
         scores += got
         spent[0] += sum(Decimal(str(s.cost_usd or 0)) for s in got)
@@ -192,10 +198,11 @@ def main(argv=None) -> int:
             print(f"{c.id:36} {s.system:8} {s.status:16} reported={s.reported} tp={s.true_positive_findings} "
                   f"fp={s.false_positives} tokens={s.tokens} llm_calls={s.llm_calls} wall={s.wall_ms}ms", flush=True)
         if any(s.status == QUOTA for s in got):
-            stopped = f"stopped at {c.id}: the provider's quota is exhausted (LLM_RATE_LIMITED); later cases were not run"
+            stopped = (f"stopped at {c.id}: rate limited (LLM_RATE_LIMITED: a daily quota, or a per-minute limit that "
+                       f"LLM_MAX_RETRIES retries did not outlast); later cases were not run")
         scored = [s for s in scores if s.status != QUOTA]
         report = {"provider": settings.provider, "model": model, "spent_usd": str(spent[0]),
-                  "complete": stopped is None and c is cases[-1], "stopped": stopped,
+                  "prompt_version": _prompt_version(), "complete": stopped is None and c is cases[-1], "stopped": stopped,
                   "cases_run": sorted({s.case for s in scored}), "cases_not_run": [x.id for x in cases if x.id not in {s.case for s in scored}],
                   "excluded_runs": [asdict(s) for s in scores if s.status == QUOTA],
                   "runs": [asdict(s) for s in scored], "summary": aggregate(scored)}

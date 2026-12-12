@@ -12,7 +12,7 @@ from decimal import Decimal
 from types import SimpleNamespace as NS
 
 from app.agents.context.budget import ContextBudget
-from app.agents.context.builder import InitialContext
+from app.agents.context.builder import CallerSource, InitialContext
 from app.agents.context.pinned import Pins, QueryTimeout
 from app.agents.context.render import render_context
 from app.agents.core.contracts import AgentRunContext, RunStatus
@@ -116,6 +116,11 @@ class StubRetrieval:
     def get_impact(self, *, state, limit, offset):
         return NS(data=None)
 
+    def list_files(self, *, path_prefix=None, q=None, limit=200):
+        rows = [NS(path=p, line_count=len(t.splitlines()), is_test=False, language="python") for p, t in sorted(FILES[self.v].items())]
+        rows = [r for r in rows if (not path_prefix or r.path.startswith(path_prefix)) and (not q or q in r.path)]
+        return NS(data=rows[:limit], page=NS(has_more=False))
+
 
 class StubPinned:
     """PinnedPr double: counts reads; `stale_after` reads raise StaleSnapshot (the PR moved)."""
@@ -165,14 +170,14 @@ def investigate():
 
 
 class LogicCase(unittest.TestCase):
-    def run_agent(self, script, *, limits=None, pinned=None, agent=None):
+    def run_agent(self, script, *, limits=None, pinned=None, agent=None, context=None):
         self.provider = ScriptedProvider(script, model="m", max_tokens=1000)
         self.guard = UsageGuard(limits or unlimited())
         self.recorder = MemoryRecorder()
         self.pinned = pinned or StubPinned()
         llm = MeteredProvider(self.provider, self.guard, self.recorder, PriceBook({"m": _p(1, 2)}))
         self.ctx = AgentRunContext(review_id=uuid.uuid4(), run_id=uuid.uuid4(), pinned=self.pinned,
-                                   initial_context=initial_context(), llm=llm, usage=self.guard)
+                                   initial_context=context or initial_context(), llm=llm, usage=self.guard)
         return (agent or LogicAgent()).run(self.ctx)
 
     def results_of(self, turn_index):
@@ -235,7 +240,7 @@ class TestToolDiscipline(LogicCase):
         text = [r.content for r in results]
         self.assertIn("start_line must be >= 1 and end_line >= start_line", text[0])
         self.assertIn("at most 300 lines", text[1])
-        self.assertIn("arguments.end_line is required", text[2])
+        self.assertIn("arguments.version is required", text[2])     # end_line may be left out (null: whole file)
         self.assertIn("arguments.version must be one of pr, base", text[3])
         self.assertIn("arguments.repo_id is not a known argument", text[4])      # no way to name another repository
         self.assertIn("arguments.offset must be integer", text[5])
@@ -451,6 +456,101 @@ class TestFailures(LogicCase):
         self.assertEqual(out.result["stopped_early"], "BUDGET_LOW:run_cost_usd")
         self.assertEqual(self.provider.requests[2].note, prompts.NUDGE_BUDGET)
         self.assertEqual(self.recorder.tool_trace[-1]["outcome"], "REFUSED")
+
+
+def context_with_callers_and_files():
+    """The initial context as the builder now makes it: the unchanged caller's source and the PR's file tree."""
+    ctx = initial_context()
+    ctx.files = StubRetrieval("pr").list_files().data
+    ctx.callers = [CallerSource(symbol_id="pr-total", qualified_name="total", path="checkout.py", start_line=4, end_line=5,
+                                text="".join(CHECKOUT.splitlines(keepends=True)[3:5]), calls=["apply_discount"])]
+    ctx.text = render_context(ctx)
+    return ctx
+
+
+class TestTraceDrivenTools(LogicCase):
+    """Behaviour added after the L4 traces (docs: evals/logic/RESULTS.md): fewer wasted calls, same evidence rules."""
+
+    def test_left_out_nullable_arguments_and_root_prefixes_are_normalized(self):
+        calls = [("search_symbols", {"query": "total"}),                       # path_prefix left out: null, not INVALID
+                 ("search_symbols", {"query": "total", "path_prefix": "./"}),  # the same search: a duplicate
+                 ("search_symbols", {"query": "*", "path_prefix": None}),      # wildcard: told what the tool matches
+                 ("list_files", {"path_prefix": ".", "query": "null"})]        # the string "null" for a nullable argument
+        self.run_agent([scripted_turn(tool_calls=calls), scripted_turn(tool_calls=[submit([])])])
+        text = [r.content for r in self.provider.requests[1].message]
+        self.assertIn("1 symbols matching 'total'", text[0])
+        self.assertIn("DUPLICATE", text[1])
+        self.assertIn("use list_files", text[2])
+        self.assertIn("3 files:", text[3])
+        self.assertEqual(self.guard.run.tool_calls, 2)
+
+    def test_a_finding_without_its_own_line_range_is_told_exactly_what_is_missing(self):
+        f = finding()
+        del f["end_line"]
+        out = self.run_agent([scripted_turn(tool_calls=[("get_file_source", {"path": "checkout.py", "start_line": None,
+                                                                              "end_line": None, "version": "pr"})]),
+                              scripted_turn(tool_calls=[submit([f])]), scripted_turn(tool_calls=[submit([finding()])])])
+        told = self.provider.requests[2].message[0].content
+        self.assertIn("the finding's own end_line is missing", told)
+        self.assertIn("every required field present", told)
+        self.assertEqual((out.status, len(out.result["findings"])), (RunStatus.COMPLETED, 1))
+
+    def test_both_versions_in_one_call_and_context_source_is_not_repeated(self):
+        calls = [("get_file_source", {"path": "checkout.py", "start_line": None, "end_line": None, "version": "both"}),
+                 ("get_file_source", {"path": "pricing.py", "start_line": None, "end_line": None, "version": "both"})]
+        out = self.run_agent([scripted_turn(tool_calls=calls), scripted_turn(tool_calls=[submit([finding()])])])
+        both, shown = [r.content for r in self.provider.requests[1].message]
+        self.assertIn("base checkout.py lines 1-5 of 5", both)
+        self.assertIn("pr checkout.py lines 1-5 of 5", both)
+        self.assertIn("apply_discount(item.price, 10)", both)
+        self.assertEqual(shown.count("ALREADY_SHOWN"), 2)                      # both versions are in the review context
+        self.assertNotIn("return price", shown)
+        self.assertEqual(out.status, RunStatus.COMPLETED)                       # quotes from the context are still evidence
+        self.assertEqual(len(out.result["findings"]), 1)
+
+    def test_a_missing_path_comes_back_with_similar_existing_paths(self):
+        calls = [("get_file_source", {"path": "tests/checkout.py", "start_line": 1, "end_line": 9, "version": "pr"}),
+                 ("list_files", {"path_prefix": None, "query": None})]
+        self.run_agent([scripted_turn(tool_calls=calls), scripted_turn(tool_calls=[submit([])])])
+        missing, listing = [r.content for r in self.provider.requests[1].message]
+        self.assertIn("NOT_FOUND", missing)
+        self.assertIn("Existing files with a similar path: checkout.py", missing)
+        self.assertIn("- checkout.py (5 lines)", listing)
+        self.assertIn("- pricing.py (3 lines, changed)", listing)
+
+    def test_caller_source_in_the_context_is_evidence_without_a_fetch(self):
+        ctx = context_with_callers_and_files()
+        self.assertIn("### Caller total in checkout.py (calls apply_discount)", ctx.text)
+        self.assertIn("## Files in the pull request's view (3)", ctx.text)
+        self.assertEqual(ctx.callers_shown, [0])
+        out = self.run_agent([scripted_turn(tool_calls=[submit([finding()])])], context=ctx)
+        self.assertEqual(out.status, RunStatus.COMPLETED)
+        self.assertEqual((len(out.result["findings"]), out.result["investigation"]["turns"]), (1, 1))
+        self.assertEqual(self.pinned.reads, 0)                                  # one model call, no tool call
+
+    def test_a_caller_the_budget_leaves_out_is_named_and_not_evidence(self):
+        ctx = initial_context()
+        ctx.budget = ContextBudget(max_tokens=500)
+        ctx.callers = [CallerSource(symbol_id="pr-total", qualified_name="total", path="checkout.py", start_line=4, end_line=5,
+                                    text="".join(CHECKOUT.splitlines(keepends=True)[3:5]), calls=["apply_discount"])]
+        ctx.text = render_context(ctx)
+        self.assertIn("Not shown (fetch with get_symbol_source if needed): total (checkout.py:4) id=pr-total", ctx.text)
+        out = self.run_agent([scripted_turn(tool_calls=[submit([finding()])]), scripted_turn(tool_calls=[submit([])])],
+                             context=ctx)
+        self.assertEqual(out.result["findings"], [])                            # the unshown caller line was rejected first
+
+
+class TestSeenCoverage(unittest.TestCase):
+    def test_blank_lines_between_shown_blocks_do_not_count_as_unseen(self):
+        from app.agents.logic.evidence import SeenSources
+        seen = SeenSources()
+        seen.add("pr", "a.py", 1, "def f():\n    return 1\n")
+        seen.add("pr", "a.py", 5, "def g():\n    return 2\n")
+        whole = "def f():\n    return 1\n\n\ndef g():\n    return 2\n"
+        self.assertFalse(seen.covers("pr", "a.py", 1, 6))
+        self.assertTrue(seen.covers("pr", "a.py", 1, 6, whole))
+        self.assertFalse(seen.covers("pr", "a.py", 1, 6, whole.replace("\n\n\n", "\nimport os\n\n")))
+        self.assertFalse(seen.covers("base", "a.py", 1, 2))
 
 
 class TestToolBoxAuthorization(unittest.TestCase):
