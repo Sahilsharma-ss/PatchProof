@@ -100,6 +100,7 @@ class PartialObjectStore:
         self._token: Optional[str] = None
         self._token_at: Optional[float] = None
         self._failed_at: Optional[float] = None
+        self._failure = "ACCESS_DENIED"
         self._lock = threading.Lock()
         self._check_url()
 
@@ -127,15 +128,16 @@ class PartialObjectStore:
             if self._failed_at is not None and now - self._failed_at < FAILURE_TTL:
                 if self.public:
                     return None
-                raise SourceUnavailable("ACCESS_DENIED", "A GitHub credential for this repository could not be obtained.")
+                raise SourceUnavailable(self._failure, _FAILURE_TEXT[self._failure])
             try:
                 self._token, self._token_at, self._failed_at = self._token_provider(), now, None
             except Exception as exc:                 # noqa: BLE001 - reported as a reason, never as the token or its error text
-                self._failed_at = now
-                logger.warning("partial clone %s: could not mint an installation token (%s)", self.path.name, type(exc).__name__)
+                self._failed_at, self._failure = now, _mint_failure(exc)
+                logger.warning("partial clone %s: could not mint an installation token (%s, %s)", self.path.name,
+                               type(exc).__name__, self._failure)
                 if self.public:
                     return None
-                raise SourceUnavailable("ACCESS_DENIED", "A GitHub credential for this repository could not be obtained.") from None
+                raise SourceUnavailable(self._failure, _FAILURE_TEXT[self._failure]) from None
             return self._token
 
     # ---------------------------------------------------------------- local (no network)
@@ -196,6 +198,19 @@ class PartialObjectStore:
 
 
 # ---------------------------------------------------------------------------------------------------- wiring
+
+_FAILURE_TEXT = {
+    "ACCESS_DENIED": "A GitHub credential for this repository could not be obtained.",
+    "INSTALLATION_NOT_FOUND": "The GitHub App installation stored for this repository no longer exists; a user with access "
+                              "must reconnect the repository so its current installation is recorded.",
+}
+
+
+def _mint_failure(exc: BaseException) -> str:
+    """Stable reason for a failed mint. GitHub answers 404 for an installation id that is not (or no longer) this app's."""
+    resp = getattr(exc, "response", None)
+    return "INSTALLATION_NOT_FOUND" if getattr(resp, "status_code", None) == 404 else "ACCESS_DENIED"
+
 
 def _mint(installation_id: int, github_repo_id: int) -> str:
     from app.services.github_app import create_installation_token

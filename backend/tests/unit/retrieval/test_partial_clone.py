@@ -135,6 +135,20 @@ def test_a_failing_token_provider_is_access_denied_without_leaking_its_error(rem
     assert e.value.details["reason"] == "ACCESS_DENIED" and "LEAK" not in str(e.value)
 
 
+def test_a_stale_installation_is_reported_as_such(remote, tmp_path):
+    import httpx
+    req = httpx.Request("POST", "https://api.github.com/app/installations/1/access_tokens")
+
+    def provider():
+        raise httpx.HTTPStatusError("404 Not Found", request=req, response=httpx.Response(404, request=req))
+
+    store = PartialObjectStore(tmp_path / "store" / "o" / "n", remote.url, provider)
+    for _ in range(2):                                   # first failure, then the remembered one: same reason
+        with pytest.raises(SourceUnavailable) as e:
+            store.reader_for(remote.first)
+        assert e.value.details["reason"] == "INSTALLATION_NOT_FOUND" and "reconnect" in str(e.value)
+
+
 def test_over_the_size_cap_the_store_is_recreated(remote, tmp_path):
     store = PartialObjectStore(tmp_path / "store" / "o" / "n", remote.url, max_bytes=1)
     store.reader_for(remote.first)

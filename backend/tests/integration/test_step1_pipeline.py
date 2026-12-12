@@ -295,6 +295,37 @@ def test_symlinks_in_a_repository_are_not_followed(tmp_path):
     assert "TOP SECRET" not in leak.read_text()
 
 
+def test_checkouts_keep_the_committed_bytes_under_a_global_autocrlf(tmp_path, monkeypatch):
+    """Regression (2026-12-12): a repository indexed on a Windows machine (autocrlf=true) stored blob ids of CRLF bytes, so
+    every later read from Git was reported as an integrity MISMATCH."""
+    import hashlib
+    import subprocess
+    cfg = tmp_path / "gitconfig"
+    cfg.write_text("[core]\n\tautocrlf = true\n")
+    src = tmp_path / "src"
+    src.mkdir()
+    git(src, "init", "-q", "-b", "main")
+    (src / "a.py").write_bytes(b"def f():\n    return 1\n")
+    commit_all(src)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(cfg))
+    blob = lambda b: hashlib.sha1(b"blob %d\0" % len(b) + b).hexdigest()   # noqa: E731
+    committed = subprocess.run(["git", "-C", str(src), "rev-parse", "HEAD:a.py"], capture_output=True, text=True).stdout.strip()
+
+    control = tmp_path / "plain"
+    subprocess.run(["git", "clone", "-q", str(src), str(control)], check=True)
+    assert b"\r\n" in (control / "a.py").read_bytes()               # what a plain clone does under this config
+
+    dest = tmp_path / "ws" / "o" / "r"
+    git_workspace.sync_repository(str(src), dest, branch="main")               # first clone
+    assert blob((dest / "a.py").read_bytes()) == committed
+    (src / "a.py").write_bytes(b"def f():\n    return 2\n")
+    commit_all(src)
+    git_workspace.sync_repository(str(src), dest, branch="main")               # fetch + reset
+    data = (dest / "a.py").read_bytes()
+    assert b"\r" not in data and blob(data) == subprocess.run(
+        ["git", "-C", str(src), "rev-parse", "HEAD:a.py"], capture_output=True, text=True).stdout.strip()
+
+
 def test_clone_failure_is_reported_without_leaking_the_token(tmp_path):
     with pytest.raises(git_workspace.GitSyncError) as exc:
         git_workspace.sync_repository(str(tmp_path / "missing"), tmp_path / "ws" / "o" / "r",
