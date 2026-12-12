@@ -42,7 +42,7 @@ function Group({ items, repoId }) {
   return (
     <section className="space-y-2">
       <h3 className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="font-medium">Pull request #{f.pr_number}</span>
+        <Link to={`/projects/${repoId}/pull-requests/${f.pr_number}`} className="font-medium hover:underline">Pull request #{f.pr_number}</Link>
         <span className="font-mono text-xs text-subtle" title={f.head_sha || ""}>{shortSha(f.head_sha)}</span>
         <span className="text-xs text-muted" title={fullDate(f.created_at)}>{timeAgo(f.created_at)}</span>
         <Link to={`/projects/${repoId}/reviews/${f.review_id}`} className="text-xs font-medium text-brand hover:underline">

@@ -330,7 +330,7 @@ const NOT_AVAILABLE = [
   "Pull request title, description, author and commit messages (not stored)",
   "Which existing tests cover a changed declaration (no test-to-code mapping yet)",
   "Test results on the base and the head (no sandbox yet)",
-  "Review findings (no agents yet)",
+  "Findings of other review agents (only the Logic Agent runs today; its findings are listed under AI reviews)",
 ];
 
 export function AgentContextChecklist() {

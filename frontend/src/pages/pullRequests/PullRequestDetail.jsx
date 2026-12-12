@@ -1,18 +1,20 @@
-import { ArrowLeft, Bot, ExternalLink, FileCode2, GitPullRequest, Network, Repeat, Sigma } from "lucide-react";
-import { useParams } from "react-router-dom";
+import { ArrowLeft, Bot, ExternalLink, FileCode2, FlaskConical, GitPullRequest, Network, Repeat, Sigma } from "lucide-react";
+import { Link, useParams } from "react-router-dom";
 
 import { LinkButton } from "../../components/common/Button";
 import { Card, Row, Rows } from "../../components/common/Card";
-import { Notice } from "../../components/common/feedback";
+import { EmptyState, ErrorState, Notice, Skeleton } from "../../components/common/feedback";
 import { MetricCard } from "../../components/common/MetricCard";
 import { useProject } from "../../components/layout/ProjectLayout";
 import {
   AgentContextChecklist, ChangedFilesTable, ChangedSymbolsTable, ImpactTable, LayerBadge, OverridesTable,
 } from "../../components/pullRequests/PrSections";
 import { QueryState } from "../../components/retrieval/QueryState";
+import { StatusWithReason } from "../../components/usage/Usage";
 import {
   useChangedFiles, useChangedSymbols, useImpact, useOverrides, usePullRequestStatus, usePullRequestSummary,
 } from "../../hooks/pullRequests";
+import { useReviews } from "../../hooks/usage";
 import { fullDate, shortSha, timeAgo } from "../../utils/format";
 
 const NOT_SERVABLE = {
@@ -32,13 +34,13 @@ export default function PullRequestDetail() {
     <div className="space-y-6">
       <LinkButton to=".." relative="path" variant="secondary" size="sm"><ArrowLeft size={14} aria-hidden="true" /> All pull requests</LinkButton>
       <QueryState query={status} rows={4}>
-        {(st) => <PullRequestBody n={n} st={st} fullName={project.repo?.full_name} />}
+        {(st) => <PullRequestBody n={n} st={st} fullName={project.repo?.full_name} repoId={project.id} />}
       </QueryState>
     </div>
   );
 }
 
-function PullRequestBody({ n, st, fullName }) {
+function PullRequestBody({ n, st, fullName, repoId }) {
   const head = st.servable ? st.head_sha : null;          // every section below is pinned to this head
   const summary = usePullRequestSummary(n, head, st.servable);
   const files = useChangedFiles(n, head, st.servable);
@@ -126,9 +128,38 @@ function PullRequestBody({ n, st, fullName }) {
         </>
       )}
 
+      <Card id="pr-reviews" title="AI reviews of this pull request" icon={FlaskConical}>
+        <PullRequestReviews repoId={repoId} n={n} head={st.head_sha} />
+      </Card>
+
       <Card id="pr-agent" title="What a review agent can read" icon={Bot}>
         <AgentContextChecklist />
       </Card>
     </>
+  );
+}
+
+/** Review runs recorded for this pull request (backend/app/routes/usage.py), newest first, each linking to its report. */
+function PullRequestReviews({ repoId, n, head }) {
+  const q = useReviews(repoId, { prNumber: n, limit: 10 });
+  if (q.isPending) return <Skeleton className="h-16" />;
+  if (q.isError) return <ErrorState title="Could not load review runs" message={q.error.message} onRetry={q.refetch} />;
+  if (!q.data.available) return <Notice tone="info" title="Review runs are not available">{q.data.detail}</Notice>;
+  if (!q.data.items.length) return <EmptyState title="No review yet">No review run has been recorded for this pull request.</EmptyState>;
+  return (
+    <ul className="divide-y divide-line text-sm">
+      {q.data.items.map((r) => (
+        <li key={r.review_id} className="flex flex-wrap items-center gap-3 py-2">
+          <StatusWithReason status={r.status} reason={r.status_reason} compact />
+          <span className="font-mono text-xs" title={r.head_sha || ""}>{shortSha(r.head_sha) || "—"}</span>
+          {head && r.head_sha && r.head_sha !== head && <span className="text-xs text-muted">older commit</span>}
+          <span className="text-xs text-muted">
+            {r.runs.reduce((k, run) => k + (run.findings || 0), 0)} suspected finding(s)
+          </span>
+          {r.created_at && <span className="text-xs text-subtle" title={fullDate(r.created_at)}>{timeAgo(r.created_at)}</span>}
+          <Link to={`/projects/${repoId}/reviews/${r.review_id}`} className="text-xs font-medium text-brand hover:underline">Open review →</Link>
+        </li>
+      ))}
+    </ul>
   );
 }
