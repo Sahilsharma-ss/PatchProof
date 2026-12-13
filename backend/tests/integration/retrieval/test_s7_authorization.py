@@ -335,6 +335,108 @@ def test_login_rederives_links_from_github(w):
     assert freshness.reconcile_user(w.db, w.alice, w.v, now=T0 + timedelta(minutes=2))["inconclusive"] == 1
 
 
+# ---------------------------------------------------------------------------------------------------- OWNER role (docs/33 §6b)
+
+def role(w, repo=None):
+    w.db.rollback()
+    return w.db.scalar(text("SELECT role FROM user_repositories WHERE user_id=:u AND repo_id=:r"), {"u": w.alice, "r": (repo or w.repo).repo_id})
+
+
+def set_role(w, value, repo=None):
+    w.db.execute(text("UPDATE user_repositories SET role=:v WHERE user_id=:u AND repo_id=:r"), {"v": value, "u": w.alice, "r": (repo or w.repo).repo_id})
+    w.db.commit()
+
+
+STALE = T0 + TTL + timedelta(seconds=1)
+
+
+def test_role_for_needs_githubs_owner_record():
+    assert freshness.role_for(True) == "OWNER"
+    assert freshness.role_for(False) == "MEMBER"
+    assert freshness.role_for(None) is None
+
+
+def test_a_refresh_upgrades_a_member_only_when_github_shows_the_user_owns_the_repository(w):
+    set_role(w, "MEMBER")
+    set_role(w, "MEMBER", w.repo2)
+    w.v.links[(w.inst, w.repo.github_repo_id)] = LinkCheck(Verdict.ALLOWED, private=False, owner=True)
+    w.v.links[(w.inst, w.repo2.github_repo_id)] = LinkCheck(Verdict.ALLOWED, private=False)        # ownership not seen
+    assert freshness.ensure_fresh(w.db, w.alice, w.repo.github_repo_id, w.v, now=STALE) == "RENEWED"
+    assert freshness.ensure_fresh(w.db, w.alice, w.repo2.github_repo_id, w.v, now=STALE) == "RENEWED"
+    assert role(w) == "OWNER"
+    assert role(w, w.repo2) == "MEMBER"                       # never promoted without GitHub's owner record
+    assert events(w, "ROLE_CHANGED") == 1
+
+
+def test_a_refresh_downgrades_an_owner_github_shows_is_not_the_owner(w):
+    w.v.links[(w.inst, w.repo.github_repo_id)] = LinkCheck(Verdict.ALLOWED, owner=False)
+    assert freshness.ensure_fresh(w.db, w.alice, w.repo.github_repo_id, w.v, now=STALE) == "RENEWED"
+    assert role(w) == "MEMBER" and events(w, "ROLE_CHANGED") == 1
+
+
+def test_ownership_unseen_keeps_the_stored_role(w):
+    w.v.default = LinkCheck(Verdict.ALLOWED)                  # owner=None
+    assert freshness.ensure_fresh(w.db, w.alice, w.repo.github_repo_id, w.v, now=STALE) == "RENEWED"
+    assert role(w) == "OWNER" and events(w, "ROLE_CHANGED") == 0
+
+
+def test_no_upgrade_without_a_conclusive_allowed_check(w):
+    set_role(w, "MEMBER")
+    assert freshness.ensure_fresh(w.db, w.alice, w.repo.github_repo_id, w.v, now=T0 + timedelta(seconds=1)) == "FRESH"
+    assert role(w) == "MEMBER" and w.v.calls == 0             # a fresh link is not re-verified, so not re-roled
+    w.v.outage = True
+    assert freshness.ensure_fresh(w.db, w.alice, w.repo.github_repo_id, w.v, now=STALE) == "KEPT_STALE"
+    assert role(w) == "MEMBER"
+    w.v.outage = False
+    w.v.links[(w.inst, w.repo.github_repo_id)] = LinkCheck(Verdict.DENIED, "gone", owner=True)
+    assert freshness.ensure_fresh(w.db, w.alice, w.repo.github_repo_id, w.v, now=STALE) == "REVOKED"
+    assert role(w) == "MEMBER" and not can_read(w, now=STALE)
+
+
+def test_login_applies_the_verified_role(w):
+    set_role(w, "MEMBER")
+    w.v.links[(w.inst, w.repo.github_repo_id)] = LinkCheck(Verdict.ALLOWED, owner=True)
+    assert freshness.reconcile_user(w.db, w.alice, w.v, now=T0 + timedelta(minutes=1))["renewed"] == 2
+    assert role(w) == "OWNER" and role(w, w.repo2) == "OWNER"  # repo2: ownership unseen, stored role kept
+
+
+def test_grant_creates_members_and_applies_only_a_verified_role(w):
+    w.db.execute(text("DELETE FROM user_repositories WHERE user_id=:u AND repo_id=:r"), {"u": w.alice, "r": w.repo.repo_id})
+    freshness.grant(w.db, w.alice, w.repo.repo_id, source="CLONE", now=T0)
+    w.db.commit()
+    assert role(w) == "MEMBER"
+    freshness.grant(w.db, w.alice, w.repo.repo_id, role="OWNER", source="CLONE", now=T0)
+    w.db.commit()
+    assert role(w) == "OWNER"
+    freshness.grant(w.db, w.alice, w.repo.repo_id, source="CLONE", now=T0)    # unverified re-clone keeps it
+    w.db.commit()
+    assert role(w) == "OWNER"
+
+
+def test_clone_registration_takes_the_role_from_githubs_owner_id(w, monkeypatch):
+    import app.routes.repositories as routes
+    from database.connection import SessionLocal
+    gh_id = w.db.scalar(text("SELECT github_id FROM users WHERE user_id=:u"), {"u": w.alice})
+    w.db.execute(text("DELETE FROM user_repositories WHERE user_id=:u AND repo_id=:r"), {"u": w.alice, "r": w.repo.repo_id})
+    w.db.commit()
+    payload = {"id": w.repo.github_repo_id, "name": w.repo.repo_name, "full_name": w.repo.full_name, "private": False,
+               "default_branch": "main", "html_url": w.repo.clone_url, "installation_id": w.inst}
+    routes._register(w.alice, gh_id, {**payload, "owner_id": gh_id + 1})       # someone else's repository
+    assert role(w) == "MEMBER"
+    routes._register(w.alice, gh_id, {**payload, "owner_id": None})            # owner not reported: keeps the role
+    assert role(w) == "MEMBER"
+    routes._register(w.alice, gh_id, {**payload, "owner_id": gh_id})
+    assert role(w) == "OWNER"
+
+
+def test_the_verifier_reads_ownership_from_githubs_owner_id():
+    assert check(_gh(USER_INSTALL, [{"id": 5, "owner": {"id": 7}}])).owner is True
+    assert check(_gh(USER_INSTALL, [{"id": 5, "owner": {"id": 9}}])).owner is False
+    assert check(_gh(USER_INSTALL, [{"id": 5}])).owner is None
+    assert check(_gh(USER_INSTALL, [{"id": 5, "owner": {"id": True}}])).owner is None
+    assert check(_gh(USER_INSTALL, [{"id": 5, "owner": {"login": "alice"}}])).owner is None    # names are not evidence
+
+
 # ---------------------------------------------------------------------------------------------------- through HTTP
 
 def test_http_a_revoked_link_is_the_unknown_repository_404_and_renewal_keeps_serving(w):

@@ -48,17 +48,36 @@ class RunScore:
     turns: int = 0
     tool_calls: int = 0
     findings: list = field(default_factory=list)
+    version: Optional[str] = None                # Logic Agent version (profiles.py); None for the baseline and older files
+    cross_file_labels: int = 0                   # labels in a file the pull request does not change (docs/34)
+    cross_file_found: int = 0
 
 
 def score_run(case: Case, system: str, repeat: int, status: str, findings: list[dict], **usage) -> RunScore:
     reported = [f for f in findings if f.get("status") == "SUSPECTED"]
     tp = [f for f in reported if any(matches(f, l) for l in case.labels)]
     found = [l for l in case.labels if any(matches(f, l) for f in reported)]
+    cross = [l for l in case.labels if is_cross_file(case, l)]
+    usage.setdefault("cross_file_labels", len(cross))
+    usage.setdefault("cross_file_found", sum(1 for l in cross if l in found))
     return RunScore(case=case.id, kind=case.kind, system=system, repeat=repeat, status=status, reported=len(reported),
                     true_positive_findings=len(tp), labels=len(case.labels), labels_found=len(found),
                     false_positives=len(reported) - len(tp),
                     findings=[{k: f.get(k) for k in ("path", "start_line", "end_line", "category", "title")} for f in reported],
                     **usage)
+
+
+# Cases whose bug can only be established with a definition from a file the pull request does not change (docs/34), fixed
+# here once from the frozen corpus, not tuned: bug03 the caller itself is unchanged; bug04 load.js makes `profile` nullable;
+# bug05 mail.py fixes the argument order; bug06 config.py gives the unit (its name also hints it); bug07 users.js makes the
+# lookup async (the other call in the same file awaits it). bug01, 02, 08, 09 and 10 are decidable from the changed file.
+CROSS_FILE_CASES = frozenset({"bug03_py_stale_caller", "bug04_js_missing_null", "bug05_py_swapped_args",
+                              "bug06_py_unit_mismatch", "bug07_js_missing_await"})
+
+
+def is_cross_file(case: Case, label: Label) -> bool:
+    """Finding this bug needs code outside the changed files: the label is in an unchanged file, or the case is listed."""
+    return case.id in CROSS_FILE_CASES or (label.path not in case.pr and label.path not in case.deleted)
 
 
 def _ratio(a: int, b: int) -> Optional[float]:
@@ -87,6 +106,7 @@ def _metrics(runs: list[RunScore]) -> dict:
         "precision": precision,
         "recall": recall,
         "f1": _f1(precision, recall),                 # precision over findings, recall over labels (see matches())
+        "cross_file_recall": _ratio(sum(r.cross_file_found for r in bug), sum(r.cross_file_labels for r in bug)),
         "false_positives": sum(r.false_positives for r in runs),
         "fp_per_clean_pr": _ratio(sum(r.reported for r in clean), len(clean)),
         "incomplete_rate": _ratio(sum(1 for r in runs if r.status != "COMPLETED"), len(runs)),

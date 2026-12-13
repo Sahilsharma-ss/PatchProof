@@ -111,6 +111,21 @@ class TestRealFunctionAgainstMockedGitHub(unittest.TestCase):
         self.assertEqual(seen["token_for"], [10])                           # tokens only for Alice's account id
         self.assertEqual([r["id"] for r in repos], [1, 2])
         self.assertTrue(all(r["installation_id"] == 10 for r in repos))
+        self.assertEqual([r["owner_id"] for r in repos], [None, None])     # no owner record in the payload: not evidence
+
+    def test_the_listing_reports_githubs_owner_id_only_when_it_is_an_integer(self):
+        owners = [{"id": ALICE}, {"id": 9}, {"login": "alice"}, {"id": str(ALICE)}, {"id": True}]
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.path == "/app/installations":
+                return httpx.Response(200, json=[installation(10, ALICE, "alice")])
+            if request.url.path.endswith("/access_tokens"):
+                return httpx.Response(201, json={"token": "ghs_x"})
+            if request.url.path == "/installation/repositories":
+                return httpx.Response(200, json={"repositories": [{**self.repo(i), "owner": o} for i, o in enumerate(owners)]})
+            return httpx.Response(404)
+
+        self.assertEqual([r["owner_id"] for r in self.run_with(handler)], [ALICE, 9, None, None, None])
 
     def test_a_user_without_an_installation_gets_nothing_and_no_token_is_minted(self):
         minted = []
