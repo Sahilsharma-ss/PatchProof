@@ -19,7 +19,9 @@ result is capped at INFERRED (`no_known_document`). JSX / TSX elements are the D
   EMBEDDED_SQL_*       resolved by the SQL resolver against the final state of the repository's schema (migrations replayed)
   ORM_*_MAPPING        the table and column an explicit mapping names, in the same schema model; an implicit name (JPA default, field name) is INFERRED, several plausible
                        names AMBIGUOUS
-STYLES_JSX edges: a selector of a stylesheet imported by a JSX/TSX file may style that file's JSX elements (static classes; CSS-module classes through `styles.x`); always INFERRED.
+STYLES_JSX edges: a selector of a stylesheet imported by a JSX/TSX file may style that file's JSX elements (static classes; CSS-module classes through `styles.x`);
+always INFERRED.
+resolver optimisation given by me was to improve the size from varchar(40) to varchar(120) so that there is no overflow to keep the track of resolution.
 """
 from __future__ import annotations
 
