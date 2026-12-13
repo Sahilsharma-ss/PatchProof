@@ -12,6 +12,7 @@ from pathlib import Path
 from app.services.parser.extractors.base_extractor import BaseExtractor
 from app.services.parser.models.parser_models import FileInfo
 
+# work of extraction the assests extractions like other than indexed files
 ASSET_EXTENSIONS = (
     ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".avif", ".ico", ".bmp", ".apng", ".cur",
     ".woff", ".woff2", ".ttf", ".otf", ".eot",
