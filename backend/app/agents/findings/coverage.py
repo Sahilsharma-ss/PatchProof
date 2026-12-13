@@ -5,6 +5,11 @@ front of the model, so "no findings" can be told apart from "not looked at".
 A changed symbol counts as reviewed when its source (base source for a REMOVED symbol) was shown to the model, either in the
 initial context or by a tool call whose lines overlap the symbol's lines (`seen`, the agent's record of every source block it
 was shown). Having been shown the code does not mean it was understood; it is the strongest claim that can be checked.
+
+A file-level entry (FILE_ADDED, FILE_DELETED, ...: the file as a whole, with no symbol and no line range of its own) counts as
+reviewed when every line of the file was shown (its line count from the changed-file list; base for FILE_DELETED). Before
+docs/34 such an entry always fell through to "no line range recorded", so a new file read in full still showed as not looked
+at. When the line count is unknown the old reason is kept; when the file was only partly shown, the lines not shown are named.
 """
 from __future__ import annotations
 
@@ -20,6 +25,32 @@ def _overlaps(spans: list, start: Optional[int], end: Optional[int]) -> bool:
     return any(a <= end and start <= b for a, b in spans)
 
 
+def _missing(spans: list, total: int) -> list[tuple[int, int]]:
+    out, n = [], 1
+    for a, b in sorted(spans):
+        if a > n:
+            out.append((n, min(a - 1, total)))
+        n = max(n, b + 1)
+        if n > total:
+            break
+    if n <= total:
+        out.append((n, total))
+    return [(a, b) for a, b in out if a <= b]
+
+
+def _file_level(s, seen: dict, line_counts: dict) -> tuple[Optional[str], Optional[str]]:
+    """(how, None) when the whole file was shown, (None, reason) otherwise; (None, None) when it cannot be judged."""
+    version = "base" if s.change == "FILE_DELETED" else "pr"
+    total = line_counts.get(s.path) if version == "pr" else None
+    if not total:
+        return None, None
+    gaps = _missing(seen.get(version, {}).get(s.path, []), total)
+    if not gaps:
+        return "whole_file_shown", None
+    shown = ", ".join(f"{a}-{b}" if a != b else str(a) for a, b in gaps[:5]) + (" ..." if len(gaps) > 5 else "")
+    return None, f"file-level change; lines {shown} of {total} were not shown"
+
+
 def compute_coverage(context, seen: Optional[dict]) -> dict:
     """context: the review's InitialContext (or None); seen: {version: {path: [[a, b], ...]}} from the agent's result."""
     if context is None:
@@ -27,6 +58,7 @@ def compute_coverage(context, seen: Optional[dict]) -> dict:
     b = context.bundle
     seen = seen or {}
     shown = set(context.source_shown) if context.source_shown is not None else set(range(len(b.symbols)))
+    line_counts = {f.path: f.line_count for f in (getattr(b, "changed_files", None) or []) if getattr(f, "line_count", None)}
     reviewed, not_reviewed = [], []
     for i, s in enumerate(b.symbols):
         version = "base" if s.change == "REMOVED" else "pr"
@@ -40,6 +72,13 @@ def compute_coverage(context, seen: Optional[dict]) -> dict:
             reviewed.append({**entry, "how": "initial_context"})
         elif _overlaps(seen.get(version, {}).get(s.path, []), start, end):
             reviewed.append({**entry, "how": "fetched_with_tools"})
+        elif (s.change or "").startswith("FILE_") and not s.qualified_name and start is None \
+                and any(_file_level(s, seen, line_counts)):
+            how, reason = _file_level(s, seen, line_counts)
+            if how:
+                reviewed.append({**entry, "version": "base" if s.change == "FILE_DELETED" else "pr", "how": how})
+            else:
+                not_reviewed.append({**entry, "version": "base" if s.change == "FILE_DELETED" else "pr", "reason": reason})
         elif err:
             not_reviewed.append({**entry, "reason": f"source unavailable ({err})"})
         elif start is None:
