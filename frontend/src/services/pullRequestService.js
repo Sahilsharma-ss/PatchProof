@@ -21,6 +21,8 @@ const pr = (id, n, tail, params, signal) =>
 
 export const listPullRequests = (id, { limit, offset } = {}, signal) => request(`${base(id)}${qs({ limit, offset })}`, { signal });
 export const getPullRequestStatus = (id, n, signal) => pr(id, n, "status", null, signal);
+/** { metadata: { title, body, author, base_ref, head_ref, draft, commits, head_matches_layer, ... } | null, error } read live from GitHub. */
+export const getPullRequestIntent = (id, n, signal) => pr(id, n, "intent", null, signal);
 export const getPullRequestSummary = (id, n, headSha, signal) => pr(id, n, "", { head_sha: headSha }, signal);
 export const listChangedFiles = (id, n, headSha, { limit = 200 } = {}, signal) =>
   pr(id, n, "changes/files", { head_sha: headSha, limit }, signal);
@@ -35,3 +37,9 @@ export const getSymbol = (id, n, headSha, symbolId, signal) =>
   pr(id, n, `symbols/${encodeURIComponent(symbolId)}`, { head_sha: headSha, include: "children" }, signal);
 export const getSymbolSource = (id, n, headSha, symbolId, signal) =>
   pr(id, n, `symbols/${encodeURIComponent(symbolId)}/source`, { head_sha: headSha }, signal);
+
+// AI review job of the pull request (docs/33, Stages 6-7). The status never refuses; the request is OWNER-only (403 otherwise)
+// and idempotent: repeated requests return the job already queued or running.
+export const getReviewStatus = (id, n, signal) => pr(id, n, "review-status", null, signal);
+export const requestReview = (id, n, { rerun = false } = {}) =>
+  request(`${base(id)}/${encodeURIComponent(n)}/reviews`, { method: "POST", body: { rerun } });

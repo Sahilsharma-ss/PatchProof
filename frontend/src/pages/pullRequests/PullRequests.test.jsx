@@ -20,10 +20,20 @@ const status = (over = {}) => ({
   job: { kind: "PR_OVERLAY", status: "SUCCEEDED", attempts: 1, max_attempts: 5, queued_at: null, finished_at: null, error: null }, ...over,
 });
 
-function detailRoutes(st = status()) {
+// The layer status, the review-job status and the author's intent answer in every state, unpinned; every other layer
+// request is pinned.
+const STATUS_PATH = /\/(status|review-status|intent)$/;
+
+const INTENT = { metadata: { title: "Add optional missing-edge distance", body: "Lets a caller count a gap.\nDefault keeps behaviour.",
+  body_truncated: false, author: "dev", state: "open", draft: false, base_ref: "master", head_ref: "test-pr", head_sha: HEAD,
+  commits: [{ sha: "71bd39c97a", message: "Add distance\n\ndetails", message_truncated: false }], commits_total: 1, head_matches_layer: true },
+  error: null };
+
+function detailRoutes(st = status(), intent = INTENT) {
   return {
     ...projectRoutes(),
     [`GET ${pulls}/1/status`]: () => ({ body: st }),
+    [`GET ${pulls}/1/intent`]: () => ({ body: intent }),
     [`GET ${pulls}/1`]: () => ({ body: env({ status: st, files: { added: 0, modified: 1, deleted: 0, effective_files: 19 },
       overrides: { resolutions: 1, edges: 0 }, impact: { run_id: "r", status: "COMPLETED", truncated: false, seed_count: 1, node_count: 2, analysis_version: 1 } }) }),
     [`GET ${pulls}/1/changes/files`]: () => ({ body: env([{ path: "js/graph.js", change: "MODIFIED", language: "javascript", line_count: 270,
@@ -87,8 +97,8 @@ describe("pull request detail", () => {
     expect(await within(impact).findByText("getMaxFlow")).toBeInTheDocument();
     expect(within(impact).getByText("changed here")).toBeInTheDocument();                            // the seed is marked
     expect(await screen.findByText(/1 of 1 resolve to the same target/)).toBeInTheDocument();       // honest about no-op re-checks
-    expect(screen.getByText("Pull request title, description, author and commit messages (not stored)")).toBeInTheDocument();
-    const pinned = be.calls.filter((c) => c.path.startsWith(`${pulls}/1`) && !c.path.endsWith("/status"));
+    expect(screen.getByText("Pull request title, description, author, branches and commit messages (read live from GitHub)")).toBeInTheDocument();
+    const pinned = be.calls.filter((c) => c.path.startsWith(`${pulls}/1`) && !STATUS_PATH.test(c.path));
     expect(pinned.length).toBeGreaterThan(0);
     pinned.forEach((c) => expect(c.search.get("head_sha")).toBe(HEAD));
   });
@@ -130,11 +140,135 @@ describe("pull request detail", () => {
     expect(await screen.findByText("No review yet")).toBeInTheDocument();
   });
 
+  it("shows the author's title, description and commits as plain text", async () => {
+    const evil = { ...INTENT, metadata: { ...INTENT.metadata, body: "<b>bold</b> <script>alert(1)</script>" } };
+    fakeBackend(detailRoutes(status(), evil));
+    renderDetail();
+    const card = await screen.findByRole("region", { name: "Author's description" });
+    expect(await within(card).findByText("Add optional missing-edge distance")).toBeInTheDocument();
+    expect(within(card).getByText("<b>bold</b> <script>alert(1)</script>")).toBeInTheDocument();   // escaped, not rendered
+    expect(card.querySelector("script")).toBeNull();
+    expect(within(card).getByText("test-pr → master")).toBeInTheDocument();
+    expect(within(card).getByText("Add distance")).toBeInTheDocument();                              // first line of the message
+    expect(await screen.findByText(": Add optional missing-edge distance")).toBeInTheDocument();      // title in the heading
+  });
+
+  it("says why the description is missing", async () => {
+    fakeBackend(detailRoutes(status(), { metadata: null, error: "GITHUB_UNAVAILABLE" }));
+    renderDetail();
+    expect(await screen.findByText("Description not available")).toBeInTheDocument();
+    expect(screen.getByText(/GitHub could not be reached right now/)).toBeInTheDocument();
+  });
+
+  it("warns when GitHub has a newer commit than the analysed one", async () => {
+    fakeBackend(detailRoutes(status(), { ...INTENT, metadata: { ...INTENT.metadata, head_sha: "c".repeat(40), head_matches_layer: false } }));
+    renderDetail();
+    expect(await screen.findByText("GitHub has a newer commit")).toBeInTheDocument();
+  });
+
+  it("shows the description even while the analysis cannot be served", async () => {
+    fakeBackend(detailRoutes(status({ state: "BUILDING", servable: false })));
+    renderDetail();
+    expect(await screen.findByText("Add optional missing-edge distance", { selector: "h3" })).toBeInTheDocument();
+  });
+
   it("does not ask for details of a layer that cannot be served", async () => {
     const be = fakeBackend(detailRoutes(status({ state: "STALE", servable: false, reason: "base moved" })));
     renderDetail();
     expect(await screen.findByText("Details are not available right now")).toBeInTheDocument();
     expect(screen.getByText("Re-analysing (main branch moved)")).toBeInTheDocument();
-    expect(be.calls.filter((c) => c.path.startsWith(`${pulls}/1`) && !c.path.endsWith("/status"))).toHaveLength(0);
+    expect(be.calls.filter((c) => c.path.startsWith(`${pulls}/1`) && !STATUS_PATH.test(c.path))).toHaveLength(0);
+  });
+});
+
+describe("AI review job on the pull request page", () => {
+  const reviewStatus = (over = {}) => ({
+    pr_number: 1, available: true, can_trigger: true, auto_review: false, pr_state: { state: "OPEN", is_draft: false, head_sha: HEAD },
+    current: { head_sha: HEAD, base_generation: 1, layer_current: true, behind_pr_head: false },
+    active_job: null, last_job: null, latest_review_for_head: null, reviewed: false, automatic: null, ...over,
+  });
+  const job = (status, over = {}) => ({ job_id: "j-1", status, trigger: "MANUAL", rerun: false, target_sha: HEAD, attempts: 1,
+    max_attempts: 2, waiting_for_layer: false, outcome: null, error: null, ...over });
+  const rv = (id, head, gen, over = {}) => ({ review_id: id, pr_number: 1, status: "COMPLETED", status_reason: null, head_sha: head,
+    base_generation: gen, findings_final: true, created_at: "2026-12-12T09:00:00Z", runs: [{ run_id: `${id}-r`, agent: "LOGIC", findings: 1 }], ...over });
+  const list = (items) => ({ body: { available: true, total: items.length, limit: 10, offset: 0, items } });
+
+  function backend({ st, reviews = [], post }) {
+    const state = { st, reviews };
+    const be = fakeBackend({
+      ...detailRoutes(),
+      [`GET ${pulls}/1/review-status`]: () => ({ body: state.st }),
+      [`GET ${base}/reviews`]: () => list(state.reviews),
+      [`POST ${pulls}/1/reviews`]: (url, init) => post(JSON.parse(init.body), state),
+    });
+    return { be, state };
+  }
+
+  it("starts a review, follows it while queued and running, then refreshes the reviews and offers to run again", async () => {
+    const user = userEvent.setup();
+    const { be, state } = backend({ st: reviewStatus(), post: (body, s) => {
+      s.st = reviewStatus({ active_job: job("QUEUED") });
+      return { status: 202, body: { job_id: "j-1", status: "QUEUED", deduplicated: false, sent: body } };
+    } });
+    const { client } = renderDetail();
+    const card = await screen.findByRole("region", { name: "AI reviews of this pull request" });
+    await user.click(await within(card).findByRole("button", { name: "Run review for pull request #1" }));
+    expect(await within(card).findByText("Review queued…")).toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: /Run review/ })).not.toBeInTheDocument();      // no second click while queued
+    const posts = be.calls.filter((c) => c.method === "POST");
+    expect(posts).toHaveLength(1);
+    expect(JSON.parse(be.fetchMock.mock.calls.find(([, i]) => i?.method === "POST")[1].body)).toEqual({ rerun: false });
+
+    state.st = reviewStatus({ active_job: job("RUNNING") });
+    await client.invalidateQueries({ queryKey: ["pr"] });
+    expect(await within(card).findByText("Review running…")).toBeInTheDocument();
+
+    const before = be.count(`${base}/reviews`);
+    state.reviews = [rv("rv-9", HEAD, 1)];
+    state.st = reviewStatus({ reviewed: true, last_job: job("SUCCEEDED", { outcome: "COMPLETED" }) });
+    await client.invalidateQueries({ queryKey: ["pr"] });
+    expect(await within(card).findByRole("button", { name: "Run again for pull request #1" })).toBeInTheDocument();
+    await waitFor(() => expect(be.count(`${base}/reviews`)).toBeGreaterThan(before));                 // refreshed without a reload
+    expect(await within(card).findByText("1 suspected finding(s)")).toBeInTheDocument();
+  });
+
+  it("sends rerun for Run again, and shows why a request was refused", async () => {
+    const user = userEvent.setup();
+    const { be } = backend({ st: reviewStatus({ reviewed: true }), post: () => ({ status: 409,
+      body: { detail: "This commit already has a finished review.", code: "ALREADY_REVIEWED" } }) });
+    renderDetail();
+    await user.click(await screen.findByRole("button", { name: "Run again for pull request #1" }));
+    expect(await screen.findByText("Already reviewed")).toBeInTheDocument();
+    expect(screen.getByText("This commit already has a finished review.")).toBeInTheDocument();
+    expect(JSON.parse(be.fetchMock.mock.calls.find(([, i]) => i?.method === "POST")[1].body)).toEqual({ rerun: true });
+  });
+
+  it("offers Retry review after a failed job and explains when automatic reviews stopped", async () => {
+    backend({ st: reviewStatus({ last_job: job("FAILED", { error: "the provider is not configured" }), automatic: "ATTEMPTS_EXHAUSTED" }),
+      post: () => ({ status: 202, body: {} }) });
+    renderDetail();
+    expect(await screen.findByRole("button", { name: "Retry review for pull request #1" })).toBeInTheDocument();
+    expect(screen.getByText("The last review job failed")).toBeInTheDocument();
+    expect(screen.getByText("the provider is not configured")).toBeInTheDocument();
+    expect(screen.getByText(/Automatic review stopped after repeated attempts/)).toBeInTheDocument();
+  });
+
+  it("shows no button to a member and a waiting job while the analysis updates", async () => {
+    backend({ st: reviewStatus({ can_trigger: false, active_job: job("QUEUED", { waiting_for_layer: true }) }), post: () => ({ status: 403, body: {} }) });
+    renderDetail();
+    expect(await screen.findByText("Waiting for the analysis to update…")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /review for pull request/ })).not.toBeInTheDocument();
+  });
+
+  it("labels reviews of the current commit and base, an older base and an older commit, and does not count unfinished findings", async () => {
+    backend({ st: reviewStatus({ can_trigger: false }), post: () => ({ status: 403, body: {} }), reviews: [
+      rv("rv-4", HEAD, 1, { status: "RUNNING", findings_final: false, runs: [{ run_id: "x", agent: "LOGIC", findings: null }] }),
+      rv("rv-3", HEAD, 1), rv("rv-2", HEAD, 0), rv("rv-1", BASE_SHA, 0)] });
+    renderDetail();
+    const card = await screen.findByRole("region", { name: "AI reviews of this pull request" });
+    expect(await within(card).findByText("findings appear when the review finishes")).toBeInTheDocument();
+    expect(within(card).getAllByText("current")).toHaveLength(2);
+    expect(within(card).getByText("older base")).toBeInTheDocument();
+    expect(within(card).getByText("older commit")).toBeInTheDocument();
   });
 });

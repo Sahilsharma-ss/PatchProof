@@ -72,7 +72,7 @@ describe("review detail page", () => {
     expect(within(card).getByText("This run did not complete")).toBeInTheDocument();
     expect(within(card).getAllByText(reasonText("RUN_TOOL_CALLS")).length).toBeGreaterThan(0);
     expect(within(card).getByText("Findings so far (partial)")).toBeInTheDocument();
-    expect(within(card).getByText(/No suspected logic bug was reported/)).toBeInTheDocument();
+    expect(within(card).getByText(/No suspected issue was reported/)).toBeInTheDocument();
     expect(within(card).getByText(/Close to the cost limit for this agent run/)).toBeInTheDocument();
     expect(within(card).getByText(/pr:notes.py \(OBJECT_MISSING\)/)).toBeInTheDocument();
     expect(within(card).getByText(/1 proposed finding was rejected.*Off-by-one in paginate/)).toBeInTheDocument();
@@ -115,12 +115,30 @@ describe("review detail page", () => {
     show(review({ findings_available: false, runs: [run({ findings: null, result })] }));
     const card = await screen.findByRole("region", { name: /Logic agent/ });
     expect(within(card).getByText(/could not be re-checked at the pinned commit/)).toBeInTheDocument();
-    expect(within(card).getByText(/No suspected logic bug was reported/)).toBeInTheDocument();
+    expect(within(card).getByText(/No suspected issue was reported/)).toBeInTheDocument();
   });
 
   it("says when the trace is not recorded on this database instead of showing an empty list", async () => {
     show(review({ tool_trace_available: false, runs: [run({ tool_trace: null })] }));
     expect(await screen.findByText(/tool-call trace is not recorded on this database/)).toBeInTheDocument();
+  });
+});
+
+describe("security agent runs", () => {
+  it("shows a skipped run with its reason and the verdict for every changed file, without findings", async () => {
+    const skipped = run({ run_id: "run-2", agent: "SECURITY", status_reason: "SKIPPED_NOT_SECURITY_RELEVANT", prompt_version: "security-v1",
+      summary: "Skipped: no security-relevant change (documentation; styling)", findings: 0, tokens: 0, cost_usd: "0", llm_calls: 0,
+      tool_calls: 0, tool_trace: [],
+      result: { skipped: true, summary: "Skipped: no security-relevant change (documentation; styling)",
+        gate: { skip: true, reason: "no security-relevant change (documentation; styling)",
+          files: [{ path: "README.md", verdict: "INERT", why: "documentation" }, { path: "static/site.css", verdict: "INERT", why: "styling" }] } } });
+    show(review({ agents: ["LOGIC", "SECURITY"], runs: [run(), skipped] }));
+    const card = await screen.findByRole("region", { name: "Security agent" });
+    expect(within(card).getByText("Skipped: no security-relevant change (documentation; styling)")).toBeInTheDocument();
+    expect(within(card).getByText("README.md")).toBeInTheDocument();
+    expect(within(card).getByText(": styling", { exact: false })).toBeInTheDocument();
+    expect(within(card).queryByText("Findings")).toBeNull();
+    expect(reasonText("SKIPPED_NOT_SECURITY_RELEVANT")).toMatch(/Skipped without a model call/);
   });
 });
 
@@ -131,5 +149,18 @@ describe("status reasons", () => {
     expect(reasonText("BUDGET_LOW:review_llm_calls")).toMatch(/LLM call limit for this review/);
     expect(reasonText("SOMETHING_NEW")).toBeNull();
     expect(reasonText(null)).toBeNull();
+  });
+});
+
+describe("review detail of an unfinished review", () => {
+  it("says the findings of a running review are not results yet", async () => {
+    show(review({ status: "RUNNING", findings_final: false, finished_at: null, runs: [run({ findings: [], result: null })] }));
+    expect(await screen.findByText("This review is still running")).toBeInTheDocument();
+    expect(screen.queryByText("checkout() still passes a percentage")).not.toBeInTheDocument();
+  });
+
+  it("says an abandoned review's findings are not shown", async () => {
+    show(review({ status: "INCOMPLETE", status_reason: "LEASE_LOST", findings_final: false, runs: [run({ findings: [], result: null })] }));
+    expect(await screen.findByText("This review did not finish")).toBeInTheDocument();
   });
 });
