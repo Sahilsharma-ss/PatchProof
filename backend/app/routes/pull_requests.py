@@ -3,6 +3,9 @@ Pull request layer endpoints (read-only). Thin, like the MAIN retrieval routes: 
 
     /api/repositories/{repository_id}/pulls                         list the pull request layers and their state
     /api/repositories/{repository_id}/pulls/{n}/status              the state of one layer (also for a stale or building one)
+    /api/repositories/{repository_id}/pulls/{n}/review-status       the AI review job (queued / running / last) and current pins
+    POST /api/repositories/{repository_id}/pulls/{n}/reviews        OWNER: queue a manual AI review (idempotent; docs/33 Stage 6)
+    /api/repositories/{repository_id}/pulls/{n}/intent              title, description, commits from GitHub (also before a layer exists)
     /api/repositories/{repository_id}/pulls/{n}                     metadata: pins, file counts, override counts, impact run
     /api/repositories/{repository_id}/pulls/{n}/changes/files       files added / modified / deleted
     /api/repositories/{repository_id}/pulls/{n}/changes/symbols     declaration-level delta against MAIN
@@ -18,12 +21,15 @@ Authorization is the repository's: a user who may not read the repository gets t
 """
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Body, Depends, Path, Query
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.authz import hook as authz_hook
 from app.deps import current_user, get_db
-from app.retrieval import RepoAccess, authorize_repository, begin_read_transaction
+from app.retrieval import RepoAccess, RetrievalError, authorize_repository, begin_read_transaction
+from app.retrieval.pr_metadata import PrMetadataResult, fetch_pr_metadata
 from app.retrieval.pr_schemas import (ChangedFile, ChangedSymbol, EffectiveRelationships, OverlayStatus, OverriddenReference, PrEnvelope,
                                       PrImpact, PrListEntry, PrSummary)
 from app.retrieval.pr_service import PullRequestRetrieval, get_overlay_status, list_pull_requests
@@ -59,6 +65,54 @@ def pulls(limit: Optional[int] = Query(None), offset: Optional[int] = Query(None
 @router.get("/{pr_number}/status", response_model=OverlayStatus)
 def status(pr_number: int, access: RepoAccess = Depends(get_access), db: Session = Depends(get_db)):
     return get_overlay_status(db, access, pr_number)
+
+
+@router.get("/{pr_number}/review-status", response_model=dict)
+def review_status(pr_number: int, access: RepoAccess = Depends(get_access), db: Session = Depends(get_db)):
+    from app.agents.orchestration import manual
+    return manual.review_status(db, access, pr_number)
+
+
+def _request_review(user_id, repository_id: int, pr_number: int, rerun: bool):
+    """Runs in a worker thread with its own session: a link refresh and, for an older PR, a GitHub check may touch the network."""
+    from app.agents.orchestration import manual
+    from app.retrieval import NotFound
+    from database.connection import SessionLocal
+    with SessionLocal() as db:
+        authz_hook.refresh_link(db, user_id, repository_id)
+        try:
+            access = authorize_repository(db, user_id, repository_id)
+        except NotFound:
+            return 404, {"detail": "Repository not found.", "code": "NOT_FOUND"}
+        try:
+            return 202, manual.request_review(db, access, pr_number, rerun=rerun)
+        except manual.ReviewRequestRefused as e:
+            db.rollback()
+            return e.status, e.to_dict()
+
+
+@router.post("/{pr_number}/reviews", status_code=202)
+async def request_review(repository_id: int, pr_number: int, rerun: bool = Body(False, embed=True), user: User = Depends(current_user)):
+    """
+    Queue a manual AI review of the pull request's current layer (OWNER only). Repeated requests, and a request that meets an
+    automatic one, give the same job. `rerun` reviews a commit that already has a finished review again (manual recovery,
+    also after the automatic attempts are exhausted). An older pull request without a recorded state is verified on GitHub.
+    """
+    status_code, body = await run_in_threadpool(_request_review, user.user_id, repository_id, pr_number, rerun)
+    return JSONResponse(status_code=status_code, content=body)
+
+
+@router.get("/{pr_number}/intent", response_model=PrMetadataResult)
+def intent(pr_number: int = Path(..., gt=0, le=2 ** 31 - 1), access: RepoAccess = Depends(get_access), db: Session = Depends(get_db)):
+    """What the author says the PR does (title, description, commits), read live from GitHub; `error` when it cannot be.
+
+    Answers in every layer state (like `status`): it reads GitHub, not the layer. `head_matches_layer` compares GitHub's head
+    with the analysed one. The text is the author's: clients must show it as plain text, never as HTML."""
+    try:
+        layer_head = get_overlay_status(db, access, pr_number).head_sha
+    except RetrievalError:
+        layer_head = None                         # no layer yet: the intent is still readable
+    return fetch_pr_metadata(db, access, pr_number, layer_head_sha=layer_head)
 
 
 @router.get("/{pr_number}", response_model=PrEnvelope[PrSummary])
