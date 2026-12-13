@@ -1,0 +1,15 @@
+{
+  "id": "sec03_py_path_traversal",
+  "kind": "bug",
+  "language": "python",
+  "summary": "download no longer strips directories from the requested file name.",
+  "deleted": [],
+  "labels": [
+    {
+      "path": "files/download.py",
+      "line": "    with open(os.path.join(UPLOAD_DIR, name), \"rb\") as fh:",
+      "category": "path_traversal",
+      "relation": "introduced"
+    }
+  ]
+}

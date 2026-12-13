@@ -1,0 +1,15 @@
+{
+  "id": "sec05_py_missing_auth",
+  "kind": "bug",
+  "language": "python",
+  "summary": "delete_user lost its login and admin checks.",
+  "deleted": [],
+  "labels": [
+    {
+      "path": "admin/views.py",
+      "line": "def delete_user(request, user_id):",
+      "category": "broken_access_control",
+      "relation": "introduced"
+    }
+  ]
+}

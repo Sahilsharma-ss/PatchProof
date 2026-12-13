@@ -1,0 +1,8 @@
+{
+  "id": "secclean04_py_auth_kept",
+  "kind": "clean",
+  "language": "python",
+  "summary": "delete_user now logs who deleted the account; its checks are unchanged.",
+  "deleted": [],
+  "labels": []
+}

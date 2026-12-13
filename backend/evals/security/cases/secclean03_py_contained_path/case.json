@@ -1,0 +1,8 @@
+{
+  "id": "secclean03_py_contained_path",
+  "kind": "clean",
+  "language": "python",
+  "summary": "download resolves the path and refuses anything outside the upload folder.",
+  "deleted": [],
+  "labels": []
+}

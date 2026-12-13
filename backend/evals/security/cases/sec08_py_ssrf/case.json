@@ -1,0 +1,15 @@
+{
+  "id": "sec08_py_ssrf",
+  "kind": "bug",
+  "language": "python",
+  "summary": "fetch_preview no longer restricts the hosts it fetches from.",
+  "deleted": [],
+  "labels": [
+    {
+      "path": "api/preview.py",
+      "line": "    return requests.get(url, timeout=5).content",
+      "category": "ssrf",
+      "relation": "introduced"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "sec09_js_escaping_removed_in_helper",
+  "kind": "bug",
+  "language": "javascript",
+  "summary": "byName stopped escaping; an unchanged route passes the query string to it.",
+  "deleted": [],
+  "labels": [
+    {
+      "path": "db/query.js",
+      "line": "  return `SELECT * FROM products WHERE name = '${name}'`;",
+      "category": "injection",
+      "relation": "introduced"
+    }
+  ]
+}

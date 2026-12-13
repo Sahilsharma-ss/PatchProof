@@ -1,0 +1,15 @@
+{
+  "id": "sec06_py_hardcoded_secret",
+  "kind": "bug",
+  "language": "python",
+  "summary": "The database password moved from the environment into the source.",
+  "deleted": [],
+  "labels": [
+    {
+      "path": "billing/settings.py",
+      "line": "DB_PASSWORD = \"Pr0d-Passw0rd-2024\"",
+      "category": "secret_exposure",
+      "relation": "introduced"
+    }
+  ]
+}

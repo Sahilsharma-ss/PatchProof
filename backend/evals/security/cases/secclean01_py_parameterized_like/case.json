@@ -1,0 +1,8 @@
+{
+  "id": "secclean01_py_parameterized_like",
+  "kind": "clean",
+  "language": "python",
+  "summary": "find_user matches partial names, still with a bound parameter.",
+  "deleted": [],
+  "labels": []
+}

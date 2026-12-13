@@ -1,0 +1,8 @@
+{
+  "id": "secclean02_js_escaped_html",
+  "kind": "clean",
+  "language": "javascript",
+  "summary": "The search term is written as HTML after escaping.",
+  "deleted": [],
+  "labels": []
+}
