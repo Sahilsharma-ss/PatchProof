@@ -89,3 +89,8 @@ Strict backend suite: **1,538 passed, 0 skipped** on the hardened non-superuser 
 updated test (`test_load_layer_refuses_foreign_snapshots_and_reads_a_pr_layer_through_effective_files`) on `patchproof_test`.
 New: S5 43 tests (15 propagation, 13 semantic hashing, 15 DB), S6 32 tests (22 overlay, 10 handlers/webhooks/git).
 `alembic check` clean, permission audit 0 problems (local hardened DB and live Supabase at 0012).
+
+Strict backend suite after the review-job integration (docs/33, migration 0018 on `patchproof_test` only): **1,900 passed, 0 skipped** (2026-12-13).
+1,912 passed, 0 skipped (2026-12-13, after review job Stages 6-7); frontend 143 passed.
+* 1,927 passed, 0 skipped, 7 subtests passed (2026-12-13, after OWNER roles and the free-tier gate, docs/33 §6b-6c); frontend 143 passed.
+* 1,995 passed, 0 skipped, 42 subtests passed (2026-12-13, after Logic Agent V4 (docs/34) and merging the teammate's PR-intent and Security Agent branches (docs/35)); frontend 151 passed, lint clean.
