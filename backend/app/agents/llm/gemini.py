@@ -236,8 +236,8 @@ class GeminiProvider(LLMProvider):
         if self.gemini.billing == "free" and not allow_free_tier:
             raise ConfigurationError(
                 "GEMINI_BILLING=free is refused here: on the free tier Google may use prompts (repository source) to improve "
-                "its products. Only the synthetic evaluation (scripts/eval_logic_agent.py) may use it; reviews of real "
-                "repositories need GEMINI_BILLING=paid or another provider.")
+                "its products. Only the synthetic evaluation (scripts/eval_logic_agent.py) and review jobs of opted-in public "
+                "repositories (REVIEW_FREE_TIER_REPOS) may use it; anything else needs GEMINI_BILLING=paid or another provider.")
         self.model = settings.model
         self.max_tokens = settings.max_tokens
         self.client = client or httpx.Client(timeout=settings.timeout_s)

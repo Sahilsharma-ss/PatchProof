@@ -23,9 +23,9 @@ PROVIDERS: dict[str, Callable[..., LLMProvider]] = {"claude": _claude, "gemini":
 
 
 def create_provider(settings: LLMSettings | None = None, *, allow_free_tier: bool = False) -> LLMProvider:
-    """allow_free_tier: only the synthetic evaluation passes True. A provider tier whose terms let the vendor use prompts
-    (Gemini's free tier) is refused everywhere else, whatever the environment says, so repository source cannot reach it
-    through normal backend operation."""
+    """allow_free_tier: a provider tier whose terms let the vendor use prompts (Gemini's free tier) is refused unless the caller
+    passes True, whatever the environment says. Only two callers do: the synthetic evaluation, and the review job handler after
+    jobs.free_tier_refusal found the repository opted in (REVIEW_FREE_TIER_REPOS) and public, confirmed with GitHub."""
     settings = settings or LLMSettings.from_env()
     factory = PROVIDERS.get(settings.provider)
     if factory is None:
