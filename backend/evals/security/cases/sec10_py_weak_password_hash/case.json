@@ -1,0 +1,15 @@
+{
+  "id": "sec10_py_weak_password_hash",
+  "kind": "bug",
+  "language": "python",
+  "summary": "Passwords are now hashed with unsalted MD5 instead of PBKDF2.",
+  "deleted": [],
+  "labels": [
+    {
+      "path": "accounts/passwords.py",
+      "line": "    return hashlib.md5(password.encode()).hexdigest()",
+      "category": "crypto_misuse",
+      "relation": "introduced"
+    }
+  ]
+}

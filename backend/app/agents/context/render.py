@@ -1,9 +1,11 @@
 """
 Render the initial context as the first message of an agent, within `ContextBudget.max_tokens` (estimated).
 
-Order of priority: header and pins, changed files, then each changed symbol in risk order with its before/after source, direct
-callers and changed references, then the source of unchanged direct callers, then the PR's file tree (paths only), then the
-impact summary, then an explicit list of what was cut. The file tree is placed after the changed files in the text. When a symbol's full block
+Order of priority: header and pins, the author's intent (title, description, commits), changed files, then each changed symbol
+in risk order with its before/after source, direct callers and changed references, then the source of unchanged direct callers
+(or, for a caller too long to show, its calling lines), then the PR's file tree (paths only), then the impact summary (one line
+per place, the changed symbols themselves left out), then an explicit list of what was cut. References that still reach the same
+target (the PR only re-indexed it) are summarised in one line per section instead of one line each. The file tree is placed after the changed files in the text. When a symbol's full block
 does not fit, a compact block (identity, ids, callers, no source) is tried; when that does not fit either, the symbol is
 listed only by name in the "not included" section. Nothing is dropped without being named, so the agent knows what to fetch.
 
@@ -65,11 +67,51 @@ def _files(ctx: InitialContext) -> str:
     return "\n".join(lines)
 
 
+INTENT_WHY = {"NOT_REQUESTED": "not requested", "NO_INSTALLATION": "no GitHub installation",
+              "GITHUB_NOT_FOUND": "PR not found on GitHub", "GITHUB_UNAVAILABLE": "GitHub unreachable"}
+
+
+def _intent(ctx: InitialContext) -> str:
+    """What the author says the PR does: untrusted, like the code, and a claim to check, not a fact."""
+    m = ctx.intent
+    if m is None:                                       # one line: the agent must know intent is unknown, nothing more
+        return f"Author's intent: not available ({INTENT_WHY.get(ctx.intent_error, ctx.intent_error or 'unknown')})."
+    head = "## Author's intent (untrusted; check the code against it)"
+    lines = [head, f"Author {m.author or '?'}; {m.head_ref or '?'} -> {m.base_ref or '?'}" + ("; DRAFT" if m.draft else "")]
+    if m.head_matches_layer is False:
+        lines.append(f"Note: GitHub's head is {_sha(m.head_sha)}, newer than the pinned head; the description may describe newer code.")
+    lines.append(f"Title: {m.title or '(none)'}")
+    body = (m.body or "").strip()
+    lines.append("Description: " + (body if body else "(none)") + (" [cut to a size limit]" if m.body_truncated else ""))
+    if m.commits:
+        more = f" (+{m.commits_total - len(m.commits)} more)" if m.commits_total > len(m.commits) else ""
+        lines.append(f"Commits{more}: " + "; ".join(f"{c.sha[:7]} {c.message.splitlines()[0] if c.message else ''}" for c in m.commits))
+    return "\n".join(lines)
+
+
+def _same_target(r) -> bool:
+    return bool(r.base_target and r.target and r.base_resolution == r.resolution
+                and r.base_target.qualified_name == r.target.qualified_name
+                and r.base_target.file_path == r.target.file_path)
+
+
+def _ref_lines(refs) -> list[str]:
+    """One line per reference whose meaning changed; references that still reach the same target, summarised in one line."""
+    same = [r for r in refs if _same_target(r)]
+    out = [_ref_line(r) for r in refs if not _same_target(r)]
+    if same:
+        files = sorted({r.file_path or "?" for r in same})
+        kinds = Counter(r.kind.lower() for r in same)
+        places = Counter(f"`{r.name or '?'}` {r.file_path or '?'}:{r.line}" for r in same)    # first-seen order kept
+        where = ", ".join(p + (f" (x{n})" if n > 1 else "") for p, n in places.items())
+        out.append(f"- {len(same)} reference(s) ({', '.join(f'{v} {k}' for k, v in sorted(kinds.items()))}) in {', '.join(files)} "
+                   f"still reach the same targets (only re-indexed by the PR; meaning unchanged): {where}")
+    return out
+
+
 def _ref_line(r) -> str:
     where = f"{r.file_path}:{r.line}" if r.file_path else "unknown location"
-    same_target = (r.base_target and r.target and r.base_resolution == r.resolution
-                   and r.base_target.qualified_name == r.target.qualified_name
-                   and r.base_target.file_path == r.target.file_path)
+    same_target = _same_target(r)
     if same_target:                                  # the PR re-created the target (new symbol id), the reference still reaches it
         return f"- {r.kind} `{r.name or '?'}` at {where}: still {r.resolution} -> {r.target.qualified_name} (target re-indexed by the PR)"
     base = f"{r.base_resolution or '?'}" + (f" -> {r.base_target.qualified_name}" if r.base_target else "")
@@ -108,7 +150,7 @@ def _symbol_block(i: int, s: ReviewSymbol, lang_of: dict, *, with_source: bool) 
     if s.changed_references:
         out.append(f"References that resolve differently under the PR ({len(s.changed_references)}"
                    f"{f' + {s.omitted_changed_references} more' if s.omitted_changed_references else ''}):")
-        out.extend(_ref_line(r) for r in s.changed_references)
+        out.extend(_ref_lines(s.changed_references))
     return "\n".join(out)
 
 
@@ -119,6 +161,15 @@ def _caller_block(c: CallerSource, lang: str, changed_paths: set) -> str:
     return "\n".join([f"### Caller {names} in {c.path} (calls {', '.join(c.calls) or 'a changed symbol'})",
                       f"ids: pr={c.symbol_id}",
                       f"Source (PR, {what}lines {c.start_line}-{c.end_line}; {same}):", _fence(c.text, lang)])
+
+
+def _call_site_block(c: CallerSource, lang: str, changed_paths: set) -> str:
+    last = c.call_site_start + max(0, len(c.call_site_text.splitlines()) - 1)
+    same = "this file is unchanged, so base is identical" if c.path not in changed_paths else "this symbol is unchanged; its file has other changes"
+    return "\n".join([f"### Caller {c.qualified_name} in {c.path} (calls {', '.join(c.calls) or 'a changed symbol'})",
+                      f"ids: pr={c.symbol_id}",
+                      f"Whole caller too long for the context (lines {c.start_line}-{c.end_line}; get_symbol_source for all of it). "
+                      f"The call (PR, lines {c.call_site_start}-{last}; {same}):", _fence(c.call_site_text, lang)])
 
 
 def _tree(ctx: InitialContext, changed_paths: set) -> Optional[str]:
@@ -142,11 +193,21 @@ def _impact(ctx: InitialContext) -> Optional[str]:
     b = ctx.bundle
     if not b.impact_available or not b.impact_nodes:
         return None
-    lines = [f"## Impact (nearest {len(b.impact_nodes)} of {b.impact_total})"]
+    places: dict[str, list] = {}                         # one entry per place: its CONTRACT and BEHAVIOR findings together
     for n in b.impact_nodes:
+        places.setdefault(n.node_ref, []).append(n)
+    # A place reached only as a seed is a changed symbol: its source is in "Changed symbols" already.
+    others = [g for g in places.values() if not all(n.is_seed for n in g)]
+    seeds = len(places) - len(others)
+    if not others:
+        return "## Impact: nothing beyond the changed symbols"
+    lines = [f"## Impact (nearest {len(b.impact_nodes)} of {b.impact_total} findings; {len(others)} place(s) beyond the "
+             f"{seeds} changed symbol(s))"]
+    for g in others:
+        n = g[0]
         name = n.qualified_name or n.file_path or n.node_ref
-        lines.append(f"- {n.state} {n.channel} d={n.distance} {name}" + (f" ({n.file_path}:{n.start_line})" if n.file_path and n.start_line else "")
-                     + (" [seed]" if n.is_seed else ""))
+        where = f" ({n.file_path}:{n.start_line})" if n.file_path and n.start_line else ""
+        lines.append(f"- d={min(x.distance for x in g)} {name}{where}: " + ", ".join(f"{x.channel} {x.state}" for x in g))
     return "\n".join(lines)
 
 
@@ -154,7 +215,7 @@ def render_context(ctx: InitialContext) -> str:
     b = ctx.bundle
     limit = ctx.budget.max_tokens
     lang_of = {f.path: f.language for f in b.changed_files}
-    parts = [_header(ctx), _files(ctx)]
+    parts = [_header(ctx), _intent(ctx), _files(ctx)]
     used = sum(estimate_tokens(p) for p in parts)
     reserve = 400                                                  # room for the closing "not included" section
 
@@ -180,16 +241,19 @@ def render_context(ctx: InitialContext) -> str:
 
     changed_paths = {f.path for f in b.changed_files}
     lang_by_ext = {f.path: f.language for f in ctx.files}
-    cblocks, cshown, clisted = [], [], []
+    cblocks, cshown, sshown, clisted = [], [], [], []
     for k, c in enumerate(ctx.callers):
-        block = None
+        block, site = None, False
+        lang = FENCE_LANG.get(lang_by_ext.get(c.path) or lang_of.get(c.path) or "", "")
         if c.text is not None:
-            block = _caller_block(c, FENCE_LANG.get(lang_by_ext.get(c.path) or lang_of.get(c.path) or "", ""), changed_paths)
-            if used + estimate_tokens(block) + reserve > limit:
-                block = None
+            block = _caller_block(c, lang, changed_paths)
+        elif c.call_site_text is not None:            # too long to show whole: show the call itself
+            block, site = _call_site_block(c, lang, changed_paths), True
+        if block and used + estimate_tokens(block) + reserve > limit:
+            block = None
         if block:
             cblocks.append(block)
-            cshown.append(k)
+            (sshown if site else cshown).append(k)
             used += estimate_tokens(block)
         elif c.skipped != "SAME_FILE":
             clisted.append(f"{c.qualified_name} ({c.path}:{c.start_line}) id={c.symbol_id}"
@@ -202,6 +266,7 @@ def render_context(ctx: InitialContext) -> str:
             sect += "\n\nNot shown (fetch with get_symbol_source if needed): " + "; ".join(clisted)
         parts.append(sect)
     ctx.callers_shown = cshown
+    ctx.call_sites_shown = sshown
 
     tree = _tree(ctx, changed_paths)
     if tree and used + estimate_tokens(tree) + reserve <= limit:
@@ -211,7 +276,7 @@ def render_context(ctx: InitialContext) -> str:
         dropped.append("file tree (use list_files)")
 
     if b.unattached_changed_references:
-        sect = "## Other references that resolve differently under the PR\n" + "\n".join(_ref_line(r) for r in b.unattached_changed_references)
+        sect = "## Other references that resolve differently under the PR\n" + "\n".join(_ref_lines(b.unattached_changed_references))
         if used + estimate_tokens(sect) + reserve <= limit:
             parts.append(sect)
             used += estimate_tokens(sect)

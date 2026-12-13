@@ -1,0 +1,15 @@
+{
+  "id": "sec07_py_insecure_deserialization",
+  "kind": "bug",
+  "language": "python",
+  "summary": "The session cookie is now unpickled instead of parsed as JSON.",
+  "deleted": [],
+  "labels": [
+    {
+      "path": "api/session.py",
+      "line": "    return pickle.loads(raw)",
+      "category": "insecure_deserialization",
+      "relation": "introduced"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "id": "secclean05_py_secret_to_env",
+  "kind": "clean",
+  "language": "python",
+  "summary": "The database password moves from the source to the environment.",
+  "deleted": [],
+  "labels": []
+}

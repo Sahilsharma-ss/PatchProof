@@ -28,6 +28,7 @@ const REASONS = {
   LLM_AUTH: "The model provider rejected the credentials.",
   LLM_BAD_REQUEST: "The model provider rejected the request.",
   CONFIGURATION_ERROR: "The agent configuration is invalid.",
+  SKIPPED_NOT_SECURITY_RELEVANT: "Skipped without a model call: the pull request changes only documentation, styling, images, or comments and formatting in code.",
 };
 
 /** A plain-language explanation of a stored status reason or early stop (e.g. RUN_COST_USD, BUDGET_LOW:run_tokens). */

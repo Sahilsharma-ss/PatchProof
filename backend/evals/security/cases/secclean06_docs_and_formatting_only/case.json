@@ -1,0 +1,8 @@
+{
+  "id": "secclean06_docs_and_formatting_only",
+  "kind": "clean",
+  "language": "python",
+  "summary": "README, stylesheet and comment/formatting edits only: the gate must skip.",
+  "deleted": [],
+  "labels": []
+}

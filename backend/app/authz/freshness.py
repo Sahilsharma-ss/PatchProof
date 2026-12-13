@@ -83,6 +83,8 @@ class LinkCheck:
     verdict: Verdict
     reason: str = ""
     private: Optional[bool] = None      # visibility seen, when known
+    owner: Optional[bool] = None        # GitHub showed the repository owned by this user's own account (True) or by another
+                                        # account (False); None = not seen. The only source of the OWNER role (role_for).
 
 
 @dataclass
@@ -108,13 +110,40 @@ def audit(db: Session, event: str, *, user_id=None, repo_id=None, installation_i
                 "why": (reason or "")[:300] or None, "d": json.dumps(detail or {})})
 
 
-def grant(db: Session, user_id, repo_id, *, role: str = "MEMBER", source: str = "CLONE", now: datetime | None = None) -> None:
-    """Create or renew a link (clone, refresh, login). Re-granting also clears an earlier revocation: the verification just passed."""
+def role_for(owner: Optional[bool]) -> Optional[str]:
+    """
+    The link role GitHub's answer supports: OWNER only when GitHub showed the repository owned by the user's own account (the
+    repository's owner id equals the user's GitHub id), MEMBER when it showed another owner, None (keep the stored role) when
+    ownership was not seen. Collaborator or admin permissions are not seen with the app's credentials, so they never give OWNER.
+    """
+    if owner is None:
+        return None
+    return "OWNER" if owner else "MEMBER"
+
+
+def _set_role(db: Session, user_id, repo_id, role: Optional[str], *, source: str, now: datetime) -> None:
+    """Apply a verified role to an existing link; audits a change. No-op for None."""
+    if role is None:
+        return
+    old = db.execute(text("SELECT role FROM user_repositories WHERE user_id = :u AND repo_id = :r FOR UPDATE"),
+                     {"u": user_id, "r": repo_id}).scalar()
+    if old is not None and old != role:
+        db.execute(text("UPDATE user_repositories SET role = :role WHERE user_id = :u AND repo_id = :r"),
+                   {"role": role, "u": user_id, "r": repo_id})
+        audit(db, "ROLE_CHANGED", user_id=user_id, repo_id=repo_id, source=source, detail={"from": old, "to": role}, now=now)
+
+
+def grant(db: Session, user_id, repo_id, *, role: Optional[str] = None, source: str = "CLONE", now: datetime | None = None) -> None:
+    """
+    Create or renew a link (clone, refresh, login). Re-granting also clears an earlier revocation: the verification just passed.
+    `role` is the role the verification supports (role_for): None keeps an existing link's role and creates a new one as MEMBER.
+    """
     now = now or utcnow()
     db.execute(text("""INSERT INTO user_repositories (user_id, repo_id, role, verified_at, source, revoked_at)
-                       VALUES (:u, :r, :role, :n, :s, NULL)
+                       VALUES (:u, :r, 'MEMBER', :n, :s, NULL)
                        ON CONFLICT (user_id, repo_id) DO UPDATE SET verified_at = :n, source = :s, revoked_at = NULL"""),
-               {"u": user_id, "r": repo_id, "role": role, "n": now, "s": source})
+               {"u": user_id, "r": repo_id, "n": now, "s": source})
+    _set_role(db, user_id, repo_id, role, source=source, now=now)
     db.execute(text("UPDATE repositories SET access_state = 'ACTIVE' WHERE repo_id = :r AND access_state <> 'ACTIVE'"), {"r": repo_id})
 
 
@@ -182,6 +211,7 @@ def ensure_fresh(db: Session, user_id: uuid.UUID, github_repo_id: int, verifier:
     if check.verdict is Verdict.ALLOWED:
         db.execute(text("UPDATE user_repositories SET verified_at = :n, source = 'READ' WHERE user_id = :u AND repo_id = :r"),
                    {"n": now, "u": user_id, "r": row.repo_id})
+        _set_role(db, user_id, row.repo_id, role_for(check.owner), source="READ", now=now)
         if check.private is not None:
             db.execute(text("UPDATE repositories SET visibility = :v WHERE repo_id = :r"), {"v": "private" if check.private else "public", "r": row.repo_id})
         db.commit()
@@ -218,6 +248,7 @@ def reconcile_user(db: Session, user_id: uuid.UUID, verifier: Verifier, *, now: 
         if check.verdict is Verdict.ALLOWED:
             db.execute(text("UPDATE user_repositories SET verified_at = :n, source = 'LOGIN' WHERE user_id = :u AND repo_id = :r"),
                        {"n": now, "u": user_id, "r": link.repo_id})
+            _set_role(db, user_id, link.repo_id, role_for(check.owner), source="LOGIN", now=now)
             out["renewed"] += 1
         elif check.verdict is Verdict.DENIED:
             revoke(db, user_id=user_id, repo_id=link.repo_id, reason=check.reason or "access no longer granted", source="LOGIN", now=now)

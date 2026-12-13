@@ -101,6 +101,12 @@ async def create_installation_token(
 
         return response.json()
 
+def _owner_id(repo: dict):
+    """GitHub's owner account id of a repository payload, or None when it is missing or malformed."""
+    owner_id = (repo.get("owner") or {}).get("id")
+    return owner_id if isinstance(owner_id, int) and not isinstance(owner_id, bool) else None
+
+
 async def get_user_installation_repositories(github_user_id: int):
     """
     Fetch repositories accessible through PatchProof installations
@@ -188,7 +194,9 @@ async def get_user_installation_repositories(github_user_id: int):
                         "language": repo.get("language"),
                         "default_branch": repo.get("default_branch"),
                         "html_url": repo["html_url"],
-                        "installation_id": installation_id
+                        "installation_id": installation_id,
+                        # GitHub's owner account id of the repository: the only evidence for the OWNER role (authz.freshness.role_for)
+                        "owner_id": _owner_id(repo),
                     })
 
                 if len(repo_list) < 100:

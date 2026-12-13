@@ -38,4 +38,5 @@ def record_findings(store, *, run_id, review_id, repo_id, pr_number: int, head_s
             affected_symbols=f.affected_symbols, rejection_reasons=f.rejection_reasons, dedup_key=f.dedup_key,
             merged_from=f.merged_from, merged_titles=f.merged_titles) for i, f in enumerate(records, 1)])
         return len(records)
-    return store.write(go)
+    publish = getattr(store, "publish", None) or store.write          # fenced for a review job (docs/33)
+    return publish(go)

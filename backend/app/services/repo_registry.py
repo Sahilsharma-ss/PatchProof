@@ -51,8 +51,11 @@ def upsert_repository(db: Session, gh: dict[str, Any]) -> Repository:
     return repo
 
 
-def link_user(db: Session, user_id: uuid.UUID, repo_id: uuid.UUID, role: str = "MEMBER") -> None:
-    """Idempotent: grants access (the caller has just verified it with GitHub), never downgrades an existing role; renews the link."""
+def link_user(db: Session, user_id: uuid.UUID, repo_id: uuid.UUID, role: str | None = None) -> None:
+    """
+    Idempotent: grants access (the caller has just verified it with GitHub) and renews the link. `role` is the role that
+    verification supports (freshness.role_for); None keeps an existing link's role and creates a new link as MEMBER.
+    """
     freshness.grant(db, user_id, repo_id, role=role, source="CLONE")
 
 

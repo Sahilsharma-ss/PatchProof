@@ -41,6 +41,7 @@ So it can be run and tested alone with a scripted provider and a stub context.
 1. **Trigger.**
    - Command line: `python -m scripts.run_review --github-repo-id … --pr N --agent logic`.
    - From code: `ReviewOrchestrator().run(access, pr_number, create_agents(["LOGIC"]))`.
+   - From the PR workflow (docs/33): with `AUTO_REVIEW=1`, a READY pull request layer queues an `AGENT_REVIEW` job that the review worker (`python -m app.indexing.worker --kinds AGENT_REVIEW`) runs with trigger `WEBHOOK`. The agent is unchanged; the job adds lease-fenced publication and a cancel check.
 
    The review row is written first, as `PENDING`.
 2. **Pin.**

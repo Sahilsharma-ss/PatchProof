@@ -36,6 +36,15 @@ describe("project findings page", () => {
     expect(screen.getByText(/confirmed at lines 5/)).toBeInTheDocument();
   });
 
+  it("names the agent of each finding, now that logic and security agents both report", async () => {
+    show(() => page([f(), f({ finding_id: "f-2", agent: "SECURITY", local_id: "S1", category: "injection", severity: "critical",
+      title: "SQL injection in find_user", path: "app/users.py", start_line: 7, end_line: 7 })]));
+    expect(await screen.findByText("SQL injection in find_user")).toBeInTheDocument();
+    expect(screen.getByText("Security")).toBeInTheDocument();
+    expect(screen.getByText("Logic")).toBeInTheDocument();
+    expect(screen.getByText(/Issues reported by the review agents \(logic and security\)/)).toBeInTheDocument();
+  });
+
   it("filters by status and severity through the API", async () => {
     const calls = show((url) => {
       const status = url.searchParams.get("status");

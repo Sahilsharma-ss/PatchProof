@@ -446,6 +446,7 @@ def handle_pr_overlay(claim: queue.Claim, *, retries: int = 3) -> None:
         raise ValueError("PR_OVERLAY job without an integer pr_number")
     if payload.get("action") == "closed":
         with SessionLocal() as db:
+            queue.cancel_queued(db, claim.repo_id, f"REVIEW:{number}", queue.REVIEW_KIND, "pull request closed")
             overlay_mod.delete_overlay(db, claim.repo_id, number)
             db.commit()
         return
@@ -453,14 +454,26 @@ def handle_pr_overlay(claim: queue.Claim, *, retries: int = 3) -> None:
         with _sync_pr(claim, number) as (path, sha):
             try:
                 overlay_mod.build_overlay(claim.repo_id, pr_number=number, workspace=path, head_sha=sha, claim=claim)
-                return
             except overlay_mod.StaleBase:
                 logger.info("MAIN moved while building the overlay of #%s (attempt %s)", number, attempt + 1)
             except overlay_mod.BaseUntrusted as exc:
                 logger.error("%s; scheduling a full rebuild of MAIN first", exc)
                 _hand_off_to_full(claim, str(exc))
                 raise
+            else:
+                _review_after_overlay(claim.repo_id, number, sha)
+                return
     raise overlay_mod.StaleBase("MAIN kept moving; the overlay build will be retried by the queue")
+
+
+def _review_after_overlay(repo_id, number: int, head_sha: str) -> None:
+    """The layer is READY (and its impact run attempted): queue its review when AUTO_REVIEW is on (docs/33). Best effort: the
+    overlay job has succeeded whatever happens here; a review missed here is enqueued by the review sweep."""
+    try:
+        from app.agents.orchestration import jobs
+        jobs.maybe_enqueue_after_overlay(repo_id, number, head_sha)
+    except Exception:                                      # noqa: BLE001
+        logger.exception("could not consider a review for PR #%s of %s; the review sweep will", number, repo_id)
 
 
 def handle_reconcile_installation(claim: queue.Claim) -> None:

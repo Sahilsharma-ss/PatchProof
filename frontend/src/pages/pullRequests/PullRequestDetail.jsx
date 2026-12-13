@@ -1,4 +1,4 @@
-import { ArrowLeft, Bot, ExternalLink, FileCode2, FlaskConical, GitPullRequest, Network, Repeat, Sigma } from "lucide-react";
+import { ArrowLeft, Bot, ExternalLink, FileCode2, FlaskConical, GitPullRequest, MessageSquareText, Network, Repeat, Sigma } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 
 import { LinkButton } from "../../components/common/Button";
@@ -7,12 +7,14 @@ import { EmptyState, ErrorState, Notice, Skeleton } from "../../components/commo
 import { MetricCard } from "../../components/common/MetricCard";
 import { useProject } from "../../components/layout/ProjectLayout";
 import {
-  AgentContextChecklist, ChangedFilesTable, ChangedSymbolsTable, ImpactTable, LayerBadge, OverridesTable,
+  AgentContextChecklist, AuthorIntent, ChangedFilesTable, ChangedSymbolsTable, ImpactTable, LayerBadge, OverridesTable,
 } from "../../components/pullRequests/PrSections";
 import { QueryState } from "../../components/retrieval/QueryState";
 import { StatusWithReason } from "../../components/usage/Usage";
+import { ReviewAction, ReviewNotices } from "../../components/pullRequests/ReviewControl";
 import {
-  useChangedFiles, useChangedSymbols, useImpact, useOverrides, usePullRequestStatus, usePullRequestSummary,
+  useChangedFiles, useChangedSymbols, useImpact, useOverrides, usePullRequestIntent, usePullRequestStatus, usePullRequestSummary,
+  useReviewControl,
 } from "../../hooks/pullRequests";
 import { useReviews } from "../../hooks/usage";
 import { fullDate, shortSha, timeAgo } from "../../utils/format";
@@ -47,13 +49,18 @@ function PullRequestBody({ n, st, fullName, repoId }) {
   const symbols = useChangedSymbols(n, head, st.servable);
   const impact = useImpact(n, head, st.servable);
   const overrides = useOverrides(n, head, st.servable);
+  const review = useReviewControl(repoId, n);
+  const intent = usePullRequestIntent(n, st.head_sha);   // GitHub, not the layer: shown in every state
+  const title = intent.data?.metadata?.title;
   const job = st.job;
 
   return (
     <>
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="flex items-center gap-3 text-2xl font-semibold tracking-tight">Pull request #{n} <LayerBadge state={st.state} /></h1>
+          <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight">
+            <span>Pull request #{n}{title ? <span className="font-normal text-muted">: {title}</span> : null}</span> <LayerBadge state={st.state} />
+          </h1>
           <p className="mt-1 text-sm text-muted">
             What PatchProof knows about this change. This is the information a review agent will be able to read.
           </p>
@@ -64,6 +71,10 @@ function PullRequestBody({ n, st, fullName, repoId }) {
           </LinkButton>
         )}
       </header>
+
+      <Card id="pr-intent" title="Author's description" icon={MessageSquareText}>
+        <AuthorIntent query={intent} />
+      </Card>
 
       <Card id="pr-analysis" title="Analysis" icon={GitPullRequest}>
         <Rows>
@@ -128,8 +139,10 @@ function PullRequestBody({ n, st, fullName, repoId }) {
         </>
       )}
 
-      <Card id="pr-reviews" title="AI reviews of this pull request" icon={FlaskConical}>
-        <PullRequestReviews repoId={repoId} n={n} head={st.head_sha} />
+      <Card id="pr-reviews" title="AI reviews of this pull request" icon={FlaskConical}
+        action={<ReviewAction n={n} status={review.status} mutation={review.mutation} />}>
+        <ReviewNotices status={review.status} mutation={review.mutation} />
+        <PullRequestReviews repoId={repoId} n={n} head={st.head_sha} generation={st.base_generation} />
       </Card>
 
       <Card id="pr-agent" title="What a review agent can read" icon={Bot}>
@@ -139,8 +152,13 @@ function PullRequestBody({ n, st, fullName, repoId }) {
   );
 }
 
-/** Review runs recorded for this pull request (backend/app/routes/usage.py), newest first, each linking to its report. */
-function PullRequestReviews({ repoId, n, head }) {
+/**
+ * Review runs recorded for this pull request (backend/app/routes/usage.py), newest first, each linking to its report. Each is
+ * labelled against the layer shown on this page: "current" (same head commit and same MAIN generation), "older base" (same
+ * head, reviewed against an earlier MAIN) or "older commit". Findings of a review that is still running, or was abandoned, are
+ * not results (`findings_final` false) and are not counted.
+ */
+function PullRequestReviews({ repoId, n, head, generation }) {
   const q = useReviews(repoId, { prNumber: n, limit: 10 });
   if (q.isPending) return <Skeleton className="h-16" />;
   if (q.isError) return <ErrorState title="Could not load review runs" message={q.error.message} onRetry={q.refetch} />;
@@ -152,14 +170,28 @@ function PullRequestReviews({ repoId, n, head }) {
         <li key={r.review_id} className="flex flex-wrap items-center gap-3 py-2">
           <StatusWithReason status={r.status} reason={r.status_reason} compact />
           <span className="font-mono text-xs" title={r.head_sha || ""}>{shortSha(r.head_sha) || "—"}</span>
-          {head && r.head_sha && r.head_sha !== head && <span className="text-xs text-muted">older commit</span>}
-          <span className="text-xs text-muted">
-            {r.runs.reduce((k, run) => k + (run.findings || 0), 0)} suspected finding(s)
-          </span>
+          <ReviewGeneration review={r} head={head} generation={generation} />
+          <span className="text-xs text-muted">{findingsText(r)}</span>
           {r.created_at && <span className="text-xs text-subtle" title={fullDate(r.created_at)}>{timeAgo(r.created_at)}</span>}
           <Link to={`/projects/${repoId}/reviews/${r.review_id}`} className="text-xs font-medium text-brand hover:underline">Open review →</Link>
         </li>
       ))}
     </ul>
   );
+}
+
+function ReviewGeneration({ review: r, head, generation }) {
+  if (!head || !r.head_sha) return null;
+  if (r.head_sha !== head) return <span className="text-xs text-muted">older commit</span>;
+  if (generation != null && r.base_generation != null && r.base_generation !== generation) {
+    return <span className="text-xs text-muted" title="Same commit, reviewed before the main branch last moved">older base</span>;
+  }
+  return <span className="rounded bg-brand/10 px-1.5 py-0.5 text-xs font-medium text-brand">current</span>;
+}
+
+function findingsText(r) {
+  if (r.findings_final === false) {
+    return r.status === "PENDING" || r.status === "RUNNING" ? "findings appear when the review finishes" : "no findings (did not finish)";
+  }
+  return `${r.runs.reduce((k, run) => k + (run.findings || 0), 0)} suspected finding(s)`;
 }

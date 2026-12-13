@@ -36,6 +36,7 @@ from app.agents.core.errors import AgentError
 from app.agents.llm.base import ToolCall, ToolResult, ToolSpec
 from app.retrieval import RetrievalError
 
+from . import folding
 from .evidence import SeenSources
 from .schemas import SUBMIT_SCHEMA
 
@@ -44,6 +45,13 @@ MAX_TURN_CHARS = 40_000            # all results of one turn
 MAX_SOURCE_LINES = 300             # lines per get_file_source call
 MAX_LIST = 50                      # rows per list result
 MAX_FILES = 200                    # paths per list_files result
+FOLD_RAW_LINES = 1_200             # logic-v4: lines read for a whole-file call when folding may hide some (shown lines stay <= 300)
+MIN_ELIDED_LINES = 3               # logic-v4: shorter already-shown runs are repeated (a marker would save nothing)
+MAX_CALLEE_SOURCES = 6             # logic-v4: definitions of called functions added to the first message
+MAX_CALLEE_LINES = 60              # longer ones are shown as declaration + return / throw lines
+MAX_CALLEE_EXCERPT = 20
+CALLEE_TOKENS = 2_500              # estimated tokens for the whole section; the rest are named
+_EXIT = re.compile(r"\b(return|throw|raise|yield)\b")
 
 _NULLABLE_STR = {"type": ["string", "null"]}
 _NULLABLE_INT = {"type": ["integer", "null"]}
@@ -223,6 +231,10 @@ class ToolBox:
     _context_files: Optional[int] = None               # files the context listed, when that list was complete
     _done: dict = field(default_factory=dict)          # dedupe key -> turn it ran in
     _seq: int = 0
+    partial_elision: bool = False                      # logic-v4 behaviours (profiles.py); False = logic-v3 exactly
+    fold_comments: bool = False
+    folded_lines: int = 0                              # logic-v4 statistics
+    elided_lines: int = 0
 
     specs = TOOLS
 
@@ -260,6 +272,11 @@ class ToolBox:
             self.seen.add("pr", c.path, c.start_line, c.text)
             if c.path not in changed_paths:            # an unchanged file reads the same in base
                 self.seen.add("base", c.path, c.start_line, c.text)
+        for k in getattr(ctx, "call_sites_shown", None) or []:   # only the calling lines of a caller too long to show
+            c = callers[k]
+            self.seen.add("pr", c.path, c.call_site_start, c.call_site_text)
+            if c.path not in changed_paths:
+                self.seen.add("base", c.path, c.call_site_start, c.call_site_text)
         self._context_seen = self.seen.copy()
         self._scan(ctx.text, "review context")
 
@@ -272,6 +289,8 @@ class ToolBox:
         return None
 
     def _file_part(self, svc, version: str, a: dict) -> str:
+        if self.partial_elision or self.fold_comments:
+            return self._file_part_v4(svc, version, a)
         start = a["start_line"] or 1
         end = a["end_line"] if a["end_line"] is not None else start + MAX_SOURCE_LINES - 1
         s = svc(version).get_file_source(a["path"], start_line=start, end_line=end).data
@@ -284,11 +303,214 @@ class ToolBox:
         return head + "\n" + self.untrusted(_numbered(s.text, s.start_line), path=s.path, version=version,
                                             lines=f"{s.start_line}-{s.end_line}")
 
+    # ---------------------------------------------------------------- logic-v4: elision, folding, callee definitions
+
+    def _render(self, version: str, path: str, first: int, lines: list[str], *, folds: list, cap: Optional[int]) -> dict:
+        """Numbered lines, leaving out runs already shown (partial_elision) and folding `folds`; at most `cap` shown lines.
+        Registers what is shown as seen. -> {"text", "already" (a message when nothing new would be shown), "last", "shown"}"""
+        prior = self.seen.copy()
+        n = len(lines)
+        kind = ["show"] * n
+        if self.partial_elision:
+            for i in range(n):
+                if prior.covers(version, path, first + i, first + i):
+                    kind[i] = "seen"
+            for i in range(n):                                  # blank lines next to shown runs add nothing
+                if kind[i] == "show" and not lines[i].strip():
+                    j = i
+                    while j < n and kind[j] == "show" and not lines[j].strip():
+                        j += 1
+                    before = i > 0 and kind[i - 1] == "seen"
+                    after = j < n and kind[j] == "seen"
+                    if before or after:
+                        for k in range(i, j):
+                            kind[k] = "seen"
+        for a, b in folds:
+            for k in range(max(a - first, 0), min(b - first + 1, n)):
+                if kind[k] == "show":
+                    kind[k] = "fold"
+        # runs of "seen" shorter than MIN_ELIDED_LINES are simply shown again
+        i = 0
+        while i < n:
+            if kind[i] != "seen":
+                i += 1
+                continue
+            j = i
+            while j < n and kind[j] == "seen":
+                j += 1
+            if j - i < MIN_ELIDED_LINES:
+                for k in range(i, j):
+                    kind[k] = "show"
+            i = j
+        if all(k == "seen" for k in kind):
+            return {"text": "", "already": (f"ALREADY_SHOWN: {version} {path} lines {first}-{first + n - 1} were already shown "
+                                            "in this review (context or an earlier result); not repeated. Quote them from there."),
+                    "last": first + n - 1, "shown": 0}
+        w = len(str(first + max(n - 1, 0)))
+        out, shown, last, i = [], 0, first - 1, 0
+        segment: list[str] = []
+        seg_start = None
+
+        def close_segment():
+            nonlocal segment, seg_start
+            if segment:
+                self.seen.add(version, path, seg_start, "\n".join(x or " " for x in segment))
+            segment, seg_start = [], None
+
+        while i < n:
+            if cap is not None and shown >= cap and kind[i] == "show":
+                break
+            k = kind[i]
+            if k == "show":
+                if seg_start is None:
+                    seg_start = first + i
+                segment.append(lines[i])
+                out.append(f"{first + i:>{w}}| {lines[i]}")
+                shown += 1
+                last = first + i
+                i += 1
+                continue
+            close_segment()
+            j = i
+            while j < n and kind[j] == k:
+                j += 1
+            a, b = first + i, first + j - 1
+            if k == "seen":
+                # already shown, or blank lines between shown runs: record them as seen, so coverage of the whole file
+                # does not show the left-out blank lines as gaps
+                self.seen.add(version, path, a, "\n".join(x or " " for x in lines[i:j]))   # " ": keep trailing blanks
+                self.elided_lines += j - i
+                out.append(f"{'':>{w}}| [lines {a}-{b} already shown above; not repeated]")
+            else:
+                self.folded_lines += j - i
+                out.append(f"{'':>{w}}| [lines {a}-{b}: {j - i} lines of commented-out code, folded (unchanged file); "
+                           f"request exactly lines {a}-{b} to read them]")
+            last = b
+            i = j
+        close_segment()
+        return {"text": "\n".join(out), "already": None, "last": last, "shown": shown}
+
+    def _file_part_v4(self, svc, version: str, a: dict) -> str:
+        start = a["start_line"] or 1
+        explicit = a["end_line"]
+        maybe_fold = self.fold_comments and folding.language_of(a["path"]) is not None
+        end = explicit if explicit is not None else start + (FOLD_RAW_LINES if maybe_fold else MAX_SOURCE_LINES) - 1
+        s = svc(version).get_file_source(a["path"], start_line=start, end_line=end).data
+        lines = s.text.splitlines()
+        folds = []
+        if self.fold_comments and s.path not in self._changed_paths:
+            folds = [(x, y) for x, y in folding.commented_out_blocks(s.path, lines, s.start_line)
+                     if not (explicit is not None and x <= s.start_line and s.end_line <= y)]   # asked for exactly this
+        r = self._render(version, s.path, s.start_line, lines, folds=folds, cap=MAX_SOURCE_LINES)
+        last = r["last"]
+        more = f"; lines {last + 1}-{s.total_lines} not shown" if s.total_lines and last < s.total_lines else ""
+        if r["already"]:
+            return r["already"] + more
+        head = (f"{version} {s.path} lines {s.start_line}-{last} of {s.total_lines}"
+                f"{' (truncated)' if s.truncated and last >= s.end_line else ''}{more}:")
+        return head + "\n" + self.untrusted(r["text"], path=s.path, version=version, lines=f"{s.start_line}-{last}")
+
+    def callee_section(self, ctx) -> str:
+        """Definitions of functions the changed code calls that the context does not show: short ones whole, long ones as
+        declaration + return / throw lines. Read in one pinned read; registered as seen. "" when there are none."""
+        b = ctx.bundle
+        shown = ctx.source_shown
+        shown_ids = {s.symbol_id for i, s in enumerate(b.symbols) if s.symbol_id and (shown is None or i in shown)}
+        callers = getattr(ctx, "callers", None) or []
+        shown_ids |= {callers[k].symbol_id for k in (getattr(ctx, "callers_shown", None) or [])}
+        picked: dict[str, tuple] = {}
+        for s in b.symbols:
+            if s.change not in ("ADDED", "CONTRACT_CHANGED", "BODY_CHANGED"):
+                continue
+            for c in s.callees:
+                t = c.target
+                if t is None or t.symbol_id in shown_ids:
+                    continue
+                if t.symbol_id in picked:
+                    if s.qualified_name and s.qualified_name not in picked[t.symbol_id][1]:
+                        picked[t.symbol_id][1].append(s.qualified_name)
+                    continue
+                if len(picked) < MAX_CALLEE_SOURCES:
+                    picked[t.symbol_id] = (t, [s.qualified_name] if s.qualified_name else [])
+        if not picked:
+            return ""
+        from app.agents.llm.base import estimate_tokens
+        blocks, listed, used = [], [], 0
+        try:
+            with self.pinned.read() as view:
+                for sid, (t, by) in picked.items():
+                    try:
+                        src = view.pr.get_symbol_source(sid, context_lines=0).data
+                    except RetrievalError as e:
+                        listed.append(f"{t.qualified_name} ({t.file_path}:{t.start_line}) id={sid} [{e.code.lower()}]")
+                        continue
+                    lines = src.text.splitlines()
+                    if self.seen.covers("pr", src.path, src.start_line, src.start_line + len(lines) - 1, src.text):
+                        continue
+                    if len(lines) <= MAX_CALLEE_LINES and not src.truncated:
+                        picks = list(range(len(lines)))
+                        what = f"lines {src.start_line}-{src.start_line + len(lines) - 1}"
+                    else:
+                        head = []
+                        for i, ln in enumerate(lines[:6]):
+                            head.append(i)
+                            if ln.rstrip().endswith(("{", ":", "=>")):
+                                break
+                        exits = [i for i, ln in enumerate(lines) if i not in head and _EXIT.search(ln)][:MAX_CALLEE_EXCERPT]
+                        picks = head + exits
+                        what = (f"excerpt: declaration and the return / throw lines of lines {src.start_line}-"
+                                f"{src.start_line + len(lines) - 1}; fetch the rest with get_symbol_source")
+                    w = len(str(src.start_line + len(lines)))
+                    body, prev = [], None
+                    for i in picks:
+                        if prev is not None and i != prev + 1:
+                            body.append(f"{'':>{w}}| ...")
+                        body.append(f"{src.start_line + i:>{w}}| {lines[i]}")
+                        prev = i
+                    block = (f"### {t.qualified_name} in {src.path} (called by {', '.join(by) or 'changed code'})\n"
+                             f"ids: pr={sid}\nSource (PR, {what}):\n" + "\n".join(body))
+                    cost = estimate_tokens(block)
+                    if used + cost > CALLEE_TOKENS:
+                        listed.append(f"{t.qualified_name} ({t.file_path}:{t.start_line}) id={sid} [context budget]")
+                        continue
+                    used += cost
+                    blocks.append(block)
+                    unchanged = src.path not in self._changed_paths
+                    run_start, run = None, []
+                    for i in picks + [None]:               # register shown lines, contiguous runs at a time
+                        if i is not None and run and i == prev_i + 1:
+                            run.append(lines[i])
+                        else:
+                            if run:
+                                self.seen.add("pr", src.path, run_start, "\n".join(run))
+                                if unchanged:
+                                    self.seen.add("base", src.path, run_start, "\n".join(run))
+                            if i is not None:
+                                run_start, run = src.start_line + i, [lines[i]]
+                        prev_i = i
+        except RetrievalError:
+            return ""
+        if not blocks and not listed:
+            return ""
+        self._context_seen = self.seen.copy()
+        out = "## Definitions called by the changed code (outside the source shown above)"
+        if blocks:
+            out += "\n\n" + "\n\n".join(blocks)
+        if listed:
+            out += "\n\nNot shown (fetch with get_symbol_source if needed): " + "; ".join(listed)
+        self._scan(out, "callee definitions")
+        return out
+
     def _call(self, view: PinnedView, name: str, a: dict) -> str:
         pr, base = view.pr, view.base
         svc = (lambda v: pr if v == "pr" else base)
         if name == "get_symbol_source":
             s = svc(a["version"]).get_symbol_source(a["symbol_id"], context_lines=a["context_lines"] or 0).data
+            if self.partial_elision:
+                head = (f"{a['version']} source of {s.qualified_name} ({s.symbol_type}) in {s.path}, symbol lines "
+                        f"{s.symbol_start_line}-{s.symbol_end_line}{', truncated' if s.truncated else ''}:")
+                body = self._render(a["version"], s.path, s.start_line, s.text.splitlines(), folds=[], cap=None)
+                return f"{s.qualified_name} ({s.symbol_type}): " + body["already"] if body["already"] else head + "\n" + body["text"]
             self.seen.add(a["version"], s.path, s.start_line, s.text)
             shown = self._already_shown(a["version"], s.path, s.start_line, s.end_line, s.text)
             if shown:
@@ -493,4 +715,6 @@ class ToolBox:
             outcomes[t.outcome] = outcomes.get(t.outcome, 0) + 1
         return {"tool_calls": len(self.trace), "executed": sum(1 for t in self.trace if t.outcome in ("OK", "ERROR")),
                 "by_tool": by_tool, "outcomes": outcomes, "files_examined": self.seen.paths(),
-                "errors": sorted({t.error_code for t in self.trace if t.error_code})}
+                "errors": sorted({t.error_code for t in self.trace if t.error_code}),
+                **({"elided_lines": self.elided_lines, "folded_lines": self.folded_lines}
+                   if self.partial_elision or self.fold_comments else {})}

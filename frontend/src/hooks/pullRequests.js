@@ -1,4 +1,5 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import * as api from "../services/pullRequestService";
 import { useScope } from "./retrieval";
@@ -31,6 +32,19 @@ export function usePullRequestStatus(prNumber) {
   });
 }
 
+/**
+ * What the author says the PR does (title, description, commits), read live from GitHub by the backend. Keyed on the layer's
+ * head so a new commit refetches it; otherwise cached for a minute (each request is a GitHub call).
+ */
+export function usePullRequestIntent(prNumber, headSha) {
+  const { repoId } = useScope();
+  return useQuery({
+    queryKey: ["pr", repoId, prNumber, headSha ?? null, "intent"],
+    queryFn: ({ signal }) => api.getPullRequestIntent(repoId, prNumber, signal),
+    staleTime: 60_000,
+  });
+}
+
 /** A query against the CURRENT layer at `headSha`; disabled until the status says the layer can be served. */
 function usePinned(prNumber, headSha, name, args, fn, enabled = true) {
   const { repoId } = useScope();
@@ -59,3 +73,54 @@ export const usePrSymbolSource = (n, head, symbolId, enabled) =>
   usePinned(n, head, "symbol-source", [symbolId], (id, s) => api.getSymbolSource(id, n, head, symbolId, s), enabled && !!symbolId);
 export const usePrRelationships = (n, head, symbolId, enabled) =>
   usePinned(n, head, "relationships", [symbolId], (id, s) => api.getRelationships(id, n, head, symbolId, s), enabled && !!symbolId);
+
+// The AI review job: polled fast while one is queued or running, slowly otherwise (an automatic review can start at any time).
+const REVIEW_ACTIVE_POLL_MS = 3000;
+const REVIEW_IDLE_POLL_MS = 15_000;
+
+export function useReviewStatus(prNumber) {
+  const { repoId } = useScope();
+  return useQuery({
+    queryKey: ["pr", repoId, prNumber, "review-status"],
+    queryFn: ({ signal }) => api.getReviewStatus(repoId, prNumber, signal),
+    retry: false,
+    refetchInterval: (q) => (q.state.error ? false : q.state.data?.active_job ? REVIEW_ACTIVE_POLL_MS : REVIEW_IDLE_POLL_MS),
+  });
+}
+
+/** Start (or join) a manual review. The button stays disabled while the request is in flight, and the backend coalesces. */
+export function useRequestReview(prNumber) {
+  const { repoId } = useScope();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ rerun = false } = {}) => api.requestReview(repoId, prNumber, { rerun }),
+    onSettled: () => {
+      client.invalidateQueries({ queryKey: ["pr", repoId, prNumber, "review-status"] });
+      client.invalidateQueries({ queryKey: ["usage", "reviews", String(repoId)] });
+    },
+  });
+}
+
+export function useReviewStatusRefresh(repoId, status) {
+  // A job that starts, finishes or changes means new review rows (or findings): refresh the lists on this page.
+  const client = useQueryClient();
+  const job = status?.active_job;
+  const last = status?.last_job;
+  const key = `${job?.job_id || ""}:${job?.status || ""}:${last?.job_id || ""}:${last?.status || ""}`;
+  const previous = useRef(key);
+  useEffect(() => {
+    if (previous.current === key) return;
+    previous.current = key;
+    client.invalidateQueries({ queryKey: ["usage", "reviews", String(repoId)] });
+    client.invalidateQueries({ queryKey: ["usage", "findings", String(repoId)] });
+  }, [client, key, repoId]);
+}
+
+/** Status, request and list refresh for the review card of the PR page. */
+export function useReviewControl(repoId, n) {
+  const status = useReviewStatus(n);
+  const mutation = useRequestReview(n);
+  const data = status.isError ? null : status.data;
+  useReviewStatusRefresh(repoId, data);
+  return { status: data, mutation };
+}

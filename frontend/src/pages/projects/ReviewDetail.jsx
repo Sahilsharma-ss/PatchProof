@@ -9,6 +9,8 @@ import { RunReport } from "../../components/usage/RunReport";
 import { StatusWithReason } from "../../components/usage/Usage";
 import { agentLabel, reasonText, usd } from "../../utils/usage";
 import { useReview } from "../../hooks/usage";
+
+const ACTIVE = new Set(["PENDING", "RUNNING"]);
 import { durationBetween, fullDate, nf, shortSha } from "../../utils/format";
 
 const seconds = (ms) => (ms === null || ms === undefined ? null : `${(ms / 1000).toFixed(1)} s`);
@@ -73,6 +75,13 @@ export default function ReviewDetail() {
         </div>
         <StatusWithReason status={v.status} reason={v.status_reason} />
       </header>
+      {v.findings_final === false && (
+        <Notice tone="warning" title={ACTIVE.has(v.status) ? "This review is still running" : "This review did not finish"}>
+          {ACTIVE.has(v.status)
+            ? "Its findings are shown once it finishes. This page updates by itself."
+            : "It was stopped before its results were published, so its findings are not shown. Run the review again for results."}
+        </Notice>
+      )}
       <p className="text-sm text-muted">
         Findings are <strong>suspected</strong>: the code each one quotes was re-read at the pinned commit and says what was
         quoted, but nothing has been executed. Findings whose evidence could not be confirmed are kept as rejected. Total for this review: {nf.format(v.tokens)} tokens, {usd(v.cost_usd)}, {v.llm_calls} LLM calls,

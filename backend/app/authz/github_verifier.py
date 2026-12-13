@@ -64,7 +64,9 @@ class GitHubVerifier:
             repos = r.json().get("repositories", [])
             for repo in repos:
                 if isinstance(repo.get("id"), int):
-                    found[repo["id"]] = {"private": bool(repo.get("private")), "full_name": repo.get("full_name"), "default_branch": repo.get("default_branch")}
+                    owner_id = (repo.get("owner") or {}).get("id")
+                    found[repo["id"]] = {"private": bool(repo.get("private")), "full_name": repo.get("full_name"), "default_branch": repo.get("default_branch"),
+                                         "owner_id": owner_id if isinstance(owner_id, int) and not isinstance(owner_id, bool) else None}
             if want is not None and want in found:
                 return found
             if len(repos) < 100:
@@ -110,6 +112,8 @@ class GitHubVerifier:
                 info = repos.get(github_repo_id)
                 if info is None:
                     return LinkCheck(Verdict.DENIED, "repository no longer in the installation")
-                return LinkCheck(Verdict.ALLOWED, "", private=info["private"])
+                owner_id = info.get("owner_id")                   # GitHub's own owner record of the repository, not its name
+                return LinkCheck(Verdict.ALLOWED, "", private=info["private"],
+                                 owner=None if owner_id is None else owner_id == github_user_id)
         except Exception as exc:                                    # noqa: BLE001
             return LinkCheck(Verdict.INCONCLUSIVE, type(exc).__name__)

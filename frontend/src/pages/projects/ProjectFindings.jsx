@@ -49,7 +49,7 @@ function Group({ items, repoId }) {
           Open review →
         </Link>
       </h3>
-      <Findings findings={items} />
+      <Findings findings={items} showAgent />
     </section>
   );
 }
@@ -97,7 +97,7 @@ export default function ProjectFindings() {
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">Findings</h1>
         <p className="mt-1 text-sm text-muted">
-          Logic issues reported by review agents. <strong>Suspected</strong> means the quoted code was re-read at the pinned
+          Issues reported by the review agents (logic and security). <strong>Suspected</strong> means the quoted code was re-read at the pinned
           commit and says what was quoted; nothing has been executed. Verified findings need execution-based verification,
           which is not built yet.
         </p>

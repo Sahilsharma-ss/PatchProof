@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
-from app.authz import hook as authz_hook
+from app.authz import freshness, hook as authz_hook
 from app.deps import current_user, get_db
 from app.services import repo_registry
 from app.indexing import queue
@@ -37,11 +37,14 @@ async def get_repositories(user: User = Depends(current_user)):
     }
 
 
-def _register(user_id, selected_repo: dict):
-    """Store the repository, link it to the user; returns (repo_id, full_name)."""
+def _register(user_id, github_user_id: int, selected_repo: dict):
+    """Store the repository, link it to the user; returns (repo_id, full_name).
+    OWNER only when GitHub's owner record of the repository is the user's own account (freshness.role_for)."""
+    owner_id = selected_repo.get("owner_id")
+    role = freshness.role_for(None if owner_id is None else owner_id == github_user_id)
     with SessionLocal() as db:
         repo = repo_registry.upsert_repository(db, selected_repo)
-        repo_registry.link_user(db, user_id, repo.repo_id)
+        repo_registry.link_user(db, user_id, repo.repo_id, role=role)
         db.commit()
         return repo.repo_id, repo.full_name
 
@@ -80,7 +83,7 @@ async def clone_repository(
         )
 
     # 2. Record the repository and who may see it; 3. enqueue the work (the worker mints its own repository-scoped token).
-    repo_id, full_name = await run_in_threadpool(_register, user.user_id, selected_repo)
+    repo_id, full_name = await run_in_threadpool(_register, user.user_id, user.github_id, selected_repo)
     job_id = await run_in_threadpool(_enqueue, repo_id, "FULL" if full else "INCREMENTAL", user.user_id)
     message = ("Full rebuild queued." if full else "Refresh queued.") + " A worker will pick it up shortly."
 

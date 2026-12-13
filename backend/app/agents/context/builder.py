@@ -7,14 +7,23 @@ transaction so the whole bundle describes one consistent version. Two additions 
 showed agents spending their first turns on them: the PR's file tree (paths only, so files are found instead of guessed) and
 the source of unchanged direct callers of changed symbols (where a changed contract usually breaks). Rendering into prompt
 text, under a token budget, is `render.py`; agents that want more than the budget allowed fetch it with tools (L2).
+
+Two more additions, both cheap and both to save turns:
+  * the author's intent (title, description, branches, commit messages) from GitHub (`pr_metadata`), read outside the pinned
+    transaction; it is untrusted text and is rendered inside the same untrusted block as the code. Failure never stops a review:
+    `intent_error` says why it is missing.
+  * a caller too long to show whole still shows its calling lines (`call_site_*`), so a changed contract can be checked against
+    the actual call without a tool round trip.
 """
 from __future__ import annotations
 
+import logging
 import time
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Callable, Optional
 
 from app.retrieval import RetrievalError
+from app.retrieval.pr_metadata import PrMetadata, PrMetadataResult
 from app.retrieval.pr_schemas import PrSummary
 from app.retrieval.review_context import ReviewContext, build_review_context
 
@@ -23,6 +32,10 @@ from .pinned import PinnedPr, Pins
 
 
 CALLER_CHANGES = ("CONTRACT_CHANGED", "BODY_CHANGED", "ADDED")
+CALL_SITE_LINES = 2              # lines shown before and after a calling line
+MAX_CALL_SITE_SPAN = 20          # calling lines further apart than this: only the first one is shown
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -38,6 +51,9 @@ class CallerSource:
     skipped: Optional[str] = None
     whole_file: bool = False                         # text is the whole file (small and unchanged), not just the caller
     also: list[str] = field(default_factory=list)    # other callers in that file, shown with it
+    call_lines: list[int] = field(default_factory=list)   # lines where it calls a changed symbol (PR version)
+    call_site_text: Optional[str] = None             # those lines with CALL_SITE_LINES around them, when `text` is None (TOO_LONG)
+    call_site_start: Optional[int] = None
 
 
 @dataclass
@@ -58,6 +74,9 @@ class InitialContext:
     files_more: bool = False                          # the tree has more files than listed
     callers: list[CallerSource] = field(default_factory=list)
     callers_shown: Optional[list[int]] = None         # indexes into `callers` whose source is in the text
+    call_sites_shown: Optional[list[int]] = None      # indexes into `callers` whose calling lines (only) are in the text
+    intent: Optional[PrMetadata] = None               # title, description, commits from GitHub (untrusted author text)
+    intent_error: Optional[str] = None                # NO_INSTALLATION | GITHUB_NOT_FOUND | GITHUB_UNAVAILABLE | NOT_REQUESTED
 
     def stats(self) -> dict:
         b = self.bundle
@@ -73,11 +92,25 @@ class InitialContext:
             "files_listed": len(self.files), "files_more": self.files_more,
             "caller_sources": sum(1 for c in self.callers if c.text is not None),
             "caller_sources_rendered": len(self.callers_shown or []),
+            "call_sites_rendered": len(self.call_sites_shown or []),
+            "intent": self.intent is not None, "intent_error": self.intent_error,
         }
 
 
-def build_initial_context(pinned: PinnedPr, budget: Optional[ContextBudget] = None, *, render: bool = True) -> InitialContext:
+IntentFetcher = Callable[[PinnedPr], PrMetadataResult]
+
+
+def github_intent(pinned: PinnedPr) -> PrMetadataResult:
+    """The default fetcher: the pull request's title, description and commits from GitHub (repo-scoped installation token)."""
+    from app.retrieval.pr_metadata import fetch_pr_metadata
+    with pinned._sf() as db:
+        return fetch_pr_metadata(db, pinned.access, pinned.pins.pr_number, layer_head_sha=pinned.pins.head_sha)
+
+
+def build_initial_context(pinned: PinnedPr, budget: Optional[ContextBudget] = None, *, render: bool = True,
+                          intent: Optional[IntentFetcher] = github_intent) -> InitialContext:
     budget = budget or ContextBudget.from_env()
+    meta = _fetch_intent(pinned, intent)              # network: outside the pinned transaction
     started = time.monotonic()
     with pinned.read() as view:
         summary = view.pr.get_summary().data
@@ -89,11 +122,23 @@ def build_initial_context(pinned: PinnedPr, budget: Optional[ContextBudget] = No
         files, more = _files(view, budget)
         callers = _caller_sources(view, bundle, budget, deadline=started + budget.seconds)
     ctx = InitialContext(pins=pinned.pins, repository=pinned.access.full_name, summary=summary, bundle=bundle, budget=budget,
-                         build_ms=int((time.monotonic() - started) * 1000), files=files, files_more=more, callers=callers)
+                         build_ms=int((time.monotonic() - started) * 1000), files=files, files_more=more, callers=callers,
+                         intent=meta.metadata, intent_error=meta.error)
     if render:
         from .render import render_context
         render_context(ctx)
     return ctx
+
+
+def _fetch_intent(pinned: PinnedPr, fetcher: Optional[IntentFetcher]) -> PrMetadataResult:
+    """The intent never stops a review: anything going wrong is reported as missing intent."""
+    if fetcher is None:
+        return PrMetadataResult(error="NOT_REQUESTED")
+    try:
+        return fetcher(pinned)
+    except Exception as e:                           # noqa: BLE001 - a convenience, never a reason to fail a review
+        logger.warning("intent of PR #%s not read: %s", getattr(getattr(pinned, "pins", None), "pr_number", "?"), type(e).__name__)
+        return PrMetadataResult(error="GITHUB_UNAVAILABLE")
 
 
 def _files(view, budget: ContextBudget) -> tuple[list, bool]:
@@ -120,11 +165,14 @@ def _caller_sources(view, bundle, budget: ContextBudget, *, deadline: float) -> 
             if ref.symbol_id in picked:
                 if s.qualified_name and s.qualified_name not in picked[ref.symbol_id].calls:
                     picked[ref.symbol_id].calls.append(s.qualified_name)
+                if c.line is not None and c.line not in picked[ref.symbol_id].call_lines:
+                    picked[ref.symbol_id].call_lines.append(c.line)
                 continue
             if len(picked) >= budget.max_caller_sources:
                 break
             picked[ref.symbol_id] = CallerSource(ref.symbol_id, ref.qualified_name, ref.file_path, ref.start_line,
-                                                 ref.start_line, None, [s.qualified_name] if s.qualified_name else [])
+                                                 ref.start_line, None, [s.qualified_name] if s.qualified_name else [],
+                                                 call_lines=[c.line] if c.line is not None else [])
     changed_paths = {f.path for f in bundle.changed_files}
     whole: dict[str, CallerSource] = {}                 # path -> the block that shows the whole (small, unchanged) file
     for cs in picked.values():
@@ -148,6 +196,21 @@ def _caller_sources(view, bundle, budget: ContextBudget, *, deadline: float) -> 
         cs.start_line, cs.end_line = src.start_line, src.end_line
         if src.end_line - src.start_line + 1 > budget.max_caller_lines or src.truncated:
             cs.skipped = "TOO_LONG"
+            _read_call_site(view, cs)
             continue
         cs.text = src.text
     return list(picked.values())
+
+
+def _read_call_site(view, cs: CallerSource) -> None:
+    """The calling lines of a caller too long to show whole, with CALL_SITE_LINES around them (one block, PR version)."""
+    lines = sorted(cs.call_lines)
+    if not lines:
+        return
+    last = lines[-1] if lines[-1] - lines[0] <= MAX_CALL_SITE_SPAN else lines[0]
+    try:
+        src = view.pr.get_file_source(cs.path, start_line=max(1, lines[0] - CALL_SITE_LINES), end_line=last + CALL_SITE_LINES).data
+    except RetrievalError:
+        return                                        # the caller stays listed by name, as before
+    if src.end_line >= src.start_line and src.text:
+        cs.call_site_text, cs.call_site_start = src.text, src.start_line

@@ -23,7 +23,9 @@ from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
-KINDS = ("INCREMENTAL", "FULL", "PR_OVERLAY", "RECONCILE_REPO", "RECONCILE_INSTALLATION", "IMPACT")
+KINDS = ("INCREMENTAL", "FULL", "PR_OVERLAY", "RECONCILE_REPO", "RECONCILE_INSTALLATION", "IMPACT", "AGENT_REVIEW")
+REVIEW_KIND = "AGENT_REVIEW"                # review agents on a PR layer (docs/33); lane REVIEW:<n>; needs migration 0018
+INDEXING_KINDS = tuple(k for k in KINDS if k != REVIEW_KIND)
 DEFAULT_LEASE_SECONDS = 60.0
 BACKOFF_BASE_SECONDS = 5.0
 BACKOFF_CAP_SECONDS = 600.0
@@ -117,14 +119,18 @@ def verify_lease(db: Session, claim_: Claim) -> bool:
     return bool(row and row[0])
 
 
-def finish(db: Session, claim_: Claim, status: str, error: str | None = None) -> bool:
-    """Mark the job finished (commits). Fenced: a stale worker cannot overwrite a newer owner's state."""
+def finish(db: Session, claim_: Claim, status: str, error: str | None = None, *, outcome: str | None = None) -> bool:
+    """Mark the job finished (commits). Fenced: a stale worker cannot overwrite a newer owner's state. `outcome`, a short code
+    the handler returned (a review job's "COMPLETED" or skip reason), is kept in the payload for status pages."""
     if status not in ("SUCCEEDED", "FAILED", "CANCELLED", "SUPERSEDED"):
         raise ValueError(status)
     ok = db.execute(text("""UPDATE index_jobs SET status = :s, finished_at = clock_timestamp(), last_error = :e,
-                                   lease_owner = NULL, lease_expires_at = NULL
+                                   lease_owner = NULL, lease_expires_at = NULL,
+                                   payload = CASE WHEN CAST(:o AS text) IS NULL THEN payload
+                                                  ELSE payload || jsonb_build_object('outcome', CAST(:o AS text)) END
                             WHERE job_id = :j AND fence = :f AND status = 'RUNNING'"""),
-                    {"s": status, "e": (error or None) and error[:4000], "j": claim_.job_id, "f": claim_.fence}).rowcount == 1
+                    {"s": status, "e": (error or None) and error[:4000], "j": claim_.job_id, "f": claim_.fence,
+                     "o": outcome[:60] if isinstance(outcome, str) and outcome else None}).rowcount == 1
     db.commit()
     return ok
 
@@ -159,6 +165,8 @@ def reap_expired(db: Session, *, backoff_base: float = BACKOFF_BASE_SECONDS) -> 
         if fail_abandoned_scans(db, j.repo_id, j.lane, j.started_at) is None:
             logger.warning("job %s: an abandoned scan is still locked by a live session; reaping it later", job_id)
             continue
+        if j.kind == REVIEW_KIND:
+            fail_abandoned_reviews(db, job_id, reason="WORKER_LOST", message=ABANDONED_REVIEW_MESSAGE)
         if j.attempts >= j.max_attempts:
             db.execute(text("""UPDATE index_jobs SET status='FAILED', finished_at=clock_timestamp(), lease_owner=NULL,
                                lease_expires_at=NULL, last_error='lease expired and attempts exhausted' WHERE job_id=:j"""),
@@ -213,6 +221,48 @@ def fail_abandoned_scans(db: Session, repo_id, lane: str, since) -> int | None:
     db.execute(text("""UPDATE scans SET status = 'FAILED', completed_at = clock_timestamp(), error_message = :msg
                        WHERE scan_id = ANY(:ids)"""), {"ids": locked, "msg": ABANDONED_SCAN_MESSAGE})
     return len(locked)
+
+
+ABANDONED_REVIEW_MESSAGE = "abandoned: the worker was lost (job lease expired) before the review was published"
+LIVE_REVIEW_STATUSES = ("PENDING", "RUNNING")
+
+
+def settle_reviews(db: Session, review_ids, *, reason: str, message: str) -> int:
+    """Mark FAILED the given reviews that are still PENDING / RUNNING, with their live runs, and delete their findings (does
+    not commit). A review published as terminal is authoritative and never touched. Findings of a review settled here were
+    written by a run that never finished its publication, so they are not kept. Runs are updated before reviews, the order the
+    usage recorder writes them in, so this cannot deadlock with a half-dead worker still recording usage."""
+    ids = list(review_ids)
+    if not ids:
+        return 0
+    p = {"ids": ids, "reason": reason[:40], "msg": message}
+    db.execute(text("""UPDATE agent_runs SET status = 'FAILED', status_reason = :reason, error = COALESCE(error, :msg),
+                              finished_at = clock_timestamp()
+                       WHERE review_id = ANY(:ids) AND status IN ('PENDING', 'RUNNING')
+                         AND review_id IN (SELECT review_id FROM agent_reviews WHERE review_id = ANY(:ids)
+                                           AND status IN ('PENDING', 'RUNNING'))"""), p)
+    done = [r[0] for r in db.execute(text("""UPDATE agent_reviews SET status = 'FAILED', status_reason = :reason, error = :msg,
+                                                   finished_at = clock_timestamp()
+                                            WHERE review_id = ANY(:ids) AND status IN ('PENDING', 'RUNNING')
+                                            RETURNING review_id"""), p)]
+    if done:
+        db.execute(text("DELETE FROM agent_findings WHERE review_id = ANY(:ids)"), {"ids": done})
+    return len(done)
+
+
+def fail_abandoned_reviews(db: Session, job_id, *, reason: str, message: str) -> int:
+    """Settle the unfinished reviews of a review job (does not commit). The caller holds the job row lock (reaper, or the
+    job's own fenced transaction), so the job's worker cannot publish concurrently."""
+    ids = [r[0] for r in db.execute(text("""SELECT review_id FROM agent_reviews WHERE job_id = :j
+                                            AND status IN ('PENDING', 'RUNNING')"""), {"j": job_id})]
+    return settle_reviews(db, ids, reason=reason, message=message)
+
+
+def cancel_queued(db: Session, repo_id, lane: str, kind: str, reason: str) -> int:
+    """Cancel the queued job of (repo, lane, kind), if any (flush-only: the caller owns the transaction)."""
+    return db.execute(text("""UPDATE index_jobs SET status = 'CANCELLED', finished_at = clock_timestamp(), last_error = :e
+                              WHERE repo_id = :r AND lane = :l AND kind = :k AND status = 'QUEUED'"""),
+                      {"r": repo_id, "l": lane, "k": kind, "e": reason[:4000]}).rowcount
 
 
 class LeaseLost(RuntimeError):
