@@ -30,7 +30,7 @@ from app.agents.context.budget import ContextBudget
 from app.agents.context.builder import InitialContext, build_initial_context
 from app.agents.context.pinned import PinnedPr
 from app.agents.core.contracts import Agent, AgentOutcome, AgentRunContext, RunStatus
-from app.agents.core.errors import AgentError, BudgetExhausted, ConfigurationError, StaleSnapshot
+from app.agents.core.errors import AgentError, BudgetExhausted, ConfigurationError, RunCancelled, StaleSnapshot
 from app.agents.findings import apply_to_result, has_findings, process_findings, record_findings, summary_text
 from app.agents.llm.base import LLMError, LLMProvider
 from app.agents.llm.pricing import PriceBook
@@ -92,7 +92,7 @@ class ReviewOrchestrator:
     def __init__(self, *, provider: Optional[LLMProvider] = None, limits: Optional[Limits] = None,
                  store: Optional[ReviewStore] = None, prices: Optional[PriceBook] = None,
                  budget: Optional[ContextBudget] = None, session_factory=None,
-                 clock: Callable[[], float] = time.monotonic):
+                 clock: Callable[[], float] = time.monotonic, cancel: Optional[Callable[[], Optional[str]]] = None):
         self.provider = provider
         self.limits = limits or load_limits()
         self.store = store                                  # None: nothing persisted (tests, --no-persist)
@@ -100,6 +100,7 @@ class ReviewOrchestrator:
         self.budget = budget or ContextBudget.from_env()
         self._sf = session_factory
         self._clock = clock
+        self._cancel = cancel                               # queue jobs: -> reason (LEASE_LOST) once the review must stop
 
     # ------------------------------------------------------------------ helpers
 
@@ -179,6 +180,8 @@ class ReviewOrchestrator:
         outcomes: list[AgentOutcome] = []
         stop: Optional[AgentOutcome] = None
         for seq, agent in enumerate(agents, start=1):
+            if stop is None and self._cancel is not None and (why := self._cancel()):
+                stop = AgentOutcome(RunStatus.INCOMPLETE, why[:40], error=f"The review was cancelled ({why}) before {agent.name}.")
             if stop is not None:
                 result.skipped_agents.append(agent.name)
                 continue
@@ -215,7 +218,7 @@ class ReviewOrchestrator:
         try:
             if self.store is not None and run_budget is None:
                 raise AgentError("The run could not be recorded, so its usage could not be enforced; not started.")
-            llm = MeteredProvider(self.provider, run_guard, recorder, self.prices, budget=run_budget)
+            llm = MeteredProvider(self.provider, run_guard, recorder, self.prices, budget=run_budget, cancel=self._cancel)
             ctx = AgentRunContext(review_id=review_id, run_id=run_id, pinned=pinned, initial_context=context, llm=llm,
                                   usage=run_guard, prior=dict(result.outcomes))
             outcome = agent.run(ctx)
@@ -226,6 +229,9 @@ class ReviewOrchestrator:
             outcome = AgentOutcome(RunStatus.BUDGET_EXHAUSTED, e.reason, result=e.partial, error=e.message)
             stops_review = e.scope != Scope.RUN.value
         except StaleSnapshot as e:
+            outcome = AgentOutcome(RunStatus.INCOMPLETE, e.code, result=e.partial, error=e.message)
+            stops_review = True
+        except RunCancelled as e:                           # the job lost its lease: nothing more may be spent or published
             outcome = AgentOutcome(RunStatus.INCOMPLETE, e.code, result=e.partial, error=e.message)
             stops_review = True
         except AgentError as e:

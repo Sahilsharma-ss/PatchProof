@@ -22,6 +22,21 @@ from .store import query_consumption, tables_available, tool_trace_available
 
 STATUSES = [s.value for s in RunStatus]
 MAX_PAGE = 100
+# Findings are results only once their review has finished and was not abandoned. A running review's findings (recorded run by
+# run) and those of a review whose worker lost its lease are not shown as results (docs/33, Stage 7).
+FINAL_REVIEW_STATUSES = ("COMPLETED", "INCOMPLETE", "BUDGET_EXHAUSTED", "FAILED")
+ABANDONED_REASONS = ("WORKER_LOST", "LEASE_LOST", "PUBLICATION_FAILED")
+
+
+def is_final(status, reason) -> bool:
+    return status in FINAL_REVIEW_STATUSES and (reason or "") not in ABANDONED_REASONS
+
+
+def _final_review_ids():
+    """Subquery: ids of reviews whose findings are results."""
+    from database.models import AgentReview as V
+    return select(V.review_id).where(V.status.in_(FINAL_REVIEW_STATUSES),
+                                     func.coalesce(V.status_reason, "").not_in(ABANDONED_REASONS))
 
 
 def _tokens(m):
@@ -157,14 +172,17 @@ def _finding_counts(db: Session, user_id) -> Optional[dict]:
         select(F.status, func.count())
         .join(UserRepository, (UserRepository.repo_id == F.repo_id) & (UserRepository.user_id == user_id)
               & UserRepository.revoked_at.is_(None))
+        .where(F.review_id.in_(_final_review_ids()))
         .group_by(F.status)).all()
     got = dict(rows)
     return {s: int(got.get(s, 0)) for s in FINDING_STATUSES}
 
 
 def _review_dict(v, runs) -> dict:
+    final = is_final(v.status, v.status_reason)
     return {
         "review_id": str(v.review_id), "pr_number": v.pr_number, "status": v.status, "status_reason": v.status_reason,
+        "findings_final": final,                    # False: still running, or abandoned; its findings are not results
         "trigger": v.trigger, "head_sha": v.head_sha, "base_commit_sha": v.base_commit_sha, "base_generation": v.base_generation,
         "agents": v.agents, "error": v.error, "context_stats": v.context_stats,
         "created_at": v.created_at.isoformat() if v.created_at else None,
@@ -174,7 +192,7 @@ def _review_dict(v, runs) -> dict:
         "runs": [{
             "run_id": str(r.run_id), "agent": r.agent, "seq": r.seq, "status": r.status, "status_reason": r.status_reason,
             "provider": r.provider, "model": r.model, "prompt_version": r.prompt_version, "wall_ms": r.wall_ms,
-            "summary": r.summary, "error": r.error, **_result_brief(r.result),
+            "summary": r.summary, "error": r.error, **_result_brief(r.result if final else None),
             **_usage_row(_tokens(r), r.cost_usd, r.llm_calls, r.tool_calls, r.cost_unknown_calls),
         } for r in runs],
     }
@@ -247,10 +265,13 @@ def review_detail(db: Session, repo_id, review_id) -> Optional[dict]:
         for row in db.execute(select(AgentFinding).where(AgentFinding.review_id == v.review_id)
                               .order_by(AgentFinding.run_id, AgentFinding.seq)).scalars():
             by_run.setdefault(row.run_id, []).append(finding_dict(row))
+    final = out["findings_final"]
     for item, r in zip(out["runs"], runs):
-        item["result"] = r.result
+        item["result"] = r.result if final else _without_findings(r.result)
         item["tool_trace"] = traces.get(r.run_id, []) if has_trace else None
-        if stored:
+        if not final:                               # running or abandoned: no findings are shown as results
+            item["findings"] = []
+        elif stored:
             item["findings"] = by_run.get(r.run_id, [])
         else:                                       # 0017 not applied: the validated findings kept in the run's result, if any
             vf = r.result.get("validated_findings") if isinstance(r.result, dict) else None
@@ -258,6 +279,12 @@ def review_detail(db: Session, repo_id, review_id) -> Optional[dict]:
     out["tool_trace_available"] = has_trace
     out["findings_available"] = stored
     return out
+
+
+def _without_findings(result):
+    if not isinstance(result, dict):
+        return result
+    return {k: v for k, v in result.items() if k not in ("findings", "validated_findings", "rejected_findings")}
 
 
 FINDING_STATUSES = ("SUSPECTED", "REJECTED_EVIDENCE", "VERIFIED")
@@ -285,7 +312,8 @@ def list_findings(db: Session, repo_id, *, status: Optional[str] = "SUSPECTED", 
         return unavailable("findings")
     from database.models import AgentFinding as F
     limit, offset = min(max(int(limit), 1), MAX_PAGE), max(int(offset), 0)
-    where = [F.repo_id == repo_id]
+    final = F.review_id.in_(_final_review_ids())
+    where = [F.repo_id == repo_id, final]
     if status is not None:
         where.append(F.status == status)
     if severity is not None:
@@ -295,7 +323,7 @@ def list_findings(db: Session, repo_id, *, status: Optional[str] = "SUSPECTED", 
     total = db.execute(select(func.count()).select_from(F).where(*where)).scalar()
     rows = db.execute(select(F).where(*where).order_by(F.created_at.desc(), F.review_id, F.seq)
                       .limit(limit).offset(offset)).scalars().all()
-    counts = dict(db.execute(select(F.status, func.count()).where(F.repo_id == repo_id).group_by(F.status)).all())
+    counts = dict(db.execute(select(F.status, func.count()).where(F.repo_id == repo_id, final).group_by(F.status)).all())
     return {"available": True, "total": int(total), "limit": limit, "offset": offset,
             "counts": {s: int(counts.get(s, 0)) for s in FINDING_STATUSES},
             "findings": [finding_dict(r) for r in rows]}

@@ -65,6 +65,12 @@ class ReviewStore:
                 db.rollback()
                 raise
 
+    def publish(self, fn):
+        """Write an authoritative record of the review (the review row and its status, runs and their results, findings).
+        Same as `write` here; `FencedReviewStore` checks the job's lease in the same transaction (docs/33). Usage records
+        (LLM calls, tool calls) use `write`: money that was spent is always recorded."""
+        return self.write(fn)
+
     # ------------------------------------------------------------------ reviews
 
     def create_review(self, *, repo_id, pr_number: int, trigger: str, user_id=None, agents: list[str], limits: dict) -> uuid.UUID:
@@ -75,22 +81,26 @@ class ReviewStore:
                             limits=limits, status=RunStatus.PENDING.value)
             db.add(r)
             db.flush()
+            self._link_job(db, r.review_id)
             return r.review_id
-        return self.write(go)
+        return self.publish(go)
+
+    def _link_job(self, db: Session, review_id) -> None:
+        """Hook: FencedReviewStore records the queue job that runs the review (migration 0018)."""
 
     def start_review(self, review_id, *, head_sha: str, base_commit_sha: Optional[str], base_generation: Optional[int]) -> None:
         from database.models import AgentReview
-        self.write(lambda db: db.execute(update(AgentReview).where(AgentReview.review_id == review_id).values(
+        self.publish(lambda db: db.execute(update(AgentReview).where(AgentReview.review_id == review_id).values(
             status=RunStatus.RUNNING.value, head_sha=head_sha, base_commit_sha=base_commit_sha, base_generation=base_generation,
             started_at=_now())))
 
     def set_context_stats(self, review_id, stats: dict) -> None:
         from database.models import AgentReview
-        self.write(lambda db: db.execute(update(AgentReview).where(AgentReview.review_id == review_id).values(context_stats=stats)))
+        self.publish(lambda db: db.execute(update(AgentReview).where(AgentReview.review_id == review_id).values(context_stats=stats)))
 
     def finish_review(self, review_id, status: RunStatus, *, reason: Optional[str] = None, error: Optional[str] = None) -> None:
         from database.models import AgentReview
-        self.write(lambda db: db.execute(update(AgentReview).where(AgentReview.review_id == review_id).values(
+        self.publish(lambda db: db.execute(update(AgentReview).where(AgentReview.review_id == review_id).values(
             status=status.value, status_reason=_clip(reason, 40), error=error, finished_at=_now())))
 
     # ------------------------------------------------------------------ runs
@@ -105,11 +115,11 @@ class ReviewStore:
             db.add(r)
             db.flush()
             return r.run_id
-        return self.write(go)
+        return self.publish(go)
 
     def finish_run(self, run_id, status: RunStatus, *, reason=None, summary=None, result=None, error=None, wall_ms=None) -> None:
         from database.models import AgentRun
-        self.write(lambda db: db.execute(update(AgentRun).where(AgentRun.run_id == run_id).values(
+        self.publish(lambda db: db.execute(update(AgentRun).where(AgentRun.run_id == run_id).values(
             status=status.value, status_reason=_clip(reason, 40), summary=summary, result=result, error=error, wall_ms=wall_ms,
             finished_at=_now())))
 
@@ -188,6 +198,38 @@ def query_consumption(db: Session, *, since: datetime, repo_id=None, user_id=Non
     tools = db.execute(select(func.coalesce(func.sum(AgentRun.tool_calls), 0)).where(rscope, AgentRun.created_at >= since)).scalar()
     return Consumption(input_tokens=int(row[0]), output_tokens=int(row[1]), cost_usd=Decimal(row[2]), cost_unknown_calls=int(row[3]),
                        llm_calls=int(row[4]), tool_calls=int(tools), llm_latency_ms=int(row[5]))
+
+
+class FencedReviewStore(ReviewStore):
+    """
+    The store of a review run by a queue job (docs/33). Every authoritative write first runs `queue.verify_lease` in the SAME
+    transaction: it locks the job row and checks the worker still owns the job (owner, fence, unexpired lease). A worker whose
+    lease expired, or whose job was reclaimed, therefore cannot create, finish or add findings to a review, even if it keeps
+    running. The reaper takes the same row lock, so a publication and a reap never interleave. A refused write sets
+    `claim.lost`, which the review's cancel check reads before the next LLM or tool call.
+    """
+
+    def __init__(self, session_factory: SessionFactory | None, claim, *, expected_head: Optional[str] = None):
+        super().__init__(session_factory)
+        self.claim = claim
+        self.expected_head = expected_head          # the layer head the job decided to review: recorded at once, so a review
+                                                    # that ends before pinning (e.g. budget) still counts for that head
+
+    def publish(self, fn):
+        from app.indexing import queue
+
+        def go(db):
+            if not queue.verify_lease(db, self.claim):
+                lost = getattr(self.claim, "lost", None)
+                if lost is not None:
+                    lost.set()
+                raise queue.LeaseLost("the review job's lease is no longer held; the review may not be published")
+            return fn(db)
+        return self.write(go)
+
+    def _link_job(self, db: Session, review_id) -> None:
+        db.execute(text("UPDATE agent_reviews SET job_id = :j, job_fence = :f, head_sha = COALESCE(head_sha, :h) WHERE review_id = :r"),
+                   {"j": self.claim.job_id, "f": self.claim.fence, "h": self.expected_head, "r": review_id})
 
 
 class DbRecorder:

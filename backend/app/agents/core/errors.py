@@ -25,6 +25,16 @@ class StaleSnapshot(AgentError):
     code = "STALE_SNAPSHOT"
 
 
+class RunCancelled(AgentError):
+    """The review was told to stop before its next model or tool call (docs/33): the queue job that runs it lost its lease.
+    `code` is the reason given by the cancel check (e.g. LEASE_LOST); it ends the review, like StaleSnapshot."""
+    code = "CANCELLED"
+
+    def __init__(self, reason: str, message: str | None = None):
+        super().__init__(message or f"The review was cancelled ({reason}).")
+        self.code = (reason or "CANCELLED")[:40]
+
+
 class BudgetExhausted(AgentError):
     """
     A limit would be exceeded. Raised BEFORE the call that would exceed it, so a limit is never overrun by more than

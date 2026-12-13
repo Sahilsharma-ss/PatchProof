@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+from datetime import datetime
 
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
@@ -107,10 +108,17 @@ def _pull_request(db: Session, payload: dict, github_repo_id, delivery_id: str):
         return "IGNORED_MALFORMED", None
     tracked = repo.tracked_branch or repo.default_branch
     base_ref = (pr.get("base") or {}).get("ref")
+    stored = _record_pr_state(db, repo.repo_id, number, action, pr)
     if action == "closed":                                  # delete whatever layer exists, whatever the base was
+        if stored:
+            queue.cancel_queued(db, repo.repo_id, f"REVIEW:{number}", queue.REVIEW_KIND, "pull request closed")
         job = queue.enqueue(db, repo.repo_id, "PR_OVERLAY", lane=f"PR:{number}", payload={"pr_number": number, "action": "closed",
                                                                                           "delivery_id": delivery_id})
         return "ENQUEUED_PR_CLOSE", job
+    if action == "converted_to_draft":                      # no file changes; drafts are not reviewed automatically (docs/33)
+        if stored:
+            queue.cancel_queued(db, repo.repo_id, f"REVIEW:{number}", queue.REVIEW_KIND, "pull request converted to draft")
+        return ("PR_STATE_RECORDED" if stored else "IGNORED_PR_ACTION"), None
     if action not in PR_BUILD_ACTIONS and action != "edited":
         return "IGNORED_PR_ACTION", None
     if tracked is None or base_ref != tracked:
@@ -122,3 +130,42 @@ def _pull_request(db: Session, payload: dict, github_repo_id, delivery_id: str):
                         target_ref=f"refs/pull/{number}/head", target_sha=head if isinstance(head, str) and len(head) == 40 else None,
                         payload={"pr_number": number, "action": "sync", "delivery_id": delivery_id})
     return "ENQUEUED_PR", job
+
+
+def _timestamp(value) -> str | None:
+    """GitHub's ISO-8601 `updated_at`, validated before it reaches SQL (a bad value would abort the delivery's transaction)."""
+    if not isinstance(value, str) or len(value) > 40:
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).isoformat()
+    except ValueError:
+        return None
+
+
+def _record_pr_state(db: Session, repo_id, number: int, action, pr: dict) -> bool:
+    """
+    Upsert the pull request's last known state into `pr_states` (migration 0018; skipped when it is not applied). Used by review
+    jobs: drafts and closed pull requests are not reviewed automatically, and a layer behind the reported head is not reviewed.
+    A delivery older than the stored state (GitHub `updated_at`) does not overwrite it, so out-of-order deliveries cannot turn
+    a ready pull request back into a draft. Same transaction as the ledger row.
+    """
+    if not db.execute(text("SELECT to_regclass('public.pr_states') IS NOT NULL")).scalar():
+        return False
+    head = (pr.get("head") or {}).get("sha")
+    base_ref = (pr.get("base") or {}).get("ref")
+    closed = action == "closed" or pr.get("state") == "closed"
+    db.execute(text("""
+        INSERT INTO pr_states (repo_id, pr_number, state, is_draft, head_sha, base_ref, last_action, github_updated_at)
+        VALUES (:r, :n, :state, :draft, :head, :base, :action, CAST(:u AS timestamptz))
+        ON CONFLICT (repo_id, pr_number) DO UPDATE SET
+            state = EXCLUDED.state, is_draft = EXCLUDED.is_draft,
+            head_sha = COALESCE(EXCLUDED.head_sha, pr_states.head_sha), base_ref = COALESCE(EXCLUDED.base_ref, pr_states.base_ref),
+            last_action = EXCLUDED.last_action,
+            github_updated_at = COALESCE(EXCLUDED.github_updated_at, pr_states.github_updated_at), updated_at = now()
+        WHERE pr_states.github_updated_at IS NULL OR EXCLUDED.github_updated_at IS NULL
+           OR EXCLUDED.github_updated_at >= pr_states.github_updated_at"""),
+        {"r": repo_id, "n": number, "state": "CLOSED" if closed else "OPEN", "draft": pr.get("draft") is True,
+         "head": head if isinstance(head, str) and len(head) == 40 else None,
+         "base": base_ref if isinstance(base_ref, str) else None, "action": str(action or "")[:40] or None,
+         "u": _timestamp(pr.get("updated_at"))})
+    return True
