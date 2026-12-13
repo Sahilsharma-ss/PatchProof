@@ -8,11 +8,14 @@ inside a block shown for that version and path (whitespace at line ends and inde
 A finding fails if any quote cannot be found, if no evidence is from the pull request version, or if it is not tied to the
 pull request. The check is mechanical: it cannot prove a finding right, but it rejects findings about code nobody looked at,
 invented lines, and claims resting only on the base version.
+
+Other agents reuse it: `check_finding(..., categories=...)` with their own categories, `check_evidence_item` for extra quoted
+items (the Security Agent's attack path), and `review_submission(..., check=..., build=...)` with their own finding type.
 """
 from __future__ import annotations
 
 import re
-from typing import Iterable, Optional
+from typing import Callable, Iterable, Optional
 
 from .schemas import (CATEGORIES, CONFIDENCES, MAX_EVIDENCE, MAX_FINDINGS, MAX_QUOTE_LINES, PR_RELATIONS, SEVERITIES,
                       TEXT_LIMITS, VERSIONS, Evidence, Finding, Rejected)
@@ -112,12 +115,36 @@ def _line(obj: dict, key: str, problems: list[str], owner: str = "") -> int:
     return v
 
 
-def _check_finding(raw: dict, seen: SeenSources) -> tuple[Optional[dict], list[str]]:
+def check_evidence_item(e, seen: SeenSources, label: str) -> tuple[Optional[Evidence], list[str]]:
+    """One quoted item (version, path, lines, quote) against the source shown in this review. Problems are prefixed by `label`."""
+    if not isinstance(e, dict):
+        return None, [f"{label} must be an object"]
+    ep: list[str] = []
+    version = _enum(e, "version", VERSIONS, ep)
+    path = _text(e, "path", ep)
+    quote = e.get("quote") if isinstance(e.get("quote"), str) else ""
+    if not quote.strip():
+        ep.append("quote is missing")
+    elif len(quote) > TEXT_LIMITS["quote"] or len(quote.splitlines()) > MAX_QUOTE_LINES:
+        ep.append(f"quote is longer than {MAX_QUOTE_LINES} lines")
+    s, en = _line(e, "start_line", ep), _line(e, "end_line", ep)
+    found = None
+    if not ep:
+        found = seen.locate(version, path, quote)
+        if found is None:
+            ep.append(f"the quote was not found in any {version} source of {path} shown in this review")
+        elif not (s - LINE_TOLERANCE <= found[0] and found[1] <= max(en, s) + LINE_TOLERANCE):
+            ep.append(f"the quote is at lines {found[0]}-{found[1]}, not at the cited lines {s}-{en}")
+    return Evidence(version=version, path=path, start_line=s, end_line=en, quote=quote, verified_lines=found), \
+        [f"{label}: {x}" for x in ep]
+
+
+def check_finding(raw: dict, seen: SeenSources, *, categories: Iterable[str] = CATEGORIES) -> tuple[Optional[dict], list[str]]:
     p: list[str] = []
     if not isinstance(raw, dict):
         return None, ["a finding must be an object"]
     f = {k: _text(raw, k, p) for k in ("title", "symbol", "path", "explanation", "trigger")}
-    f["category"] = _enum(raw, "category", CATEGORIES, p)
+    f["category"] = _enum(raw, "category", tuple(categories), p)
     f["severity"] = _enum(raw, "severity", SEVERITIES, p)
     f["confidence"] = _enum(raw, "confidence", CONFIDENCES, p)
     f["pr_relation"] = _enum(raw, "pr_relation", PR_RELATIONS, p)
@@ -135,27 +162,10 @@ def _check_finding(raw: dict, seen: SeenSources) -> tuple[Optional[dict], list[s
         p.append(f"at most {MAX_EVIDENCE} evidence items")
     evidence = []
     for i, e in enumerate(ev_raw[:MAX_EVIDENCE], 1):
-        if not isinstance(e, dict):
-            p.append(f"evidence {i} must be an object")
-            continue
-        ep: list[str] = []
-        version = _enum(e, "version", VERSIONS, ep)
-        path = _text(e, "path", ep)
-        quote = e.get("quote") if isinstance(e.get("quote"), str) else ""
-        if not quote.strip():
-            ep.append("quote is missing")
-        elif len(quote) > TEXT_LIMITS["quote"] or len(quote.splitlines()) > MAX_QUOTE_LINES:
-            ep.append(f"quote is longer than {MAX_QUOTE_LINES} lines")
-        s, en = _line(e, "start_line", ep), _line(e, "end_line", ep)
-        found = None
-        if not ep:
-            found = seen.locate(version, path, quote)
-            if found is None:
-                ep.append(f"the quote was not found in any {version} source of {path} shown in this review")
-            elif not (s - LINE_TOLERANCE <= found[0] and found[1] <= max(en, s) + LINE_TOLERANCE):
-                ep.append(f"the quote is at lines {found[0]}-{found[1]}, not at the cited lines {s}-{en}")
-        p.extend(f"evidence {i}: {x}" for x in ep)
-        evidence.append(Evidence(version=version, path=path, start_line=s, end_line=en, quote=quote, verified_lines=found))
+        item, ep = check_evidence_item(e, seen, f"evidence {i}")
+        p.extend(ep)
+        if item is not None:
+            evidence.append(item)
     if evidence and not any(e.version == "pr" for e in evidence):
         p.append("at least one evidence item must be from the pull request version (version 'pr')")
     if f["path"] and evidence and not any(e.path == f["path"] for e in evidence):
@@ -164,7 +174,15 @@ def _check_finding(raw: dict, seen: SeenSources) -> tuple[Optional[dict], list[s
     return f, p
 
 
-def review_submission(args: dict, seen: SeenSources) -> tuple[Optional[str], list[Finding], list[Rejected], list[str]]:
+_check_finding = check_finding                  # the name the Logic Agent's tests know
+
+
+def _logic_finding(f: dict, n: int) -> Finding:
+    return Finding(id=f"L{n}", **f)
+
+
+def review_submission(args: dict, seen: SeenSources, *, check: Callable = check_finding,
+                      build: Callable[[dict, int], Finding] = _logic_finding) -> tuple[Optional[str], list, list[Rejected], list[str]]:
     """
     -> (summary, accepted findings, rejected findings, problems with the submission itself).
     A submission with problems of its own (no summary, too many findings) is refused as a whole; otherwise each finding is
@@ -188,10 +206,10 @@ def review_submission(args: dict, seen: SeenSources) -> tuple[Optional[str], lis
         return None, [], [], problems
     accepted, rejected = [], []
     for item in raw:
-        f, p = _check_finding(item, seen)
+        f, p = check(item, seen)
         if p:
             title = item.get("title") if isinstance(item, dict) and isinstance(item.get("title"), str) else "(untitled)"
             rejected.append(Rejected(title=title[:160], reasons=p, raw=item if isinstance(item, dict) else {}))
         else:
-            accepted.append(Finding(id=f"L{len(accepted) + 1}", **f))
+            accepted.append(build(f, len(accepted) + 1))
     return summary.strip(), accepted, rejected, []

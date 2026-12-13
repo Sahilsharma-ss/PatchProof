@@ -11,12 +11,16 @@ The Logic Agent: a tool-using loop over one pinned pull request.
            model is told to submit what it can support now, so the review ends with a result instead of being cut.
 
 The model decides which tools to call and when it has enough; the loop only enforces limits and rules. Findings are always
-SUSPECTED. Partial results (accepted findings, the investigation trace) are kept on every way out, including a budget stop
+SUSPECTED. The loop is shared: another agent (the Security Agent) subclasses LogicAgent and overrides only what differs, its
+system prompt, first message, submit_review schema and submission check (`system_prompt`, `_first_message`, `_tool_specs`,
+`_review`, `finding_noun`); the Logic Agent's own values are the defaults, so its behaviour is unchanged. Partial results (accepted findings, the investigation trace) are kept on every way out, including a budget stop
 (BudgetExhausted.partial) and a moved pull request (StaleSnapshot.partial), which the orchestrator records.
 """
 from __future__ import annotations
 
 import logging
+import time
+from contextlib import contextmanager
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Optional
@@ -28,6 +32,7 @@ from app.agents.usage.limits import Scope
 from app.retrieval.errors import RetrievalError
 
 from . import prompts
+from .profiles import LogicProfile, get_profile
 from .evidence import review_submission
 from .tools import ToolBox
 
@@ -38,6 +43,41 @@ MAX_SUBMISSIONS = 3
 MAX_REFUSED_TURNS = 2                 # turns in which the model asked for tools after being told to submit
 MAX_CONTEXT_TOKENS = 150_000          # transcript size (estimated) after which no more tool results are added
 SOFT_BUDGET = 0.15                    # when less than this share of a run / review limit is left, ask for the result
+
+
+class _Clock:
+    """Wall time of a run by phase (ms), to tell model time from everything around it (docs/34: in the first real review
+    about 4 s per turn were neither model nor tool time). llm_send is the whole metered call: the limit checks, the
+    reservation and the recording around the provider (database round trips when persisted) plus the provider itself;
+    llm_provider_ms is what the provider reported (its HTTP time, retry waits included)."""
+
+    def __init__(self):
+        self.started = time.monotonic()
+        self.ms: dict[str, int] = {}
+        self.provider_ms = 0
+        self.retry_wait_ms = 0
+
+    @contextmanager
+    def phase(self, name: str):
+        t = time.monotonic()
+        try:
+            yield
+        finally:
+            self.ms[name] = self.ms.get(name, 0) + int((time.monotonic() - t) * 1000)
+
+    def llm(self, turn) -> None:
+        self.provider_ms += int(getattr(turn, "latency_ms", 0) or 0)
+        self.retry_wait_ms += int(getattr(turn, "retry_wait_ms", 0) or 0)
+
+    def as_dict(self, box=None) -> dict:
+        total = int((time.monotonic() - self.started) * 1000)
+        send = self.ms.get("llm_send", 0)
+        out = {"total_ms": total, **self.ms, "llm_provider_ms": self.provider_ms, "llm_retry_wait_ms": self.retry_wait_ms,
+               "llm_overhead_ms": max(send - self.provider_ms, 0)}      # retry waits are part of the provider's latency
+        if box is not None:
+            out["tool_exec_ms"] = sum(t.latency_ms or 0 for t in box.trace)
+        out["other_ms"] = max(total - sum(v for k, v in self.ms.items()), 0)
+        return out
 
 
 @dataclass
@@ -68,10 +108,36 @@ def _low(guard) -> Optional[str]:
 
 class LogicAgent:
     name = "LOGIC"
-    prompt_version = prompts.PROMPT_VERSION
+    finding_noun = "logic issue"
 
-    def __init__(self, *, max_turns: int = MAX_TURNS, max_context_tokens: int = MAX_CONTEXT_TOKENS):
+    # The version's prompt (profiles.py). A subclass (the Security Agent) sets plain class attributes of the same names,
+    # which take precedence over these properties.
+    @property
+    def prompt_version(self) -> str:
+        return self.profile.version
+
+    @property
+    def system_prompt(self) -> str:
+        return self.profile.system_prompt
+
+    # ------------------------------------------------------------------ what a subclass may override
+
+    def _tool_specs(self, box: ToolBox) -> list:
+        return box.specs
+
+    def _first_message(self, ctx: AgentRunContext, box: ToolBox, extra: str = "") -> str:
+        text = ctx.initial_context.text
+        if extra:                                      # logic-v4: definitions of called functions, inside the same block
+            text = text.rstrip("\n") + "\n\n" + extra + "\n"
+        return prompts.first_message(text, box.nonce)
+
+    def _review(self, args, seen):
+        return review_submission(args, seen)
+
+    def __init__(self, *, max_turns: int = MAX_TURNS, max_context_tokens: int = MAX_CONTEXT_TOKENS,
+                 profile: Optional[LogicProfile] = None, version: Optional[str] = None):
         self.max_turns, self.max_context_tokens = max_turns, max_context_tokens
+        self.profile = profile or get_profile(version)
 
     # ------------------------------------------------------------------ result
 
@@ -87,21 +153,41 @@ class LogicAgent:
             "injection_signals": box.injection_signals,
             "stopped_early": st.final_mode,
             "refusal_category": st.refusal,
+            "agent_version": self.prompt_version,
+            "timing": self._timing(box),
         }
+
+    def _timing(self, box) -> Optional[dict]:
+        clock = getattr(self, "_clock", None)
+        if clock is None:
+            return None
+        out = clock.as_dict(box)
+        metering = getattr(getattr(self, "_llm", None), "timing", None)
+        if isinstance(metering, dict):
+            out["metering"] = dict(metering)
+        return out
 
     def _outcome(self, status: RunStatus, st: _State, box: ToolBox, reason=None, error=None) -> AgentOutcome:
         n = len(st.findings or [])
-        summary = (f"{n} suspected logic issue{'s' if n != 1 else ''}" if st.summary is not None else "No review was submitted")
+        summary = (f"{n} suspected {self.finding_noun}{'s' if n != 1 else ''}" if st.summary is not None else "No review was submitted")
         return AgentOutcome(status, reason=reason, summary=summary, result=self._result(st, box), error=error)
 
     # ------------------------------------------------------------------ loop
 
     def run(self, ctx: AgentRunContext) -> AgentOutcome:
-        box = ToolBox(pinned=ctx.pinned, count_tool_calls=ctx.llm.count_tool_calls)
+        p = self.profile
+        box = ToolBox(pinned=ctx.pinned, count_tool_calls=ctx.llm.count_tool_calls, partial_elision=p.partial_elision,
+                      fold_comments=p.fold_comments)
         box.seed_from_context(ctx.initial_context)
         st = _State(findings=[], rejected=[])
-        session = ctx.llm.start_session(system=prompts.SYSTEM_PROMPT, tools=box.specs)
-        message = prompts.first_message(ctx.initial_context.text, box.nonce)
+        self._clock = _Clock()
+        self._llm = ctx.llm
+        session = ctx.llm.start_session(system=self.system_prompt, tools=self._tool_specs(box))
+        extra = ""
+        if p.callee_sources:
+            with self._clock.phase("callee_sources"):
+                extra = box.callee_section(ctx.initial_context)
+        message = self._first_message(ctx, box, extra) if extra else self._first_message(ctx, box)
         note: Optional[str] = None
         recorded = 0
 
@@ -122,7 +208,9 @@ class LogicAgent:
                     if low:
                         st.final_mode, note = f"BUDGET_LOW:{low}", prompts.NUDGE_BUDGET
                 st.turn += 1
-                turn = session.send(message, note=note)
+                with self._clock.phase("llm_send"):
+                    turn = session.send(message, note=note)
+                self._clock.llm(turn)
                 note = None
 
                 if turn.stop == StopReason.REFUSAL:
@@ -159,10 +247,12 @@ class LogicAgent:
                         note = note or (prompts.NUDGE_CONTEXT if st.final_mode == "CONTEXT_LIMIT" else prompts.NUDGE_BUDGET)
                     else:
                         try:
-                            for r in box.run_turn(others, st.turn):
-                                results[r.call_id] = r
+                            with self._clock.phase("tools"):
+                                for r in box.run_turn(others, st.turn):
+                                    results[r.call_id] = r
                         finally:
-                            flush_trace()
+                            with self._clock.phase("trace_flush"):
+                                flush_trace()
                     message = [results[c.id] for c in turn.tool_calls]
                     continue
 
@@ -201,7 +291,7 @@ class LogicAgent:
         for c in extra:
             results[c.id] = ToolResult(c.id, "IGNORED: only one submit_review per turn is read.", is_error=True)
         st.submissions += 1
-        summary, accepted, rejected, problems = review_submission(first.arguments, box.seen)
+        summary, accepted, rejected, problems = self._review(first.arguments, box.seen)
         if problems:
             results[first.id] = ToolResult(first.id, "SUBMISSION REFUSED: " + "; ".join(problems) + ". Fix it and call "
                                                      "submit_review again.", is_error=True)
